@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 01 · Introducción y Clasificación · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de introducción a la arquitectura de computadoras en formato artículo para leer con scroll: historia, von Neumann, generaciones, clasificación y taxonomía de Flynn. Índice lateral, barra de progreso de lectura y enlace a la versión en diapositivas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_01_introduccion.md</p>
+    <p class="eyebrow">Clase 01</p>
+    <h1>Arquitectura de computadoras: <span class="hl">Introducción y Clasificación</span></h1>
+    <p class="lead">De la Máquina Diferencial de Babbage a los procesadores multinúcleo: la evolución de los computadores, el modelo de von Neumann y la taxonomía de Flynn.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 20 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+<li><a href="#obj">Objetivos de la clase</a></li>
+<li><a href="#historia">I. Un poco de historia</a></li>
+<li><a href="#generaciones">II. De la segunda a la quinta generación</a></li>
+<li><a href="#clasificacion">III. Clasificación y arquitectura</a></li>
+<li><a href="#etapas">IV. Etapas de la arquitectura y taxonomía de Flynn</a></li>
+<li><a href="#hoy">V. ¿Y hoy? Arquitecturas actuales</a></li>
+<li><a href="#cierre">Para llevarse</a></li>
+<li><a href="#biblio">Bibliografía</a></li>  </ol>
+</aside>
+<main class="content">
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub" id="objetivos">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Describir la evolución de los computadores, desde Babbage hasta la quinta generación.</p></div>
+<div class="step"><p class="n">2</p><p>Explicar la arquitectura von Neumann, su ciclo de instrucción y sus limitaciones.</p></div>
+<div class="step"><p class="n">3</p><p>Clasificar computadores según su funcionamiento, su finalidad y su escala.</p></div>
+<div class="step"><p class="n">4</p><p>Reconocer las etapas de la arquitectura de computadores: CISC, RISC y memoria caché.</p></div>
+<div class="step"><p class="n">5</p><p>Usar la taxonomía de Flynn para clasificar arquitecturas paralelas.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="historia">
+<header class="chap-head"><p class="roman">Parte I</p><h2>Un poco de historia</h2><p class="chap-desc">De Babbage a la primera generación y la arquitectura von Neumann.</p></header>
+<article class="sub" id="babbage">
+<h3>Charles Babbage (1791–1871)</h3>
+<div class="row">
+<div class="col">
+<p class="lead">Las ideas de una máquina para resolver problemas de cálculo se remontan a Charles Babbage: en 1822 propuso la Máquina Diferencial y, desde 1834, diseñó la Máquina Analítica. Ambas debían construirse a partir de bloques mecánicos.</p>
+<div class="card">
+<p class="tag">Innovación propuesta</p>
+<p>Para la Máquina Analítica describió cuatro unidades lógicas:</p>
+<div class="chips">
+<p class="chip">memoria</p>
+<p class="chip">entrada/salida</p>
+<p class="chip">unidades aritméticas</p>
+<p class="chip">mecanismo de decisión basado en los resultados de los cálculos</p>
+</div>
+</div>
+</div>
+<div class="fig">
+<img loading="lazy" src="img/2b2915d3629678e3849d7392a17a5b77.png" alt="Retrato de Charles Babbage">
+<p class="cap">Charles Babbage.</p>
+</div>
+</div>
+</article>
+<article class="sub dark" id="maquina-diferencial">
+<h3>Máquina Diferencial de Babbage (1822)</h3>
+<div class="fig">
+<img loading="lazy" src="img/9b26e3c9c69537d18a3accc0e8aef90d.png" alt="Máquina Diferencial de Babbage">
+<p class="cap">London Science Museum.</p>
+</div>
+</article>
+<article class="sub" id="primera-gen">
+<h3>Primera generación (1938–1952)</h3>
+<div class="row">
+<div class="fig">
+<img loading="lazy" src="img/e8d1d94d593cd551a954ff29091eb77c.jpg" alt="Fotografía de un panel con filas de tubos de vacío y su cableado">
+<p class="cap">Tubos de vacío. Fuente: <a href="https://museo.inf.upv.es/eniac-2/">Museo de Informática, UPV</a>.</p>
+</div>
+<div class="col">
+<p class="lead">Hasta la aparición de la Electrónica a mediados del siglo XX prácticamente no existieron los computadores, al menos como hoy los conocemos.</p>
+<div class="grid2">
+<div class="card"><p class="tag">Tecnología</p><h4>Tubos de vacío</h4></div>
+<div class="card"><p class="tag">Programación</p><h4>Lenguaje de máquina</h4></div>
+<div class="card"><p class="tag">Entrada/salida</p><h4>Datos e información mediante tarjetas</h4></div>
+<div class="card"><p class="tag">Programa</p><h4>No se almacenaba</h4></div>
+</div>
+</div>
+</div>
+</article>
+<article class="sub" id="eniac">
+<h3>ENIAC (1946)</h3>
+<div class="cards">
+<div class="card"><p class="big">18.000</p><p>tubos de vacío</p></div>
+<div class="card"><p class="big">1.500</p><p>relés</p></div>
+<div class="card"><p class="big">20</p><p>acumuladores para suma y resta</p></div>
+</div>
+<div class="row">
+<div class="col">
+<p><b>ENIAC</b>, <i>Electronic Numerical Integrator And Computer</i>, se considera la primera computadora electrónica verdaderamente de propósito general. Fue construida entre 1944 y 1946 en la Escuela Moore de Ingeniería Electrónica de la Universidad de Pensilvania.</p>
+<p>Los principales diseñadores fueron John Presper Eckert Jr. y John William Mauchly.</p>
+<p class="note"><b>John von Neumann</b> se enteró de ENIAC en 1944 y se convirtió en consultor de su equipo de diseño..!!</p>
+</div>
+<div class="col">
+<p>También había un multiplicador, un divisor y una unidad de raíz cuadrada. La E/S se daba en forma de tarjetas perforadas. Se disponía de una memoria electrónica para almacenar funciones tabulares y constantes numéricas.</p>
+<p>Los datos temporales producidos y necesarios durante el cálculo podían almacenarse en los acumuladores o perforarse y luego reintroducirse.</p>
+</div>
+</div>
+</article>
+<article class="sub dark" id="eniac-foto">
+<div class="fig">
+<img loading="lazy" src="img/049306f8876da1cdcd32be95b2987f8f.png" alt="Fotografía de la ENIAC">
+<p class="cap">ENIAC (1946), University of Pennsylvania.</p>
+</div>
+</article>
+<article class="sub" id="von-neumann">
+<h3>John von Neumann (1903–1957)</h3>
+<div class="row">
+<div class="col">
+<p>Ingeniero químico y matemático de formación, su trabajo en los EE. UU., que se centró en la física y las matemáticas aplicadas, lo convirtió en un importante consultor de varias agencias gubernamentales. Se interesó en los dispositivos electrónicos para acelerar los cálculos de los problemas que enfrentó para proyectos en Los Álamos durante la Segunda Guerra Mundial.</p>
+<div class="card sm">
+<p class="tag">1945</p>
+<h4>First Draft of a Report on the EDVAC</h4>
+<p class="mono">Report prepared for the U.S. Army Ordnance Department and the University of Pennsylvania, under Contract W670-ORD-4926, June 30, Summary Report No. 2, ed. by J. P. Eckert, J. W. Mauchly and S. R. Warren.</p>
+</div>
+</div>
+<div class="fig">
+<img loading="lazy" src="img/0462494376b32d9036e0f3f380921642.png" alt="Retrato de John von Neumann">
+<p class="cap">Figura: John von Neumann.</p>
+</div>
+</div>
+</article>
+<article class="sub" id="vn-contribuciones">
+<h3>Las principales contribuciones de von Neumann</h3>
+<div class="cards">
+<div class="card"><p class="tag">01</p><h4>El concepto de programa almacenado.</h4></div>
+<div class="card"><p class="tag">02</p><h4>Una nueva arquitectura para la construcción de computadores.</h4></div>
+</div>
+<div class="fig">
+<img loading="lazy" src="img/06dec2afdbcf57f92b502308d0199423.png" alt="Diagrama de la arquitectura von Neumann original: memoria, unidad de control, ALU y unidad de E/S">
+<p class="cap">Figura: Arquitectura von Neumann original.</p>
+</div>
+</article>
+<article class="sub" id="vn-aspectos">
+<h3>Aspectos claves de la arquitectura von Neumann</h3>
+<div class="grid2">
+<div class="card"><p class="tag">01</p><p>Las instrucciones y los datos se almacenan en la <b>misma memoria principal</b>.</p></div>
+<div class="card"><p class="tag">02</p><p>Se accede a la memoria <b>por nombre</b> (es decir, dirección) independientemente del patrón de bits almacenado en cada dirección.</p></div>
+<div class="card"><p class="tag">03</p><p>El orden en que un programa ejecuta sus instrucciones es <b>secuencial</b>, a menos que ese orden se altere explícitamente.</p></div>
+<div class="card"><p class="tag">04</p><p>La memoria se aborda secuencialmente. Como resultado, la memoria en una computadora von Neumann es <b>unidimensional</b>.</p></div>
+</div>
+</article>
+<article class="sub" id="vn-instrucciones">
+<h3>Tipos de instrucciones y su ejecución</h3>
+<p class="lead">Las instrucciones individuales se pueden clasificar en tres tipos básicos:</p>
+<div class="cards">
+<div class="card"><h4>Movimiento de datos</h4></div>
+<div class="card"><h4>Transformación de datos</h4></div>
+<div class="card"><h4>Control de programa</h4></div>
+</div>
+<p>La ejecución de instrucciones es un proceso de dos pasos. Primero, la siguiente instrucción a ejecutar, que es aquella cuya dirección está en el contador de programa (<b>PC</b>), se extrae de la memoria y se almacena en el Registro de Instrucción (<b>IR</b>) en la CPU. Luego, la CPU ejecuta la instrucción para producir el resultado deseado.</p>
+<p class="note">Este ciclo de obtención y ejecución, que se denomina <b>ciclo de instrucción</b>, se repite para cada instrucción del programa.</p>
+</article>
+<article class="sub" id="vn-ciclo">
+<h3>Detalle de la ejecución de una instrucción</h3>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Obtener instrucción de memoria en la dirección señalada por PC.</p></div>
+<div class="step"><p class="n">2</p><p>Guardar instrucción en el IR.</p></div>
+<div class="step"><p class="n">3</p><p>Incrementar el valor almacenado en el PC.</p></div>
+<div class="step"><p class="n">4</p><p>Decodificar la instrucción en el IR para determinar la operación a realizar y los modos de direccionamiento de los operandos.</p></div>
+<div class="step"><p class="n">5</p><p>Calcular valores de dirección necesarios para determinar las ubicaciones de los operandos de origen y la dirección del destino.</p></div>
+<div class="step"><p class="n">6</p><p>Leer los valores de los mismos operandos.</p></div>
+<div class="step"><p class="n">7</p><p>Realizar la operación especificada por el código de operación.</p></div>
+<div class="step"><p class="n">8</p><p>Almacenar resultados en la ubicación de destino.</p></div>
+<div class="step loop"><p class="n">9</p><p>Ir al Paso 1.</p></div>
+</div>
+</article>
+<article class="sub dark" id="vn-limitaciones">
+<h3>Limitaciones de la arquitectura von Neumann</h3>
+<div class="cards">
+<div class="card"><p class="tag">Memoria</p><h4>Cuello de botella de memoria</h4><p>Si bien la organización básica propuesta por von Neumann es ampliamente utilizada, la separación de la memoria y la CPU también ha llevado a una de sus limitaciones fundamentales, específicamente, la demora para acceder a la memoria.</p></div>
+<div class="card"><p class="tag">Decodificación</p><h4>Cuello de botella de decodificación</h4><p>El rendimiento de los sistemas basados en la arquitectura de von Neumann también está limitado por el paradigma de ejecución de “una instrucción a la vez” de esta arquitectura.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="generaciones">
+<header class="chap-head"><p class="roman">Parte II</p><h2>De la segunda a la quinta generación</h2><p class="chap-desc">Transistores, circuitos integrados, microprocesadores y el proyecto japonés de quinta generación.</p></header>
+<article class="sub" id="segunda-gen">
+<h3>Segunda generación (1953–1962)</h3>
+<div class="row">
+<div class="col">
+<p class="eyebrow">Aspectos relevantes</p>
+<ul class="list sm">
+<li>Tecnología caracterizada por el descubrimiento del <b>transistor</b>. Se utilizan en la construcción de las CPUs. Más pequeño, más barato y de menor consumo que la válvula, hizo a los computadores más asequibles en tamaño y precio.</li>
+<li>Las memorias empezaron a construirse con <b>núcleos de ferrita</b>.</li>
+<li>Se empieza a definir la forma de comunicarse con las computadoras. Se denominó <b>programación de sistemas</b>.</li>
+<li>Lenguajes de alto nivel: aparecen FORTRAN (FORmula TRANslation), ALGOL (ALGOrithmic Language) y COBOL (COmmon Business Oriented Language).</li>
+<li>Philco 212, UNIVAC M460, NCR 315.</li>
+</ul>
+</div>
+<div class="fig">
+<img loading="lazy" src="img/e049ec666d98a8648190978f52bcecbc.png" alt="Fotografía del primer transistor de contacto puntual">
+<p class="cap">Primer transistor de contacto puntual (Bell Labs, 1947).</p>
+</div>
+</div>
+</article>
+<article class="sub" id="tercera-gen">
+<h3>Tercera generación (1963–1971)</h3>
+<div class="row">
+<div class="fig">
+<img loading="lazy" src="img/04265e01f29f663a68f740878ae6e688.png" alt="Tarjeta de circuitos IBM SLT con módulos híbridos montados">
+<p class="cap">Tarjeta con módulos SLT de la IBM System/360.</p>
+</div>
+<div class="col">
+<p class="eyebrow">Aspectos relevantes</p>
+<ul class="list sm">
+<li>Su electrónica está basada en <b>circuitos integrados</b>.</li>
+<li>Su manejo se realiza mediante los lenguajes de control de los <b>sistemas operativos</b>.</li>
+<li>Se inaugura con la <b>IBM 360</b> en abril de 1964.</li>
+<li>El sistema operativo de la serie 360, llamado OS, contaba con varias configuraciones, incluía un conjunto de técnicas de manejo de memoria y del procesador que pronto se convirtieron en estándares.</li>
+<li>Consultar <b>IBM System/360 architecture</b>.</li>
+</ul>
+</div>
+</div>
+</article>
+<article class="sub" id="cuarta-gen">
+<h3>Cuarta generación (1972–1987)</h3>
+<div class="row">
+<div class="col">
+<p class="eyebrow">Aspectos relevantes</p>
+<ul class="list sm">
+<li>Los constantes progresos en el incremento de la densidad de integración llevan a la tecnología <b>LSI</b> y posteriormente a la <b>VLSI</b>.</li>
+<li>Se comercializan circuitos integrados de memoria de hasta 1 Mbit (1986), con tiempos de acceso del orden de 100 ns.</li>
+<li>Aparecen los <b>microprocesadores</b>: circuitos integrados de alta densidad y velocidad impresionante. Las microcomputadoras basadas en estos circuitos son extremadamente pequeñas y baratas, por lo que su uso se extiende.</li>
+<li>Surgen las <b>PC</b> que han adquirido proporciones enormes y han influido en la sociedad en general sobre la llamada “revolución informática”.</li>
+</ul>
+</div>
+<div class="fig">
+<img loading="lazy" src="img/940771fabf2fe3c7e4dc3f3bbd7a5a86.png" alt="Fotografía del microprocesador Intel C4004">
+<p class="cap">Intel 4004 (1971), el primer microprocesador comercial.</p>
+</div>
+</div>
+</article>
+<article class="sub" id="cuarta-gen-2">
+<h3>Cuarta generación (1972–1987)</h3>
+<div class="row">
+<div class="fig">
+<img loading="lazy" src="img/f5a264330c8b8d14303044371ec6e5cb.png" alt="Fotografía de una IBM PC con monitor de fósforo verde, dos disqueteras y teclado">
+<p class="cap">IBM PC 5150 (1981).</p>
+</div>
+<div class="col">
+<p class="eyebrow">Aspectos relevantes</p>
+<ul class="list sm">
+<li>En 1976 S. Wozniak y S. Jobs fundan <b>Apple</b>; su Apple II (1977) es una de las primeras microcomputadoras de uso masivo. En 1981 IBM lanza la IBM PC.</li>
+<li>La industria del software de PC crece con rapidez: G. Kildall y W. Gates crean sistemas operativos y métodos para lograr una utilización sencilla de las microcomputadoras (<b>CP/M</b> y productos de <b>Microsoft</b>).</li>
+<li>Las máquinas pequeñas rebasan por mucho la capacidad de los grandes sistemas de 10 o 15 años antes, sin instalaciones costosas y especiales.</li>
+<li>Se expande <b>ARPANET</b> (creada en 1969), que en 1983 adopta TCP/IP.</li>
+</ul>
+</div>
+</div>
+</article>
+<article class="sub" id="cuarta-gen-3">
+<h3>Cuarta generación (1972–1987)</h3>
+<div class="row">
+<div class="col">
+<p class="lead">Los grandes computadores no desaparecen; su presencia se torna imprescindible en todas las esferas de control gubernamental, militar y de la industria.</p>
+<p>Enormes computadoras de las series CDC, CRAY, Hitachi o IBM, por ejemplo, son capaces de atender a varios cientos de millones de operaciones por segundo.</p>
+</div>
+<div class="fig">
+<img loading="lazy" src="img/214f6a6b08f74c2a86064ccc556f7886.png" alt="Microcomputadora de escritorio con monitor, teclado y disquetera">
+<p class="cap">Figura: Mi primera computadora..!!</p>
+</div>
+</div>
+</article>
+<article class="sub" id="quinta-gen">
+<h3>Quinta generación (1987–…)</h3>
+<div class="row">
+<div class="fig">
+<img loading="lazy" src="img/c5bc4c3b0b82e597d347b3b8c7b883da.png" alt="Diagrama conceptual del proyecto japonés Fifth Generation Computer Systems: sistemas de aplicación, de software y de hardware">
+<p class="cap">Fuente: T. Moto-oka y H. S. Stone, <a href="https://www.semanticscholar.org/paper/Fifth-Generation-Computer-Systems%3A-A-Japanese-Moto-oka-Stone/58c6baa87af505728b43d7520006b76b71f1bf1c">“Fifth-Generation Computer Systems: A Japanese Project”</a>, IEEE Computer, 1984.</p>
+</div>
+<div class="col">
+<p class="eyebrow">Aspectos relevantes</p>
+<ul class="list sm xs">
+<li>Junto a la acelerada marcha de la Microelectrónica, la sociedad industrial ha procurado poner a esa altura el desarrollo de software y los sistemas con que se manejan las computadoras.</li>
+<li>Surge la competencia internacional por el dominio del mercado de la computación.</li>
+<li>Japón lanzó en 1983 el llamado <b>Fifth Generation Computer Systems</b>, con los objetivos explícitos de producir máquinas con innovaciones reales en la dirección de la IA.</li>
+<li>Los objetivos se pueden resumir así: procesamiento en paralelo mediante arquitecturas y diseños especiales y circuitos de gran velocidad; manejo de lenguaje natural y sistemas de IA.</li>
+</ul>
+</div>
+</div>
+</article>
+<article class="sub" id="linea-tiempo">
+<h3>Las cinco generaciones, de un vistazo</h3>
+<div class="tl">
+<div class="tl-item">
+<p class="big">1ª</p>
+<p class="mono">1938–1952</p>
+<h4>Tubos de vacío</h4>
+<p>ENIAC · lenguaje de máquina</p>
+</div>
+<div class="tl-item">
+<p class="big">2ª</p>
+<p class="mono">1953–1962</p>
+<h4>Transistor</h4>
+<p>Núcleos de ferrita · FORTRAN, COBOL</p>
+</div>
+<div class="tl-item">
+<p class="big">3ª</p>
+<p class="mono">1963–1971</p>
+<h4>Circuitos integrados</h4>
+<p>IBM 360 · sistemas operativos</p>
+</div>
+<div class="tl-item">
+<p class="big">4ª</p>
+<p class="mono">1972–1987</p>
+<h4>LSI / VLSI</h4>
+<p>Intel 4004 · IBM PC · Apple II</p>
+</div>
+<div class="tl-item">
+<p class="big">5ª</p>
+<p class="mono">1987–…</p>
+<h4>Paralelismo e IA</h4>
+<p>Proyecto japonés FGCS</p>
+</div>
+</div>
+<p class="note">Cada salto tecnológico redujo tamaño, costo y consumo, y multiplicó la capacidad de cómputo.</p>
+</article>
+</section>
+
+<section class="chap" id="clasificacion">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Clasificación y arquitectura</h2><p class="chap-desc">Cómo se clasifican los computadores y qué hace un arquitecto de computadoras.</p></header>
+<article class="sub" id="clasif-1">
+<h3>Clasificación de computadores</h3>
+<p class="eyebrow">▷ Según su funcionamiento</p>
+<div class="cards">
+<div class="card"><h4>Digital</h4><p>Señales eléctricas digitales: niveles fijos y preestablecidos.</p></div>
+<div class="card"><h4>Analógico</h4><p>Señales eléctricas analógicas: magnitudes físicas (tensión, intensidad, etc.).</p></div>
+<div class="card"><h4>Híbrido</h4><p>Cálculos digitales, E/S de datos analógicos.</p></div>
+</div>
+<p class="eyebrow">▷ Según su finalidad</p>
+<div class="cards">
+<div class="card"><h4>De propósito general</h4><p>Dedicados a cualquier tipo de aplicaciones.</p></div>
+<div class="card"><h4>De propósito especial</h4><p>Un tipo concreto y particular de problemas.</p></div>
+</div>
+</article>
+<article class="sub" id="clasif-2">
+<h3>Clasificación de computadores (cont.)</h3>
+<p class="lead">▷ Según si es comercial: de acuerdo a su tamaño, costo, complejidad, potencia, mantenimiento, etc.</p>
+<div class="cards">
+<div class="card"><p class="tag">XL</p><h4>Supercomputadores</h4><p>Máquinas más potentes, complejas, grandes y costosas.</p></div>
+<div class="card"><p class="tag">L</p><h4>Macrocomputadores</h4><p>Alta velocidad de proceso y capacidad de memoria.</p></div>
+<div class="card"><p class="tag">M</p><h4>Minicomputadores</h4><p>De tamaño medio, capacidad de proceso y memoria elevadas, menor costo que los anteriores.</p></div>
+<div class="card"><p class="tag">S</p><h4>Microcomputadores</h4><p>De menor tamaño, capacidad de proceso y memoria. Más baratos.</p></div>
+</div>
+</article>
+<article class="sub" id="arquitectura">
+<h3>La Arquitectura de Computadoras</h3>
+<p class="lead">Abarca las siguientes funciones:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Definición de las necesidades que pretende cubrir el computador.</p></div>
+<div class="step"><p class="n">2</p><p>Planificación general del computador.</p></div>
+<div class="step"><p class="n">3</p><p>Diseño del computador y sus componentes.</p></div>
+<div class="step"><p class="n">4</p><p>Análisis del sistema obtenido.</p></div>
+<div class="step"><p class="n">5</p><p>Especificación del sistema: características del sistema, de sus componentes y de las instrucciones ejecutables.</p></div>
+</div>
+</article>
+<article class="sub" id="arquitecto">
+<h3>El Arquitecto de Computadoras</h3>
+<p>Deberá tener gran conocimiento del <b>equipo físico</b> y del <b>sistema lógico</b> para obtener un buen rendimiento de la máquina. Este rendimiento depende:</p>
+<div class="chips">
+<p class="chip">del lenguaje de programación</p>
+<p class="chip">del compilador</p>
+<p class="chip">del SO</p>
+<p class="chip">de la arquitectura de la máquina</p>
+<p class="chip">de la tecnología de fabricación</p>
+</div>
+<p class="eyebrow">Las misiones del Arquitecto de computadores son:</p>
+<div class="cards">
+<div class="card"><p class="tag">01</p><h4>Seleccionar y organizar el HW.</h4></div>
+<div class="card"><p class="tag">02</p><h4>Seleccionar y estructurar el SW.</h4></div>
+<div class="card"><p class="tag">03</p><h4>Elegir el lenguaje de programación de alto nivel.</h4></div>
+</div>
+</article>
+<article class="sub dark" id="problematica">
+<h3>¿Por qué se estancó la Arquitectura de Computadores?</h3>
+<p class="lead">Las dos causas principales del estancamiento y la problemática en la Arquitectura de Computadores fueron:</p>
+<div class="cards">
+<div class="card"><p class="big">01</p><h4>Independencia entre HW y SW</h4><p>La independencia entre el HW y el SW, y la falta de definición en las funciones de cada área.</p></div>
+<div class="card"><p class="big">02</p><h4>Von Neumann a ultranza</h4><p>El seguimiento a ultranza de la Arquitectura de von Neumann.</p></div>
+</div>
+</article>
+<article class="sub" id="problematica-2">
+<h3>Recientemente surgieron otros problemas y limitaciones</h3>
+<div class="cards">
+<div class="card"><p class="big">×2</p><h4>Factor tiempo</h4><p>Ley de Moore: el nº de transistores por chip se duplica cada ~2 años. La <i>f</i> de trabajo creció a un ritmo similar hasta ~2005, cuando el fin del escalado de Dennard la estancó.</p></div>
+<div class="card"><p class="big">LÍMITE</p><h4>Límites tecnológicos</h4><p>El alcance de límites difícilmente superables por la tecnología.</p></div>
+<div class="card"><p class="big">x86</p><h4>Compatibilidad</h4><p>Disminuye la <i>P</i> de los nuevos equipos al tener hipotecada la estructura básica de la máquina → Ej: familia de procesadores x86 de Intel.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="etapas">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>Etapas de la arquitectura y taxonomía de Flynn</h2><p class="chap-desc">CISC, RISC, memoria caché y arquitecturas paralelas.</p></header>
+<article class="sub" id="etapa-1">
+<h3>Primera etapa</h3>
+<div class="row">
+<div class="col">
+<ul class="list sm">
+<li>Mitad del siglo XX.</li>
+<li>CPU y memoria construidas con válvulas de vacío → la misma <i>V</i> de funcionamiento ⇒ η óptimo.</li>
+<li>Los computadores seguían estrictamente el modelo von Neumann.</li>
+</ul>
+<div class="card sm">
+<p><b>Módulo de proceso:</b> unidad de control (interpreta instrucciones y genera señales de control) y camino de datos (recursos para operaciones lógicas y aritméticas).</p>
+<p><b>Módulo de E/S:</b> transferencias de información con el exterior y los usuarios.</p>
+<p><b>Memoria:</b> instrucciones y datos.</p>
+</div>
+</div>
+<div class="fig">
+<svg aria-label="Primera etapa: unidad central de proceso con unidad de control y camino de datos, unidad de memoria con instrucciones y datos, y módulo de E/S" viewBox="0 0 485 300" style="background:#F6F7F2"><rect x="5" y="20" width="170" height="195" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="90.0" y="15.7">UNIDAD CENTRAL DE PROCESO</tspan></text><rect x="310" y="20" width="170" height="195" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="395.0" y="106.5">INSTRUCCIONES</tspan><tspan x="395.0" y="122.0">+</tspan><tspan x="395.0" y="137.7">DATOS</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="395.0" y="15.7">UNIDAD DE MEMORIA</tspan></text><rect x="18" y="40" width="140" height="62" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="88.0" y="59.9">UNIDAD</tspan><tspan x="88.0" y="75.5">DE</tspan><tspan x="88.0" y="91.1">CONTROL</tspan></text><rect x="18" y="148" width="140" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="88.0" y="166.0">CAMINO</tspan><tspan x="88.0" y="181.6">DE</tspan><tspan x="88.0" y="197.2">DATOS</tspan></text><polyline points="35,102 35,147" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="35,147 38.5,140.0 31.5,140.0" fill="#0F1A0F"/><polyline points="62,102 62,147" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="62,147 65.5,140.0 58.5,140.0" fill="#0F1A0F"/><polyline points="89,102 89,147" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="89,147 92.5,140.0 85.5,140.0" fill="#0F1A0F"/><polyline points="116,102 116,147" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="116,147 119.5,140.0 112.5,140.0" fill="#0F1A0F"/><polyline points="143,102 143,147" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="143,147 146.5,140.0 139.5,140.0" fill="#0F1A0F"/><polyline points="158,71 310,71" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="310,71 303.0,67.5 303.0,74.5" fill="#0F1A0F"/><polygon points="158,71 165.0,74.5 165.0,67.5" fill="#0F1A0F"/><polyline points="158,177 310,177" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="310,177 303.0,173.5 303.0,180.5" fill="#0F1A0F"/><polygon points="158,177 165.0,180.5 165.0,173.5" fill="#0F1A0F"/><polyline points="243,177 243,250" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="243,250 246.5,243.0 239.5,243.0" fill="#0F1A0F"/><polygon points="243,177 239.5,184.0 246.5,184.0" fill="#0F1A0F"/><rect x="158" y="250" width="170" height="40" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="243.0" y="274.6">MÓDULO DE E/S</tspan></text></svg>
+<p class="note">La sencillez de la CPU y el pequeño tamaño de la memoria obligaban a utilizar un conjunto reducido y elemental de instrucciones (idea que en los años 80 retomaría la filosofía <b>RISC</b>)</p>
+</div>
+</div>
+</article>
+<article class="sub" id="etapa-2">
+<h3>Segunda etapa</h3>
+<div class="row">
+<div class="col">
+<ul class="list sm">
+<li>1ºs circuitos integrados SSI y MSI → construcción de CPUs.</li>
+<li>Memoria principal construida con núcleos de ferrita.</li>
+<li>10 × <i>V</i>(Mem. Ppal.) = <i>V</i>(CPU) → CPU inactivo ⇒ <span class="hl">Cuello de botella de von Neumann</span>.</li>
+</ul>
+<div class="card sm">
+<p class="tag">CISC</p>
+<p>Para solucionar la pérdida de rendimiento → juego de instrucciones complejos → <b>CISC</b>.</p>
+<p>La CPU dispone una <b>Memoria de Control</b> (rápida, almacena los valores de las señales de control de microinstrucciones correspondientes a c/macroinstrucción).</p>
+<p>↑ proceso de decodificación de la macroinstrucción ↓ nº de accesos a memoria y la CPU.</p>
+</div>
+</div>
+<div class="fig">
+<svg aria-label="Segunda etapa: la unidad central de proceso incorpora una memoria de control entre la unidad de control y el camino de datos" viewBox="0 0 485 345" style="background:#F6F7F2"><rect x="5" y="20" width="170" height="255" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="90.0" y="15.7">UNIDAD CENTRAL DE PROCESO</tspan></text><rect x="310" y="20" width="170" height="255" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="395.0" y="136.5">INSTRUCCIONES</tspan><tspan x="395.0" y="152.1">+</tspan><tspan x="395.0" y="167.7">DATOS</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="395.0" y="15.7">UNIDAD DE MEMORIA</tspan></text><rect x="18" y="32" width="140" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="88.0" y="49.9">UNIDAD</tspan><tspan x="88.0" y="65.5">DE</tspan><tspan x="88.0" y="81.1">CONTROL</tspan></text><rect x="18" y="120" width="95" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="65.5" y="139.7">MEMORIA</tspan><tspan x="65.5" y="152.8">DE</tspan><tspan x="65.5" y="166.1">CONTROL</tspan></text><rect x="18" y="210" width="140" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="88.0" y="228.0">CAMINO</tspan><tspan x="88.0" y="243.6">DE</tspan><tspan x="88.0" y="259.2">DATOS</tspan></text><polyline points="45,90 45,119" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="45,119 48.5,112.0 41.5,112.0" fill="#0F1A0F"/><polyline points="113,135 130,135 130,91" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="130,91 126.5,98.0 133.5,98.0" fill="#0F1A0F"/><polyline points="45,178 45,209" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="45,209 48.5,202.0 41.5,202.0" fill="#0F1A0F"/><polyline points="113,165 130,165 130,209" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="130,209 133.5,202.0 126.5,202.0" fill="#0F1A0F"/><polyline points="310,61 159,61" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="159,61 166.0,64.5 166.0,57.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="240" y="52.9">INSTRUCCIONES</tspan></text><polyline points="113,145 309,145" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="309,145 302.0,141.5 302.0,148.5" fill="#0F1A0F"/><polyline points="113,155 309,155" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="309,155 302.0,151.5 302.0,158.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="240" y="115.2">SEÑALES</tspan><tspan x="240" y="128.4">DE CONTROL</tspan></text><polyline points="159,240 309,240" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="309,240 302.0,236.5 302.0,243.5" fill="#0F1A0F"/><polygon points="159,240 166.0,243.5 166.0,236.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="240" y="231.8">DATOS</tspan></text><polyline points="243,240 243,298" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="243,298 246.5,291.0 239.5,291.0" fill="#0F1A0F"/><polygon points="243,240 239.5,247.0 246.5,247.0" fill="#0F1A0F"/><rect x="158" y="298" width="170" height="40" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="243.0" y="322.6">MÓDULO DE E/S</tspan></text></svg>
+
+</div>
+</div>
+</article>
+<article class="sub" id="etapa-3">
+<h3>Tercera etapa</h3>
+<div class="row">
+<div class="col">
+<ul class="list sm">
+<li>Evolución a LSI → memorias rápidas.</li>
+<li>Como el tiempo de decodificación de las instrucciones complejas es mayor que el de acceso a estas memorias ⇒ híbridos entre RISC y CISC ⇒ se consigue mayor η del CPU y las memorias.</li>
+<li>Aparece el concepto y funcionalidad de la <b>memoria caché</b> → información de uso más frecuente de la memoria principal.</li>
+</ul>
+<div class="card sm">
+<p class="tag">La unidad de Control</p>
+<p>Accede a la caché → recoge instrucciones.</p>
+<p>Solo cuando no están en la caché accede a la principal.</p>
+<p>↓ nº de accesos a memoria principal.</p>
+</div>
+</div>
+<div class="fig">
+<svg aria-label="Tercera etapa: una memoria caché de instrucciones entre la unidad de memoria y la unidad de control" viewBox="0 0 555 345" style="background:#F6F7F2"><rect x="5" y="20" width="175" height="255" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="92.5" y="15.7">UNIDAD CENTRAL DE PROCESO</tspan></text><rect x="378" y="20" width="172" height="255" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="464.0" y="136.5">INSTRUCCIONES</tspan><tspan x="464.0" y="152.1">+</tspan><tspan x="464.0" y="167.7">DATOS</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="464.0" y="15.7">UNIDAD DE MEMORIA</tspan></text><rect x="18" y="32" width="150" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="93.0" y="49.9">UNIDAD</tspan><tspan x="93.0" y="65.5">DE</tspan><tspan x="93.0" y="81.1">CONTROL</tspan></text><rect x="18" y="120" width="110" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="73.0" y="140.1">UNIDAD DE</tspan><tspan x="73.0" y="152.7">MEMORIA</tspan><tspan x="73.0" y="165.3">DE CONTROL</tspan></text><rect x="18" y="210" width="150" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="93.0" y="228.0">CAMINO</tspan><tspan x="93.0" y="243.6">DE</tspan><tspan x="93.0" y="259.2">DATOS</tspan></text><polyline points="55,90 55,119" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="55,119 58.5,112.0 51.5,112.0" fill="#0F1A0F"/><polyline points="128,135 145,135 145,91" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="145,91 141.5,98.0 148.5,98.0" fill="#0F1A0F"/><polyline points="55,178 55,209" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="55,209 58.5,202.0 51.5,202.0" fill="#0F1A0F"/><polyline points="128,165 145,165 145,209" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="145,209 148.5,202.0 141.5,202.0" fill="#0F1A0F"/><polyline points="378,48 169,48" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="169,48 176.0,51.5 176.0,44.5" fill="#0F1A0F"/><rect x="226" y="62" width="124" height="26" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="288.0" y="78.8">INSTRUCCIONES</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="288" y="105.8">MEMORIA CACHÉ</tspan></text><polyline points="378,75 351,75" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="351,75 358.0,78.5 358.0,71.5" fill="#0F1A0F"/><polyline points="226,75 169,75" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="169,75 176.0,78.5 176.0,71.5" fill="#0F1A0F"/><polyline points="128,145 377,145" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="377,145 370.0,141.5 370.0,148.5" fill="#0F1A0F"/><polyline points="128,155 377,155" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="377,155 370.0,151.5 370.0,158.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="290" y="175.2">SEÑALES</tspan><tspan x="290" y="188.4">DE CONTROL</tspan></text><polyline points="169,240 377,240" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="377,240 370.0,236.5 370.0,243.5" fill="#0F1A0F"/><polygon points="169,240 176.0,243.5 176.0,236.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="290" y="231.8">DATOS</tspan></text><polyline points="290,240 290,298" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="290,298 293.5,291.0 286.5,291.0" fill="#0F1A0F"/><polygon points="290,240 286.5,247.0 293.5,247.0" fill="#0F1A0F"/><rect x="205" y="298" width="170" height="40" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="290.0" y="322.6">MÓDULO DE E/S</tspan></text></svg>
+<p class="note">De 5 a 10 veces mayor velocidad de acceso con caché.</p>
+</div>
+</div>
+</article>
+<article class="sub" id="etapa-4">
+<h3>Cuarta etapa</h3>
+<div class="row">
+<div class="col">
+<ul class="list">
+<li>Se aplica tecnología <b>VLSI</b> en CPU y en memorias caché.</li>
+<li>Surge la filosofía <b>RISC</b> (años 80), que retoma las instrucciones simples.</li>
+<li>Se evita la Memoria de Control.</li>
+</ul>
+</div>
+<div class="fig">
+<svg aria-label="Cuarta etapa: memoria caché de instrucciones y datos entre la CPU y la unidad de memoria, y módulo de E/S" viewBox="0 0 668 270" style="background:#F6F7F2"><rect x="5" y="20" width="190" height="205" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="100.0" y="15.7">UNIDAD CENTRAL DE PROCESO</tspan></text><rect x="530" y="20" width="133" height="205" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="596.5" y="111.5">INSTRUCCIONES</tspan><tspan x="596.5" y="127.0">+</tspan><tspan x="596.5" y="142.7">DATOS</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="596.5" y="15.7">UNIDAD DE MEMORIA</tspan></text><rect x="18" y="40" width="160" height="62" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="98.0" y="59.9">UNIDAD</tspan><tspan x="98.0" y="75.5">DE</tspan><tspan x="98.0" y="91.1">CONTROL</tspan></text><rect x="18" y="150" width="160" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="98.0" y="176.0">UNIDAD</tspan><tspan x="98.0" y="190.4">ARITMÉTICO-LÓGICA</tspan></text><polyline points="38,102 38,149" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="38,149 41.5,142.0 34.5,142.0" fill="#0F1A0F"/><polyline points="68,102 68,149" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="68,149 71.5,142.0 64.5,142.0" fill="#0F1A0F"/><polyline points="98,102 98,149" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="98,149 101.5,142.0 94.5,142.0" fill="#0F1A0F"/><polyline points="128,102 128,149" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="128,149 131.5,142.0 124.5,142.0" fill="#0F1A0F"/><polyline points="158,102 158,149" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="158,149 161.5,142.0 154.5,142.0" fill="#0F1A0F"/><rect x="300" y="35" width="125" height="70" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="362.5" y="60.6">INSTRUCCIONES</tspan><tspan x="362.5" y="73.8">+</tspan><tspan x="362.5" y="87.0">DATOS</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4C7A22" text-anchor="middle"><tspan x="362" y="29.7">MEMORIA CACHÉ</tspan></text><polyline points="178,72 299,72" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="299,72 292.0,68.5 292.0,75.5" fill="#0F1A0F"/><polygon points="178,72 185.0,75.5 185.0,68.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="238" y="65.5">INSTRUCCIONES</tspan></text><polyline points="425,55 529,55" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="529,55 522.0,51.5 522.0,58.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="477" y="48.5">INSTRUCCIONES</tspan></text><polyline points="425,88 529,88" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="529,88 522.0,84.5 522.0,91.5" fill="#0F1A0F"/><polygon points="425,88 432.0,91.5 432.0,84.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="477" y="105.5">DATOS</tspan></text><polyline points="178,185 362,185" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="362,185 355.0,181.5 355.0,188.5" fill="#0F1A0F"/><polygon points="178,185 185.0,188.5 185.0,181.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="270" y="178.5">DATOS</tspan></text><polyline points="362,105 362,226" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="362,226 365.5,219.0 358.5,219.0" fill="#0F1A0F"/><polygon points="362,105 358.5,112.0 365.5,112.0" fill="#0F1A0F"/><rect x="282" y="226" width="160" height="38" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="362.0" y="249.6">MÓDULO DE E/S</tspan></text></svg>
+</div>
+</div>
+</article>
+<article class="sub dark" id="limitaciones-sisd">
+<h3>Limitaciones de la arquitectura von Neumann</h3>
+<div class="cards">
+<div class="card"><h4>Cuello de botella de memoria</h4><p>Si bien la organización básica propuesta por von Neumann es ampliamente utilizada, la separación de la memoria y la CPU también ha llevado a una de sus limitaciones fundamentales, específicamente, la demora para acceder a la memoria.</p></div>
+<div class="card"><h4>Cuello de botella de decodificación</h4><p>El rendimiento de los sistemas basados en la arquitectura de von Neumann también está limitado por el paradigma de ejecución de “una instrucción a la vez” de esta arquitectura.</p></div>
+<div class="card"><h4>Flujo de instrucciones + flujo de datos: SISD</h4><p>La secuencia de instrucciones decodificadas y ejecutadas por la CPU se denomina flujo de instrucciones. Análogamente, un flujo de datos es la secuencia de datos de entrada y los resultados parciales y totales. Un sistema von Neumann tradicional es <i>Single Instruction Single Data</i>.</p></div>
+</div>
+</article>
+<article class="sub" id="flynn">
+<h3>Taxonomía de Flynn</h3>
+<p>La alternativa para superar las arquitecturas clásicas von Neumann son las <b>arquitecturas paralelas</b>. Se basan en el número de flujos de instrucciones y flujos de datos que posee cada sistema computador.</p>
+<table class="flynn">
+<tr><th>Categoría</th><th>Flujos de instrucciones</th><th>Flujos de datos</th></tr>
+<tr><td class="k">SISD</td><td>simple</td><td>simple</td></tr>
+<tr><td class="k">MISD</td><td><span class="hl">múltiples</span></td><td>simple</td></tr>
+<tr><td class="k">SIMD</td><td>simple</td><td><span class="hl">múltiples</span></td></tr>
+<tr><td class="k">MIMD</td><td><span class="hl">múltiples</span></td><td><span class="hl">múltiples</span></td></tr>
+</table>
+<p class="note">Con el tiempo, MIMD se subdividió en <b>SPMD</b> (un programa, múltiples datos) y <b>MPMD</b> (múltiples programas, múltiples datos).</p>
+</article>
+<article class="sub" id="sisd">
+<h3>Computadores SISD</h3>
+<ul class="list">
+<li>Monoprocesadores convencionales (tipo von Neumann).</li>
+<li>Consiste en una única Unidad de Proceso (camino de datos) que, recibiendo una secuencia de instrucciones, opera sobre una secuencia de datos.</li>
+<li>No presenta ningún tipo de paralelismo.</li>
+</ul>
+<div class="fig">
+<svg aria-label="Diagrama SISD: la unidad de control envía un flujo de instrucciones a una unidad de proceso, que intercambia un flujo de datos con la memoria" viewBox="0 0 640 110" style="background:#F6F7F2"><rect x="5" y="8" width="150" height="38" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="80.0" y="31.6">MEMORIA</tspan></text><rect x="245" y="8" width="150" height="38" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="320.0" y="31.6">UNIDAD DE PROCESO</tspan></text><rect x="485" y="8" width="150" height="38" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="560.0" y="31.6">UNIDAD DE CONTROL</tspan></text><polyline points="245,27 156,27" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="156,27 163.0,30.5 163.0,23.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="200" y="59.2">FLUJO</tspan><tspan x="200" y="72.5">DE DATOS</tspan></text><polyline points="485,27 396,27" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="396,27 403.0,30.5 403.0,23.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="440" y="59.2">FLUJO DE</tspan><tspan x="440" y="72.5">INSTRUCCIONES</tspan></text><polyline points="80,46 80,86 560,86 560,47" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="560,47 556.5,54.0 563.5,54.0" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="320" y="104.8">FLUJO DE INSTRUCCIONES</tspan></text></svg>
+<p class="cap">Figura: Estructura básica de los ordenadores SISD.</p>
+</div>
+</article>
+<article class="sub" id="misd">
+<h3>Computadores MISD</h3>
+<div class="row">
+<div class="col">
+<p>Existen <i>n</i> UP, c/u con su propia UC y sus propias instrucciones, operando sobre el mismo flujo de datos, de forma que la salida de un procesador pasa a ser la entrada del siguiente en el macrocauce de los datos. Se hacen diferentes operaciones con los mismos datos.</p>
+<p class="note">Casi no tiene materializaciones comerciales. Suelen citarse los <b>arreglos sistólicos</b> y los sistemas redundantes tolerantes a fallos (p. ej., las computadoras de vuelo del transbordador espacial).</p>
+</div>
+<div class="fig">
+<svg aria-label="Diagrama MISD: n unidades de control, cada una con sus instrucciones, gobiernan n unidades de proceso encadenadas sobre un único flujo de datos" viewBox="0 0 650 330" style="background:#F6F7F2"><rect x="5" y="5" width="140" height="300" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><rect x="20" y="33" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="50.9">MEMORIA 1</tspan></text><rect x="20" y="128" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="145.8">MEMORIA 2</tspan></text><rect x="20" y="248" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="265.9">MEMORIA n</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75" y="193.1">·</tspan><tspan x="75" y="209.9">·</tspan><tspan x="75" y="226.7">·</tspan></text><rect x="250" y="20" width="92" height="55" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="296.0" y="38.6">UNIDAD DE</tspan><tspan x="296.0" y="51.2">CONTROL</tspan><tspan x="296.0" y="63.8">1</tspan></text><rect x="505" y="20" width="108" height="55" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="559.0" y="38.6">UNIDAD DE</tspan><tspan x="559.0" y="51.2">PROCESO</tspan><tspan x="559.0" y="63.8">1</tspan></text><polyline points="145,47 249,47" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="249,47 242.0,43.5 242.0,50.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="197" y="15.4">FLUJO DE</tspan><tspan x="197" y="28.0">INSTRUCCIONES 1</tspan></text><polyline points="342,47 504,47" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="504,47 497.0,43.5 497.0,50.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="423" y="15.4">FLUJO DE</tspan><tspan x="423" y="28.0">INSTRUCCIONES 1</tspan></text><polyline points="636,47 614,47" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="614,47 621.0,50.5 621.0,43.5" fill="#0F1A0F"/><rect x="250" y="115" width="92" height="55" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="296.0" y="133.6">UNIDAD DE</tspan><tspan x="296.0" y="146.2">CONTROL</tspan><tspan x="296.0" y="158.8">2</tspan></text><rect x="505" y="115" width="108" height="55" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="559.0" y="133.6">UNIDAD DE</tspan><tspan x="559.0" y="146.2">PROCESO</tspan><tspan x="559.0" y="158.8">2</tspan></text><polyline points="145,142 249,142" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="249,142 242.0,138.5 242.0,145.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="197" y="110.4">FLUJO DE</tspan><tspan x="197" y="123.0">INSTRUCCIONES 2</tspan></text><polyline points="342,142 504,142" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="504,142 497.0,138.5 497.0,145.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="423" y="110.4">FLUJO DE</tspan><tspan x="423" y="123.0">INSTRUCCIONES 2</tspan></text><polyline points="636,142 614,142" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="614,142 621.0,145.5 621.0,138.5" fill="#0F1A0F"/><rect x="250" y="235" width="92" height="55" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="296.0" y="253.6">UNIDAD DE</tspan><tspan x="296.0" y="266.2">CONTROL</tspan><tspan x="296.0" y="278.8">n</tspan></text><rect x="505" y="235" width="108" height="55" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="559.0" y="253.6">UNIDAD DE</tspan><tspan x="559.0" y="266.2">PROCESO</tspan><tspan x="559.0" y="278.8">n</tspan></text><polyline points="145,262 249,262" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="249,262 242.0,258.5 242.0,265.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="197" y="230.4">FLUJO DE</tspan><tspan x="197" y="243.0">INSTRUCCIONES n</tspan></text><polyline points="342,262 504,262" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="504,262 497.0,258.5 497.0,265.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="423" y="230.4">FLUJO DE</tspan><tspan x="423" y="243.0">INSTRUCCIONES n</tspan></text><polyline points="636,262 614,262" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="614,262 621.0,265.5 621.0,258.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="296" y="204.9">⋮</tspan></text><polyline points="559,75 559,114" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="559,114 562.5,107.0 555.5,107.0" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="end"><tspan x="505" y="98.7">FLUJO DE DATOS</tspan></text><polyline points="559,170 559,190" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="559" y="209.9">⋮</tspan></text><polyline points="559,215 559,234" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="559,234 562.5,227.0 555.5,227.0" fill="#0F1A0F"/><polyline points="636,47 636,318 75,318" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polyline points="75,318 75,306" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="75,306 71.5,313.0 78.5,313.0" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="360" y="315.5">FLUJO DE DATOS</tspan></text></svg>
+<p class="cap">Figura: Arquitectura de los computadores MISD.</p>
+</div>
+</div>
+</article>
+<article class="sub" id="simd">
+<h3>Computadores SIMD</h3>
+<div class="row">
+<div class="col">
+<p>Solo hay una UC que controla diferentes UP. Todas las UPs reciben la misma instrucción pero operan sobre distintos datos procedentes de la memoria.</p>
+<p class="note">Las UP operan sincronizadas → un reloj global se encarga de ello.</p>
+</div>
+<div class="fig">
+<svg aria-label="Diagrama SIMD: una única unidad de control envía el mismo flujo de instrucciones a n unidades de proceso, cada una con su flujo de datos" viewBox="0 0 570 335" style="background:#F6F7F2"><rect x="5" y="5" width="140" height="300" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><rect x="20" y="33" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="50.9">MEMORIA 1</tspan></text><rect x="20" y="128" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="145.8">MEMORIA 2</tspan></text><rect x="20" y="248" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="265.9">MEMORIA n</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75" y="193.1">·</tspan><tspan x="75" y="209.9">·</tspan><tspan x="75" y="226.7">·</tspan></text><rect x="250" y="20" width="95" height="55" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="297.5" y="38.6">UNIDAD DE</tspan><tspan x="297.5" y="51.2">PROCESO</tspan><tspan x="297.5" y="63.8">1</tspan></text><polyline points="145,47 249,47" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="249,47 242.0,43.5 242.0,50.5" fill="#0F1A0F"/><polygon points="145,47 152.0,50.5 152.0,43.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="197" y="15.4">FLUJO DE</tspan><tspan x="197" y="28.0">DATOS 1</tspan></text><polyline points="392,47 346,47" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="346,47 353.0,50.5 353.0,43.5" fill="#0F1A0F"/><rect x="250" y="115" width="95" height="55" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="297.5" y="133.6">UNIDAD DE</tspan><tspan x="297.5" y="146.2">PROCESO</tspan><tspan x="297.5" y="158.8">2</tspan></text><polyline points="145,142 249,142" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="249,142 242.0,138.5 242.0,145.5" fill="#0F1A0F"/><polygon points="145,142 152.0,145.5 152.0,138.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="197" y="110.4">FLUJO DE</tspan><tspan x="197" y="123.0">DATOS 2</tspan></text><polyline points="392,142 346,142" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="346,142 353.0,145.5 353.0,138.5" fill="#0F1A0F"/><rect x="250" y="235" width="95" height="55" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="297.5" y="253.6">UNIDAD DE</tspan><tspan x="297.5" y="266.2">PROCESO</tspan><tspan x="297.5" y="278.8">n</tspan></text><polyline points="145,262 249,262" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="249,262 242.0,258.5 242.0,265.5" fill="#0F1A0F"/><polygon points="145,262 152.0,265.5 152.0,258.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="197" y="230.4">FLUJO DE</tspan><tspan x="197" y="243.0">DATOS n</tspan></text><polyline points="392,262 346,262" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="346,262 353.0,265.5 353.0,258.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="297" y="204.9">⋮</tspan></text><polyline points="392,47 392,262" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><rect x="440" y="115" width="95" height="60" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="487.5" y="136.1">UNIDAD</tspan><tspan x="487.5" y="148.7">DE</tspan><tspan x="487.5" y="161.3">CONTROL</tspan></text><polyline points="440,145 392,145" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="487" y="95.7">FLUJO DE INSTRUCCIONES</tspan></text><polyline points="75,306 75,322 555,322 555,145" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polyline points="555,145 536,145" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="536,145 543.0,148.5 543.0,141.5" fill="#0F1A0F"/><polyline points="75,322 75,306" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="75,306 71.5,313.0 78.5,313.0" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="330" y="319.5">FLUJO DE DATOS</tspan></text></svg>
+<p class="cap">Figura: Arquitectura de los computadores SIMD.</p>
+</div>
+</div>
+</article>
+<article class="sub" id="mimd">
+<h3>Computadores MIMD</h3>
+<div class="row">
+<div class="col">
+<p>Agrupación de monoprocesadores convencionales, c/u con su UP y su memoria local. C/U dispone su propio flujo de instrucciones y de datos, trabajan en paralelo y de forma asíncrona y están comunicados entre ellos.</p>
+
+</div>
+<div class="fig">
+<svg aria-label="Diagrama MIMD: n pares de unidad de control y unidad de proceso, cada uno con su propio flujo de instrucciones y de datos hacia la memoria" viewBox="0 0 645 385" style="background:#F6F7F2"><rect x="5" y="5" width="140" height="370" fill="#DCE8CF" stroke="#0F1A0F" stroke-width="2"/><rect x="20" y="33" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="50.9">MEMORIA 1</tspan></text><rect x="20" y="153" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="170.8">MEMORIA 2</tspan></text><rect x="20" y="318" width="110" height="28" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1"/><text font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75.0" y="335.9">MEMORIA n</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="75" y="228.1">·</tspan><tspan x="75" y="244.9">·</tspan><tspan x="75" y="261.7">·</tspan></text><rect x="258" y="9" width="372" height="72" fill="none" stroke="#0F1A0F" stroke-width="1.3" stroke-dasharray="6 4"/><rect x="272" y="15" width="92" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="318.0" y="35.1">UNIDAD DE</tspan><tspan x="318.0" y="47.7">CONTROL</tspan><tspan x="318.0" y="60.3">1</tspan></text><rect x="495" y="15" width="105" height="58" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="547.5" y="35.1">UNIDAD DE</tspan><tspan x="547.5" y="47.7">PROCESO</tspan><tspan x="547.5" y="60.3">1</tspan></text><polyline points="145,33 271,33" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="271,33 264.0,29.5 264.0,36.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="205" y="14.4">FLUJO DE</tspan><tspan x="205" y="27.0">INSTRUCCIONES 1</tspan></text><polyline points="364,44 494,44" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="494,44 487.0,40.5 487.0,47.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="430" y="24.4">FLUJO DE</tspan><tspan x="430" y="37.0">INSTRUCCIONES 1</tspan></text><polyline points="600,44 618,44 618,97 146,97" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polyline points="160,97 146,97" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="146,97 153.0,100.5 153.0,93.5" fill="#0F1A0F"/><polyline points="618,55 618,44 601,44" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="601,44 608.0,47.5 608.0,40.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="205" y="72.4">FLUJO DE</tspan><tspan x="205" y="85.0">DATOS 1</tspan></text><rect x="258" y="129" width="372" height="72" fill="none" stroke="#0F1A0F" stroke-width="1.3" stroke-dasharray="6 4"/><rect x="272" y="135" width="92" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="318.0" y="155.1">UNIDAD DE</tspan><tspan x="318.0" y="167.7">CONTROL</tspan><tspan x="318.0" y="180.3">2</tspan></text><rect x="495" y="135" width="105" height="58" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="547.5" y="155.1">UNIDAD DE</tspan><tspan x="547.5" y="167.7">PROCESO</tspan><tspan x="547.5" y="180.3">2</tspan></text><polyline points="145,153 271,153" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="271,153 264.0,149.5 264.0,156.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="205" y="134.4">FLUJO DE</tspan><tspan x="205" y="147.0">INSTRUCCIONES 2</tspan></text><polyline points="364,164 494,164" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="494,164 487.0,160.5 487.0,167.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="430" y="144.4">FLUJO DE</tspan><tspan x="430" y="157.0">INSTRUCCIONES 2</tspan></text><polyline points="600,164 618,164 618,217 146,217" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polyline points="160,217 146,217" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="146,217 153.0,220.5 153.0,213.5" fill="#0F1A0F"/><polyline points="618,175 618,164 601,164" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="601,164 608.0,167.5 608.0,160.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="205" y="192.4">FLUJO DE</tspan><tspan x="205" y="205.0">DATOS 2</tspan></text><rect x="258" y="284" width="372" height="72" fill="none" stroke="#0F1A0F" stroke-width="1.3" stroke-dasharray="6 4"/><rect x="272" y="290" width="92" height="58" fill="#FCFCF7" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="318.0" y="310.1">UNIDAD DE</tspan><tspan x="318.0" y="322.7">CONTROL</tspan><tspan x="318.0" y="335.3">n</tspan></text><rect x="495" y="290" width="105" height="58" fill="#93C572" stroke="#0F1A0F" stroke-width="1.6"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="547.5" y="310.1">UNIDAD DE</tspan><tspan x="547.5" y="322.7">PROCESO</tspan><tspan x="547.5" y="335.3">n</tspan></text><polyline points="145,308 271,308" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="271,308 264.0,304.5 264.0,311.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="205" y="289.4">FLUJO DE</tspan><tspan x="205" y="302.0">INSTRUCCIONES n</tspan></text><polyline points="364,319 494,319" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="494,319 487.0,315.5 487.0,322.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="430" y="299.4">FLUJO DE</tspan><tspan x="430" y="312.0">INSTRUCCIONES n</tspan></text><polyline points="600,319 618,319 618,372 146,372" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polyline points="160,372 146,372" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="146,372 153.0,375.5 153.0,368.5" fill="#0F1A0F"/><polyline points="618,330 618,319 601,319" fill="none" stroke="#0F1A0F" stroke-width="1.6"/><polygon points="601,319 608.0,322.5 608.0,315.5" fill="#0F1A0F"/><text font-family="Inter, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#0F1A0F" text-anchor="middle"><tspan x="205" y="347.4">FLUJO DE</tspan><tspan x="205" y="360.0">DATOS n</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="318" y="252.9">⋮</tspan></text><text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F1A0F" text-anchor="middle"><tspan x="548" y="252.9">⋮</tspan></text></svg>
+<p class="cap">Figura: Arquitectura de los computadores MIMD.</p>
+</div>
+</div>
+</article>
+<article class="sub" id="mimd-clasif">
+<h3>Clasificación de computadores MIMD</h3>
+<div class="grid2">
+<div class="fig"><img loading="lazy" src="img/5a7fac22733e11cebd980f68df5bebc9.png" alt="Diagrama de un sistema de memoria compartida"><p class="cap">(a) Sistemas de memoria compartida.</p></div>
+<div class="fig"><img loading="lazy" src="img/5743ea180213658c6419d3282157c786.png" alt="Diagrama de un sistema de memoria distribuida"><p class="cap">(b) Sistemas de memoria distribuida.</p></div>
+<div class="fig"><img loading="lazy" src="img/4f6cc58d9173b266dbf73fc7fbe10d5c.png" alt="Diagrama de una arquitectura con red de interconexión"><p class="cap">(c) Arquitectura con red de interconexión.</p></div>
+<div class="fig"><img loading="lazy" src="img/4d50631fcc8d71634c627950d1091dce.png" alt="Diagrama de un sistema de memoria compartida distribuida"><p class="cap">(d) Sistemas de memoria compartida distribuida.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="hoy">
+<header class="chap-head"><p class="roman">Parte V</p><h2>¿Y hoy? Arquitecturas actuales</h2><p class="chap-desc">Multinúcleo, GPU y aceleradores, memory wall y RISC-V.</p></header>
+<article class="sub" id="hoy-multinucleo">
+<h3>Del reloj a los núcleos</h3>
+<div class="cards">
+<div class="card"><p class="tag">Hacia 2005</p><h4>Se frena la frecuencia</h4><p>Con el fin del escalado de Dennard, subir la frecuencia de reloj dejó de ser viable por consumo y calor.</p></div>
+<div class="card"><p class="tag">Multinúcleo</p><h4>Varios procesadores en un chip</h4><p>La mejora pasa a venir de poner varios núcleos en el mismo chip, que ejecutan programas en paralelo.</p></div>
+<div class="card"><p class="tag">Vectorial</p><h4>SIMD dentro de cada núcleo</h4><p>Cada núcleo suma instrucciones vectoriales (SSE/AVX en x86, NEON en ARM) que operan sobre varios datos a la vez.</p></div>
+</div>
+<p class="note"><b>Conexión con la clase:</b> un procesador multinúcleo es un sistema <b>MIMD</b> en un solo chip, y sus extensiones vectoriales son <b>SIMD</b>.</p>
+</article>
+<article class="sub" id="hoy-gpu">
+<h3>GPU y aceleradores de IA</h3>
+<div class="cards">
+<div class="card"><p class="tag">GPU</p><h4>Miles de unidades simples</h4><p>Ejecutan la misma instrucción sobre muchos datos a la vez. Nacieron para gráficos y hoy son clave en cómputo científico e IA.</p></div>
+<div class="card"><p class="tag">Aceleradores</p><h4>Hardware para redes neuronales</h4><p>Las TPU y NPU se especializan en multiplicar matrices, la operación central del aprendizaje profundo.</p></div>
+<div class="card"><p class="tag">Arreglos sistólicos</p><h4>El dato fluye entre celdas</h4><p>Muchos aceleradores de IA usan arreglos sistólicos: cada celda opera y pasa el resultado a la siguiente.</p></div>
+</div>
+<p class="note"><b>Conexión con la clase:</b> la GPU es la heredera directa de <b>SIMD</b>, y los arreglos sistólicos son el ejemplo que suele citarse para <b>MISD</b>.</p>
+</article>
+<article class="sub dark" id="hoy-memoria">
+<h3>La memory wall y RISC-V</h3>
+<div class="cards">
+<div class="card"><p class="tag">Memory wall</p><h4>La CPU espera a la memoria</h4><p>Durante décadas la velocidad de los procesadores creció mucho más rápido que la de la DRAM, y la brecha no deja de ampliarse.</p></div>
+<div class="card"><p class="tag">Jerarquía</p><h4>Más niveles de caché</h4><p>Para compensarla, los procesadores actuales usan varios niveles de caché (L1, L2, L3) y memorias apiladas de alto ancho de banda.</p></div>
+<div class="card"><p class="tag">RISC-V</p><h4>Una ISA abierta</h4><p>Nacida en 2010 en la Universidad de California, Berkeley, es una arquitectura de conjunto de instrucciones RISC libre y modular, cada vez más adoptada.</p></div>
+</div>
+<p class="note"><b>Conexión con la clase:</b> la memory wall es el <b>cuello de botella de von Neumann</b> en su versión moderna, y RISC-V retoma la filosofía <b>RISC</b> de la cuarta etapa.</p>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark" id="resumen">
+<div class="grid2">
+<div class="card"><p class="tag">Tecnología</p><p>Del tubo de vacío al transistor, al circuito integrado y a la VLSI: cada generación redujo tamaño y costo y multiplicó la capacidad.</p></div>
+<div class="card"><p class="tag">von Neumann</p><p>El programa almacenado sigue siendo la base, con sus cuellos de botella de memoria y de decodificación.</p></div>
+<div class="card"><p class="tag">Arquitectura</p><p>CISC, RISC y la memoria caché surgieron para equilibrar la velocidad de la CPU con la de la memoria.</p></div>
+<div class="card"><p class="tag">Flynn</p><p>Clasifica por flujos de instrucciones y de datos: SISD, SIMD, MISD y MIMD, la vía hacia el paralelismo.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub" id="bibliografia">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003.</p></div>
+<div class="card sm"><p class="tag">Arikpo (2007)</p><p>I. I. Arikpo, F. U. Ogban, I. E. Eteng. <b>Von Neumann Architecture and Modern Computers.</b> Global Journal of Mathematical Sciences 6(2): 97–103, 2007.</p></div>
+<div class="card sm"><p class="tag">Hennessy y Patterson (2017)</p><p>J. L. Hennessy, D. A. Patterson. <b>Computer Architecture: A Quantitative Approach</b>, 6.ª ed. Morgan Kaufmann, 2017.</p></div>
+<div class="card sm"><p class="tag">Stallings (2019)</p><p>W. Stallings. <b>Computer Organization and Architecture</b>, 11.ª ed. Pearson, 2019. En castellano: <i>Organización y arquitectura de computadores</i>.</p></div>
+<div class="card sm"><p class="tag">Tanenbaum y Austin (2013)</p><p>A. S. Tanenbaum, T. Austin. <b>Structured Computer Organization</b>, 6.ª ed. Pearson, 2013. En castellano: <i>Organización de computadoras: un enfoque estructurado</i>.</p></div>
+<div class="card sm"><p class="tag">Moto-oka y Stone (1984)</p><p>T. Moto-oka, H. S. Stone. <b>Fifth-Generation Computer Systems: A Japanese Project.</b> IEEE Computer 17(3), 1984.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../../index.html"><p class="tag">← Volver</p><h4>Todas las clases</h4></a>
+  <div class="card soon"><p class="tag">Clase 02 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+</body>
+</html>

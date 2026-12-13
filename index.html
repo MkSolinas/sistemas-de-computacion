@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistemas de Computación · FCEFyN · UNC</title>
+<meta name="claude:search" content="Sitio web de una materia universitaria de arquitectura de computadoras. Portada con la lista de clases, cómo navegar las diapositivas y bibliografía. Estilo verde pistacho con bordes negros gruesos y tipografía pixelada.">
+<meta name="description" content="Sitio de la materia Sistemas de Computación (FCEFyN, Universidad Nacional de Córdoba): clases, material y bibliografía.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="topbar"></div>
+  <div class="wrap">
+    <p class="term">$ ls ~/sistemas-de-computacion/clases</p>
+    <p class="eyebrow">FCEFyN · Universidad Nacional de Córdoba</p>
+    <h1>Sistemas de<br><span class="hl">Computación</span></h1>
+    <p class="lead">Arquitectura de computadoras, de Babbage a los procesadores multinúcleo. Acá vas a encontrar las clases de la materia, una por una.</p>
+    <div class="hero-foot">
+      <div>
+        <p class="who">Mag. Ing. Miguel Solinas</p>
+        <p class="mono small">Docente a cargo</p>
+      </div>
+      <div class="logos">
+        <img src="assets/logo-fcefyn.png" alt="Logo FCEFyN">
+        <img src="assets/logo-unc.png" alt="Logo UNC">
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="block" id="clases">
+    <p class="eyebrow">Programa</p>
+    <h2>Clases</h2>
+
+    <!-- Para sumar una clase: copiá una tarjeta "disponible", cambiá el número,
+         el título, la descripción y el enlace a clases/NN-nombre/index.html -->
+    <div class="grid">
+
+      <div class="card live">
+        <p class="tag">Clase 01</p>
+        <h3><a class="stretch" href="clases/01-introduccion/index.html">Introducción y Clasificación</a></h3>
+        <p>Historia de las computadoras, modelo de von Neumann, las cinco generaciones, etapas de la arquitectura y taxonomía de Flynn.</p>
+        <p class="meta"><a class="go" href="clases/01-introduccion/index.html">Leer clase →</a> · <a class="alt" href="clases/01-introduccion/diapositivas.html">Diapositivas</a></p>
+      </div>
+
+      <div class="card soon">
+        <p class="tag">Clase 02</p>
+        <h3>Próximamente</h3>
+        <p>Esta clase todavía no está publicada.</p>
+      </div>
+
+      <div class="card soon">
+        <p class="tag">Clase 03</p>
+        <h3>Próximamente</h3>
+        <p>Esta clase todavía no está publicada.</p>
+      </div>
+
+      <div class="card soon">
+        <p class="tag">Clase 04</p>
+        <h3>Próximamente</h3>
+        <p>Esta clase todavía no está publicada.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="block" id="como-usar">
+    <p class="eyebrow">Cómo ver las clases</p>
+    <div class="tips">
+      <div class="tip"><p class="k">Leer</p><p>Cada clase se lee como un artículo, con índice y barra de progreso.</p></div>
+      <div class="tip"><p class="k">← →</p><p>En la versión diapositivas, avanzar y retroceder (o deslizar en el celular).</p></div>
+      <div class="tip"><p class="k">F</p><p>Pantalla completa en las diapositivas, ideal para proyectar.</p></div>
+                </div>
+  </section>
+
+  <section class="block" id="bibliografia">
+    <p class="eyebrow">Referencias</p>
+    <h2>Bibliografía</h2>
+    <ul class="bib">
+      <li><b>Hennessy, J. L. y Patterson, D. A.</b> <i>Computer Architecture: A Quantitative Approach</i>, 6.ª ed. Morgan Kaufmann, 2017.</li>
+      <li><b>Stallings, W.</b> <i>Computer Organization and Architecture</i>, 11.ª ed. Pearson, 2019. En castellano: <i>Organización y arquitectura de computadores</i>.</li>
+      <li><b>Tanenbaum, A. S. y Austin, T.</b> <i>Structured Computer Organization</i>, 6.ª ed. Pearson, 2013. En castellano: <i>Organización de computadoras: un enfoque estructurado</i>.</li>
+      <li><b>Angulo Usategui, J. M., Gutiérrez Temiño, J. L. y Angulo Martínez, I.</b> <i>Arquitectura de microprocesadores. Los Pentium a fondo.</i> Paraninfo, 2003.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+
+</body>
+</html>
