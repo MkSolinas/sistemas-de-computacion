@@ -122,6 +122,7 @@
 <div class="reg" title="Índice destino"><span class="n">EDI</span><span class="hi">Índice destino</span><span class="x2">DI</span></div>
 </div>
 <p class="cap">Por ejemplo, AX son los 16 bits bajos de EAX, y AX = AH:AL. ESP, EBP, ESI y EDI solo se dividen en 16 bits (SP, BP, SI, DI).</p>
+<p class="note">La historia sigue en 64 bits (x86-64): cada registro se amplía a 64 bits con el prefijo <b>R</b> (RAX, RBX, …, RSP, RSI, RDI) y aparecen <b>ocho registros nuevos</b>, R8 a R15. EAX pasa a ser la mitad baja de RAX, igual que AX es la mitad baja de EAX. En esta materia trabajamos en 32 bits, que deja el modelo más a la vista, pero las ideas son las mismas.</p>
 </article>
 
 <article class="sub" id="eip">
@@ -382,6 +383,18 @@ copia:
 <div class="card"><p class="tag">Far</p><h4>Otro segmento</h4><p>Selector más desplazamiento. Lo usa el sistema operativo, casi nunca una aplicación.</p></div>
 </div>
 <p class="note">En Linux de 32 bits todos los segmentos de una aplicación empiezan en 0 y cubren los 4 GB (modelo <b>plano</b>). Por eso, en la práctica, una aplicación trabaja con direcciones de 32 bits y no necesita tocar los registros de segmento.</p>
+</article>
+
+<article class="sub" id="practicar">
+<h3>Para practicar</h3>
+<p>Para arrancar a escribir tu propio ensamblador necesitás <code>nasm</code> y, para enlazar, <code>ld</code> (ya vienen con las herramientas de desarrollo en Linux). Dejo dos archivos listos para bajar:</p>
+<div class="cards">
+<div class="card"><p class="tag">Descargar</p><h4><a href="ejercicios/hola.asm" download>hola.asm</a></h4><p>El hola mundo de arriba, completo y comentado, con los comandos para compilarlo.</p></div>
+<div class="card"><p class="tag">Descargar</p><h4><a href="ejercicios/skel.asm" download>skel.asm</a></h4><p>Un esqueleto con las secciones y la salida ya armadas: copialo y escribí tu código adentro.</p></div>
+</div>
+<pre class="code" data-lang="terminal">nasm -f elf32 hola.asm
+ld -m elf_i386 -o hola hola.o
+./hola</pre>
 </article>
 
 </section>

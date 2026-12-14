@@ -202,3 +202,5 @@ pre.fr-code .ln.cur{background:var(--green);color:var(--ink)}
 pre.fr-code .ln.cur .c{color:var(--ink)}
 pre.fr-code .ln.sep{color:#7E9A7E}
 .stack .ptr .esp{color:var(--dgreen)}.stack .ptr .ebp{color:#B5651D}
+.sub.dark .stack{color:var(--ink)}
+.sub.dark .stack .ptr{color:var(--dgreen)}

@@ -60,3 +60,5 @@ pre.fr-code .ln.cur{background:#93C572;color:#0F1A0F}
 pre.fr-code .ln.cur .c{color:#0F1A0F}
 pre.fr-code .ln.sep{color:#7E9A7E}
 .stack .ptr .esp{color:#4C7A22}.stack .ptr .ebp{color:#B5651D}
+section.dark .stack{color:#0F1A0F}
+section.dark .stack .ptr{color:#4C7A22}

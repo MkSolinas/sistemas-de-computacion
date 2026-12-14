@@ -171,6 +171,40 @@ end_for:
 </div>
 </article>
 
+<article class="sub" id="del-c-al-asm">
+<h3>Del C al ensamblador: qué genera el compilador</h3>
+<p>No hace falta creer que el stack frame existe: se puede ver. Con <code>gcc -S</code> el compilador escribe en un archivo el ensamblador que genera, sin ensamblarlo todavía. Para la misma <code>calc_sum</code> de antes:</p>
+<pre class="code" data-lang="terminal">gcc -m32 -O0 -S -masm=intel calc.c   <span class="c"># -O0: sin optimizar, para leerlo mejor</span></pre>
+<pre class="code" data-lang="gcc -S · calc_sum (sintaxis Intel)">calc_sum:
+    <span class="k">push</span> ebp
+    <span class="k">mov</span>  ebp, esp
+    <span class="k">sub</span>  esp, 16               <span class="c">; reserva para las locales</span>
+    <span class="k">mov</span>  DWORD PTR [ebp-4], 0   <span class="c">; sum = 0</span>
+    <span class="k">mov</span>  DWORD PTR [ebp-8], 1   <span class="c">; i = 1</span>
+    <span class="k">jmp</span>  .L2
+.L3:
+    <span class="k">mov</span>  eax, DWORD PTR [ebp-8] <span class="c">; eax = i</span>
+    <span class="k">add</span>  DWORD PTR [ebp-4], eax <span class="c">; sum += i</span>
+    <span class="k">add</span>  DWORD PTR [ebp-8], 1   <span class="c">; i++</span>
+.L2:
+    <span class="k">mov</span>  eax, DWORD PTR [ebp-8]
+    <span class="k">cmp</span>  eax, DWORD PTR [ebp+8] <span class="c">; ¿i &lt;= n?</span>
+    <span class="k">jle</span>  .L3
+    <span class="k">mov</span>  eax, DWORD PTR [ebp+12] <span class="c">; eax = sump</span>
+    <span class="k">mov</span>  edx, DWORD PTR [ebp-4]  <span class="c">; edx = sum</span>
+    <span class="k">mov</span>  DWORD PTR [eax], edx    <span class="c">; *sump = sum</span>
+    <span class="k">leave</span>                       <span class="c">; = mov esp, ebp / pop ebp</span>
+    <span class="k">ret</span></pre>
+<p>Es casi lo mismo que escribimos a mano: entra con <code>push ebp</code> / <code>mov ebp, esp</code>, reserva las locales con <code>sub esp</code>, lee los parámetros en <code>[ebp+8]</code> y <code>[ebp+12]</code>, guarda las locales en offsets negativos y limpia con <code>leave</code> (una instrucción que hace <code>mov esp, ebp</code> y <code>pop ebp</code> de un saque).</p>
+<p>Y con <code>gdb</code> se ve el frame real en memoria. Parando dentro de <code>calc_sum(3, &amp;resultado)</code>, con <code>x/5xw $esp</code>:</p>
+<pre class="code" data-lang="gdb · x/5xw $esp (ESP = ffffa714h, EBP = ffffa718h)">ffffa714:  00000006   <span class="c">; [ebp-4]  sum = 6       ← ESP</span>
+ffffa718:  ffffa768   <span class="c">; [ebp]    EBP guardado  ← EBP</span>
+ffffa71c:  0804922a   <span class="c">; [ebp+4]  dir. de retorno (justo después del call)</span>
+ffffa720:  00000003   <span class="c">; [ebp+8]  n = 3</span>
+ffffa724:  ffffa738   <span class="c">; [ebp+12] sump = &amp;resultado</span></pre>
+<p class="note">Las direcciones coinciden exactamente con el dibujo del stack frame: la local justo debajo de EBP, el EBP guardado, la dirección de retorno y arriba los parámetros. El dibujo no era una metáfora, es la memoria.</p>
+</article>
+
 <article class="sub" id="locales">
 <h3>¿Por qué las variables locales van en la pila?</h3>
 <div class="cards">
@@ -271,22 +305,55 @@ gcc -m32 -o main4 main4.o sub4.o driver.c asm_io.o</pre>
 <div class="step"><p class="n">2</p><p>Analizar, compilar y ejecutar <code>first.asm</code>.</p></div>
 <div class="step"><p class="n">3</p><p>Compilar los programas del libro de Carter hasta el capítulo 4 inclusive.</p></div>
 <div class="step"><p class="n">4</p><p>Estudiar <code>array1.asm</code> (capítulo 5), que llama a <code>scanf</code> desde ensamblador.</p></div>
-<div class="step"><p class="n">5</p><p>Armar el ejercicio <code>main5.c</code> + <code>sub5.asm</code> + <code>sub6.asm</code> y dibujar la pila en cada llamada.</p></div>
+<div class="step"><p class="n">5</p><p>Armar el ejercicio <code>main5.c</code> + <code>sub5.asm</code>, compilarlo y dibujar la pila en cada llamada.</p></div>
 </div>
-<pre class="code" data-lang="terminal">nasm -f elf32 sub5.asm
-nasm -f elf32 sub6.asm
-gcc -m32 -o ejercicio sub5.o sub6.o main5.c asm_io.o</pre>
+<p>Para el ejercicio 5 dejo listos un driver en C y un módulo en ensamblador con tres rutinas (<code>calc_sum</code>, una suma de un arreglo y una que llama a <code>printf</code> desde ensamblador), todas comentadas y siguiendo cdecl:</p>
+<div class="cards">
+<div class="card"><p class="tag">Descargar</p><h4><a href="ejercicios/main5.c" download>main5.c</a></h4><p>El driver en C que pide un número y llama a las rutinas en ensamblador.</p></div>
+<div class="card"><p class="tag">Descargar</p><h4><a href="ejercicios/sub5.asm" download>sub5.asm</a></h4><p>Las rutinas en NASM, con sus comentarios sobre parámetros y registros preservados.</p></div>
+<div class="card"><p class="tag">Descargar</p><h4><a href="ejercicios/overflow.c" download>overflow.c</a></h4><p>El programa vulnerable del final de la clase, con los comandos para compilarlo con y sin protección.</p></div>
+</div>
+<pre class="code" data-lang="terminal"><span class="c"># en un Linux de 64 bits, una sola vez: sudo apt install gcc-multilib nasm</span>
+nasm -f elf32 -g -F dwarf sub5.asm
+gcc -m32 -no-pie -g -o main5 main5.c sub5.o
+./main5</pre>
 </article>
 
 <article class="sub dark" id="overflow">
 <h3>Un salto a la ciberseguridad: buffer overflow</h3>
 <p class="lead">Si un programa copia datos en un arreglo local sin controlar el tamaño, puede pisar lo que hay más arriba en la pila: otras variables, el EBP guardado y la <b>dirección de retorno</b>.</p>
-<p>Con lo que vimos del stack frame ya se puede entender el ataque: quien controla la dirección de retorno controla adónde salta el programa al ejecutar <code>RET</code>. Los compiladores modernos agregan protecciones (como el <i>stack protector</i>), y para estudiar el problema hay que desactivarlas a propósito:</p>
-<pre class="code" data-lang="terminal">gcc -g -o Ej_overflow_2 Ej_overflow_2.c -fno-stack-protector
-gdb -q ./Ej_overflow_2
-<span class="c"># Poner breakpoints en strcpy(password_buffer, buffer)</span>
-<span class="c"># y en return auth_flag; y mirar la pila en cada uno</span></pre>
-<p class="note">Para seguir: Jon Erickson, <i>Hacking: The Art of Exploitation</i>, y la <i>Guía de Exploits</i> de la Fundación Sadosky.</p>
+<p>Miremos una función con un error clásico. <code>buffer</code> tiene 16 bytes, pero <code>strcpy</code> copia lo que venga sin fijarse cuánto mide:</p>
+<pre class="code" data-lang="C · verificar()">int verificar(const char *clave)
+{
+    int  autorizado = 0;      <span class="c">// arriba del buffer en la pila</span>
+    char buffer[16];
+    <span class="k">strcpy</span>(buffer, clave);     <span class="c">// &lt;-- sin controlar el tamaño</span>
+    if (strcmp(buffer, <span class="s">"secreto"</span>) == 0)
+        autorizado = 1;
+    return autorizado;        <span class="c">// ¿entra o no?</span>
+}</pre>
+<p>El compilador ubica las dos locales en la pila: <code>buffer</code> ocupa 16 bytes y justo arriba está <code>autorizado</code>. Si la clave mide más de 16 caracteres, los bytes de más caen sobre <code>autorizado</code>:</p>
+<div class="stack" role="img" aria-label="Pila de verificar: el buffer desbordado pisa autorizado y la dirección de retorno">
+<div class="cell"><span class="addr">EBP + 4</span><span class="val">dirección de retorno</span><span class="ptr">una clave aún más larga llega hasta acá</span></div>
+<div class="cell"><span class="addr">EBP</span><span class="val">EBP guardado</span><span class="ptr"></span></div>
+<div class="cell on"><span class="addr">EBP − 12</span><span class="val">autorizado</span><span class="ptr">20 bytes ya lo pisan</span></div>
+<div class="cell fr"><span class="addr">EBP − 28</span><span class="val">buffer[16]</span><span class="ptr">← ESP · se llena primero</span></div>
+</div>
+<p>Compilando <b>sin</b> protección y probando desde la terminal se ve el agujero: con una clave larga, <code>autorizado</code> deja de valer 0 y el programa concede el acceso sin saber la clave.</p>
+<pre class="code" data-lang="terminal">gcc -m32 -g -O0 -fno-stack-protector -no-pie -o overflow overflow.c
+
+./overflow secreto                 <span class="c"># Acceso concedido   (la clave correcta)</span>
+./overflow hola                    <span class="c"># Acceso denegado</span>
+./overflow AAAAAAAAAAAAAAAAAAAA    <span class="c"># Acceso concedido   (20 A: pisan "autorizado")</span></pre>
+<p>Y si la clave es todavía más larga, el desborde llega hasta la <b>dirección de retorno</b>. Al ejecutar <code>RET</code>, el programa salta a donde digan esos bytes: con 40 letras «A», EIP queda en <code>41414141h</code> (el código de la «A») y el programa se cae. Quien controla esos bytes controla adónde salta el programa: ahí nace la ejecución de código arbitrario.</p>
+<pre class="code" data-lang="gdb">Program received signal SIGSEGV, Segmentation fault.
+0x41414141 in ?? ()        <span class="c"># la dirección de retorno quedó llena de 'A' (41h)</span></pre>
+<p>Por eso los compiladores agregan defensas. El <b>stack protector</b> (canary) pone un valor centinela justo antes de la dirección de retorno y, antes de volver, comprueba que siga intacto; si cambió, aborta el programa:</p>
+<pre class="code" data-lang="terminal">gcc -m32 -g -O0 -fstack-protector-all -no-pie -o overflow_sp overflow.c
+./overflow_sp AAAAAAAAAAAAAAAAAAAA
+<span class="c"># *** stack smashing detected ***: terminated</span></pre>
+<p>A eso se suman otras defensas del sistema: <b>ASLR</b> (ubica la pila en direcciones distintas cada vez, para que el atacante no sepa a dónde saltar) y marcar la pila como <b>no ejecutable</b> (<i>NX</i>), para que no alcance con inyectar código en ella.</p>
+<p class="note">Para seguir: Jon Erickson, <i>Hacking: The Art of Exploitation</i>, y la <i>Guía de Exploits</i> de la Fundación Sadosky. El código de este ejemplo está entre los <a href="#ejercicios">ejercicios</a>, solo con fines didácticos.</p>
 </article>
 </section>
 

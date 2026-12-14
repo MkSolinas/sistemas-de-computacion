@@ -20,7 +20,7 @@
   <span class="vspacer"></span>
   <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
   <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
-  <span class="vcount" id="count">1 / 26</span>
+  <span class="vcount" id="count">1 / 27</span>
   <button class="vbtn" id="next" title="Siguiente (→)">›</button>
   <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
   <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
@@ -55,7 +55,7 @@
 <div class="step"><p class="n">4</p><p>Ensamblar, enlazar y ejecutar un programa propio con <code>nasm</code> y <code>ld</code>.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 27</p></div>
 </section>
 <section id="parte-miradas" class="dark">
 <div class="topbar"></div>
@@ -65,7 +65,7 @@
 <h1>Dos miradas sobre la CPU</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">No todos los programadores ven el mismo procesador.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 27</p></div>
 </section>
 <section id="s-dos-programadores">
 <div class="topbar"></div>
@@ -78,7 +78,7 @@
 <div class="card"><p class="tag">Sistemas</p><h3>El sistema que sostiene a las aplicaciones</h3><p>Desarrolla el sistema operativo, depuradores y compiladores. Necesita conocer la arquitectura <b>en detalle</b> para sacarle máxima potencia, seguridad y rendimiento.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 27</p></div>
 </section>
 <section id="s-que-ve-cada-uno">
 <div class="topbar"></div>
@@ -106,7 +106,7 @@
 </div>
 <p>Esta clase se para del lado del <b>programador de aplicaciones</b>. Los mecanismos del programador de sistemas (protección, paginación, tareas) vienen en las próximas clases.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 27</p></div>
 </section>
 <section id="parte-modelo" class="dark">
 <div class="topbar"></div>
@@ -116,7 +116,7 @@
 <h1>El modelo de programación IA-32</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">El Pentium visto como un conjunto de registros y una forma de llegar a la memoria.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 27</p></div>
 </section>
 <section id="s-registros">
 <div class="topbar"></div>
@@ -131,7 +131,7 @@
 <div class="card"><p class="big">6</p><h3>Segmento</h3><p>CS, SS, DS, ES, FS, GS.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 27</p></div>
 </section>
 <section id="s-rpg">
 <div class="topbar"></div>
@@ -151,8 +151,9 @@
 <div class="reg" title="Índice destino"><span class="n">EDI</span><span class="hi">Índice destino</span><span class="x2">DI</span></div>
 </div>
 <p class="cap">Por ejemplo, AX son los 16 bits bajos de EAX, y AX = AH:AL. ESP, EBP, ESI y EDI solo se dividen en 16 bits (SP, BP, SI, DI).</p>
+<p class="note">La historia sigue en 64 bits (x86-64): cada registro se amplía a 64 bits con el prefijo <b>R</b> (RAX, RBX, …, RSP, RSI, RDI) y aparecen <b>ocho registros nuevos</b>, R8 a R15. EAX pasa a ser la mitad baja de RAX, igual que AX es la mitad baja de EAX. En esta materia trabajamos en 32 bits, que deja el modelo más a la vista, pero las ideas son las mismas.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 27</p></div>
 </section>
 <section id="s-eip">
 <div class="topbar"></div>
@@ -166,7 +167,7 @@
 </div>
 <p class="note">Dirección de la próxima instrucción = base del segmento de código + EIP (o IP).</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 27</p></div>
 </section>
 <section id="s-eflags">
 <div class="topbar"></div>
@@ -210,7 +211,7 @@
 <tr><td>DF</td><td>Direction (dirección)</td><td>Bandera de control: con DF = 0 las instrucciones de cadenas avanzan, con DF = 1 retroceden.</td></tr>
 </table></div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 27</p></div>
 </section>
 <section id="s-segmentos">
 <div class="topbar"></div>
@@ -226,7 +227,7 @@
 <tr><td>ES, FS, GS</td><td>Tres segmentos de datos extra</td><td>El modo de direccionamiento de la instrucción</td></tr>
 </table></div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 27</p></div>
 </section>
 <section id="s-modo-real">
 <div class="topbar"></div>
@@ -247,7 +248,7 @@
 </div>
 <p class="cap">B800h:0000h es donde empieza la memoria de video en modo texto de una PC en modo real.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 27</p></div>
 </section>
 <section id="s-modo-protegido">
 <div class="topbar"></div>
@@ -272,7 +273,7 @@
 <p>Al cargar un registro de segmento, la CPU busca el descriptor en la tabla de memoria y lo copia en un <b>registro caché oculto</b> asociado. A partir de ahí cada acceso usa esa copia, que es muy rápida. Cambiar un registro de segmento tiene un costo de tiempo, y por eso hay cuatro registros para datos (DS, ES, FS, GS).</p>
 <p class="note">Este mecanismo es tarea del programador de sistemas: lo retomamos en la clase de modo protegido.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 27</p></div>
 </section>
 <section id="s-fpu">
 <div class="topbar"></div>
@@ -285,7 +286,7 @@
 <div class="card"><p class="big">3</p><h3>Registros de 16 bits</h3><p>Control, estado y etiquetas (<i>tag</i>), para configurar la FPU y conocer su situación.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 27</p></div>
 </section>
 <section id="parte-asm" class="dark">
 <div class="topbar"></div>
@@ -295,7 +296,7 @@
 <h1>Lenguaje ensamblador</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Hablarle al procesador en sus propios términos.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 27</p></div>
 </section>
 <section id="s-por-que-asm">
 <div class="topbar"></div>
@@ -309,7 +310,7 @@
 </div>
 <p>Hay varios ensambladores para x86: <b>NASM</b> (Netwide Assembler), MASM (Microsoft) y TASM (Borland). En la materia usamos <b>NASM en 32 bits sobre Linux</b>, con sintaxis Intel.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 27</p></div>
 </section>
 <section id="s-sentencias">
 <div class="topbar"></div>
@@ -327,7 +328,7 @@
 <span class="k">mov</span> ebx, 14
 <span class="k">sub</span> eax, ebx       <span class="c">; EAX = 56</span></pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 27</p></div>
 </section>
 <section id="s-directivas">
 <div class="topbar"></div>
@@ -360,7 +361,7 @@ L11 <span class="k">db</span> <span class="s">'word'</span>, 0   <span class="c"
 <span class="k">mov</span> [L6], 1         <span class="c">; ERROR: tamaño no especificado</span>
 <span class="k">mov</span> dword [L6], 1   <span class="c">; correcto: escribe 4 bytes</span></pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 27</p></div>
 </section>
 <section id="s-macros">
 <div class="topbar"></div>
@@ -376,7 +377,7 @@ L11 <span class="k">db</span> <span class="s">'word'</span>, 0   <span class="c"
     <span class="k">int</span> 80h
 <span class="k">%endmacro</span></pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 27</p></div>
 </section>
 <section id="s-direccionamiento">
 <div class="topbar"></div>
@@ -395,7 +396,7 @@ L11 <span class="k">db</span> <span class="s">'word'</span>, 0   <span class="c"
 <p>El indexado es la forma natural de recorrer un arreglo: si <code>EBX</code> apunta al comienzo de un arreglo de enteros y <code>ESI</code> es el índice, <code>[ebx+esi*4]</code> es el elemento <code>ESI</code>, porque cada entero ocupa 4 bytes.</p>
 <p class="note">En el viejo modo de 16 bits solo BX, BP, SI y DI podían usarse para direccionar memoria. En 32 bits casi cualquier registro general sirve de base o de índice.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 27</p></div>
 </section>
 <section id="s-programa">
 <div class="topbar"></div>
@@ -424,7 +425,7 @@ ld -m elf_i386 -o hola hola.o
 ./hola</pre>
 <p class="note">En Linux de 32 bits, <code>int 80h</code> le pide un servicio al sistema operativo: el número de servicio va en EAX y los argumentos en EBX, ECX y EDX.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 27</p></div>
 </section>
 <section id="s-ejemplo-copia">
 <div class="topbar"></div>
@@ -455,7 +456,7 @@ copia:
     <span class="k">int</span> 80h</pre>
 <p class="note">El bucle <code>movsb</code> + <code>loop</code> se puede escribir en una sola instrucción: <code>rep movsb</code> repite la copia ECX veces.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 27</p></div>
 </section>
 <section id="s-saltos">
 <div class="topbar"></div>
@@ -474,7 +475,23 @@ copia:
 </div>
 <p class="note">En Linux de 32 bits todos los segmentos de una aplicación empiezan en 0 y cubren los 4 GB (modelo <b>plano</b>). Por eso, en la práctica, una aplicación trabaja con direcciones de 32 bits y no necesita tocar los registros de segmento.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 27</p></div>
+</section>
+<section id="s-practicar">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Lenguaje ensamblador</p>
+<h2>Para practicar</h2>
+<div class="fitbox">
+<p>Para arrancar a escribir tu propio ensamblador necesitás <code>nasm</code> y, para enlazar, <code>ld</code> (ya vienen con las herramientas de desarrollo en Linux). Dejo dos archivos listos para bajar:</p>
+<div class="cards">
+<div class="card"><p class="tag">Descargar</p><h3><a href="ejercicios/hola.asm" download>hola.asm</a></h3><p>El hola mundo de arriba, completo y comentado, con los comandos para compilarlo.</p></div>
+<div class="card"><p class="tag">Descargar</p><h3><a href="ejercicios/skel.asm" download>skel.asm</a></h3><p>Un esqueleto con las secciones y la salida ya armadas: copialo y escribí tu código adentro.</p></div>
+</div>
+<pre class="code" data-lang="terminal">nasm -f elf32 hola.asm
+ld -m elf_i386 -o hola hola.o
+./hola</pre>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 27</p></div>
 </section>
 <section id="s-cierre" class="dark">
 <div class="topbar"></div>
@@ -488,7 +505,7 @@ copia:
 <div class="card"><p class="tag">Próxima clase</p><p>La pila: cómo se llaman las funciones, dónde viven sus datos y cómo se combina C con ensamblador.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 27</p></div>
 </section>
 <section id="s-biblio">
 <div class="topbar"></div>
@@ -501,7 +518,7 @@ copia:
 <div class="card sm"><p class="tag">Intel</p><p><b>Intel 64 and IA-32 Architectures Software Developer's Manual</b>, volumen 1: arquitectura básica.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 27</p></div>
 </section>
 <section id="gracias" class="dark">
 <div class="topbar"></div>
@@ -510,7 +527,7 @@ copia:
 <h1>Gracias..!!</h1>
 <p class="lead">¿Preguntas?</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 26</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 27</p></div>
 </section>
 </div>
 </main>
