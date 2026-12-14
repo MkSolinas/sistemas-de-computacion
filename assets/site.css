@@ -2,6 +2,8 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',Arial,sans-serif;font-size:18px;line-height:1.5}
+a{color:#BC6A2B}
+.hero a{color:#E6A96B}
 .wrap{max-width:1160px;margin:0 auto;padding:0 28px}
 .mono{font-family:'JetBrains Mono','Courier New',monospace}
 .small{font-size:14px;margin:4px 0 0;color:var(--dsoft)}
