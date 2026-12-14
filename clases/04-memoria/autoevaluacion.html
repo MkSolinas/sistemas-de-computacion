@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 04 · Memoria cache y memoria virtual</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 04 · Autoevaluación</p>
+    <h1>Memoria cache y memoria virtual</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "¿Qué dice el principio de localidad temporal?", "o": ["Que los datos cercanos se usan juntos", "Que el código nunca se repite", "Que un dato recién usado probablemente se vuelva a usar pronto", "Que la memoria se accede al azar"], "a": 2, "e": "Localidad temporal: si el procesador usó un dato, es muy probable que lo vuelva a usar en poco tiempo. La espacial es la de los datos vecinos."},
+ {"q": "En una cache de correspondencia directa de 8 bloques, ¿qué parte de la dirección elige la entrada?", "o": ["Los 3 bits más altos", "Los 3 bits más bajos (el índice)", "La etiqueta", "El bit de validez"], "a": 1, "e": "Con 8 = 2³ bloques, los 3 bits bajos de la dirección de bloque son el índice. Los bits altos forman la etiqueta."},
+ {"q": "¿Para qué sirve el bit de validez de una entrada de cache?", "o": ["Para indicar si la entrada contiene información útil", "Para guardar la etiqueta", "Para contar los aciertos", "Para elegir la política de escritura"], "a": 0, "e": "El bit de validez indica si la entrada tiene datos válidos. Al encender la máquina está en 0, así que la etiqueta se ignora hasta que se cargue un bloque."},
+ {"q": "Una dirección cae en un índice cuya entrada es válida pero tiene otra etiqueta. ¿Qué ocurre?", "o": ["Acierto (hit)", "Se ignora la referencia", "Se guarda en otro índice libre", "Fallo (miss): se trae el bloque y se reemplaza"], "a": 3, "e": "En correspondencia directa cada bloque tiene un único lugar. Si la etiqueta no coincide es un fallo y el bloque nuevo reemplaza al anterior, aunque haya entradas libres."},
+ {"q": "En una política de escritura write-through, ¿qué pasa en cada store?", "o": ["Se escribe solo en la cache", "Se escribe en la cache y en la memoria principal", "Se escribe solo cuando el bloque se reemplaza", "Se escribe solo en el disco"], "a": 1, "e": "Write-through (escritura directa) actualiza la cache y la memoria a la vez: siempre son coherentes, pero cada escritura paga el costo de ir a memoria."},
+ {"q": "¿Qué hace una cache write-back (escritura retardada)?", "o": ["Escribe en memoria en cada store", "No permite escrituras", "Escribe solo en la cache y vuelca el bloque a memoria cuando se lo reemplaza", "Escribe siempre en el disco"], "a": 2, "e": "Write-back escribe solo en la cache; el bloque modificado se copia a memoria recién cuando va a ser reemplazado. Es más rápido con muchas escrituras, pero más complejo."},
+ {"q": "En memoria virtual, ¿qué es un 'fallo de página' (page fault)?", "o": ["Un error de compilación", "Que la etiqueta de cache no coincide", "Que la TLB está llena", "Que la página virtual no está en la memoria principal"], "a": 3, "e": "Un page fault ocurre cuando el bit de validez de la tabla de páginas es 0: la página no está en memoria y el SO debe traerla del disco mediante una excepción."},
+ {"q": "¿Por qué el desplazamiento de una dirección virtual no se traduce?", "o": ["Porque siempre vale cero", "Porque identifica el byte dentro de la página, que es la misma en virtual y física", "Porque lo calcula la TLB", "Porque se guarda en la etiqueta"], "a": 1, "e": "La traducción cambia el número de página; el desplazamiento señala la posición dentro de la página y se mantiene igual. Su cantidad de bits fija el tamaño de página."},
+ {"q": "¿Qué guarda la TLB (Translation-Lookaside Buffer)?", "o": ["Las traducciones de página virtual a física usadas recientemente", "Los datos más usados", "Las instrucciones del programa", "El espacio de intercambio"], "a": 0, "e": "La TLB es una cache de la tabla de páginas: guarda las traducciones recientes para no leer la tabla (que está en memoria) en cada acceso."},
+ {"q": "¿Cuál es la función más importante de la memoria virtual hoy?", "o": ["Acelerar el disco", "Reemplazar a la cache", "Permitir que varios procesos compartan la memoria de forma protegida", "Eliminar la tabla de páginas"], "a": 2, "e": "Aunque también da la ilusión de más memoria, hoy la justificación principal es la protección: aislar los espacios de direcciones de los procesos entre sí y del sistema operativo."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

@@ -64,3 +64,13 @@ section.dark .stack{color:#0F1A0F}
 section.dark .stack .ptr{color:#4C7A22}
 .deck a{color:#BC6A2B}
 .deck section.dark a{color:#E6A96B}
+.ctab{display:flex;flex-direction:column;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;font-size:24px;background:#FCFCF7;margin:0 0 12px}
+.ctab .cell{display:grid;grid-template-columns:150px 90px 150px minmax(0,1fr);border-bottom:3px solid #0F1A0F;min-height:54px;align-items:center}
+.ctab .cell:last-child{border-bottom:0}
+.ctab .cell>span{padding:8px 16px}
+.ctab .addr{color:#4C7A22;font-weight:700;border-right:3px solid #0F1A0F;height:100%;display:flex;align-items:center}
+.ctab .cell.on{background:#93C572}
+.ctab .head{background:#0F1A0F}
+.ctab .head span{font-family:'Silkscreen',monospace;font-size:16px;color:#93C572}
+.ctab .head .addr{color:#93C572;border-right-color:#93C572}
+section.dark .ctab{color:#0F1A0F}

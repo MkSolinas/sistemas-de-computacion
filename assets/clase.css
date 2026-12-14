@@ -205,3 +205,13 @@ pre.fr-code .ln.sep{color:#7E9A7E}
 .stack .ptr .esp{color:var(--dgreen)}.stack .ptr .ebp{color:#B5651D}
 .sub.dark .stack{color:var(--ink)}
 .sub.dark .stack .ptr{color:var(--dgreen)}
+/* Clase 04: tabla del simulador de cache */
+.ctab{display:flex;flex-direction:column;border:3px solid var(--ink);font-family:'JetBrains Mono',monospace;font-size:14.5px;background:var(--card);margin:0 0 12px}
+.ctab .cell{display:grid;grid-template-columns:92px 54px 86px minmax(0,1fr);border-bottom:2px solid var(--ink);min-height:36px;align-items:center}
+.ctab .cell:last-child{border-bottom:0}
+.ctab .cell>span{padding:6px 12px;overflow:hidden;text-overflow:ellipsis}
+.ctab .addr{color:var(--dgreen);font-weight:700;border-right:2px solid var(--ink);height:100%;display:flex;align-items:center}
+.ctab .cell.on{background:var(--green)}
+.ctab .head{background:var(--ink)}
+.ctab .head span{font-family:'Silkscreen','Courier New',monospace;font-size:11px;letter-spacing:.5px;color:var(--green)}
+.ctab .head .addr{color:var(--green);border-right-color:var(--green)}
