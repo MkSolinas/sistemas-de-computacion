@@ -9,6 +9,20 @@
     li.textContent=h?h.textContent.replace(/\s+/g,' ').trim():('Diapositiva '+(k+1));
     li.onclick=function(){go(k);toc.hidden=true;}; list.appendChild(li);
   });
+  // Achica el contenido de una diapositiva si no entra en el alto disponible
+  function fitAll(){
+    slides.forEach(function(s){
+      var box=s.querySelector('.fitbox'); if(!box) return;
+      var was=s.classList.contains('active');
+      if(!was){s.style.visibility='hidden';s.style.display='flex';}
+      box.style.transform='none'; box.style.width='';
+      var foot=s.querySelector('.foot');
+      var avail=(foot?foot.offsetTop-24:1080-160)-box.offsetTop;
+      var h=box.scrollHeight;
+      if(h>avail){var sc=Math.max(.55,avail/h);box.style.transform='scale('+sc+')';box.style.width=(100/sc)+'%';}
+      if(!was){s.style.display='';s.style.visibility='';}
+    });
+  }
   function fit(){
     var st=document.getElementById('stage');
     var sc=Math.min(st.clientWidth/1920, st.clientHeight/1080);
@@ -48,4 +62,5 @@
   window.addEventListener('resize',fit);
   window.addEventListener('hashchange',function(){go(fromHash());});
   slides[0].classList.add('active'); fit(); go(fromHash());
+  fitAll(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitAll);
 })();
