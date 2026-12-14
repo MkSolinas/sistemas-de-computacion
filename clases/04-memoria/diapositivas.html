@@ -91,7 +91,12 @@
 <p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
 <h2>Una jerarquía de memoria</h2>
 <div class="fitbox">
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
+<div style="flex:1 1 320px">
 <p>El principio de localidad justifica construir la memoria en <b>varios niveles</b>, cada uno más rápido, más chico y más caro que el de abajo. El procesador pide todo al nivel más cercano; lo que no está, se sube desde el nivel siguiente.</p>
+</div>
+<div style="flex:1.15 1 340px"><img src="img/jerarquia.png" style="display:block;height:auto;width:auto;max-height:440px;max-width:100%;margin:0 auto;border:0;background:transparent" alt="Pirámide de la jerarquía de memoria: del vértice (Nivel 1, cerca de la CPU, más rápido) hacia la base (Nivel n, más grande y lento); la distancia a la CPU en tiempo de acceso crece hacia abajo y el tamaño de cada nivel crece hacia la base."></div>
+</div>
 <div class="scroll"><table class="t">
 <tr><th>Nivel</th><th>Tecnología</th><th>Tiempo de acceso</th><th>Tamaño típico</th></tr>
 <tr><td>Registros</td><td>dentro de la CPU</td><td>&lt; 1 ciclo</td><td>decenas de palabras</td></tr>
