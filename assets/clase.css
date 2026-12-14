@@ -194,3 +194,28 @@ pre.code,code,.stack,.widget{font-variant-ligatures:none}
 .sub.dark .step.loop code{background:var(--ink);color:var(--green)}
 .stack .cell{grid-template-columns:96px minmax(0,1fr) 130px}
 .stack .cell.on.free .val{color:var(--ink)}
+
+/* ---- Autoevaluación ---- */
+.quiz-intro{margin:0 0 20px}
+.quiz-list{list-style:none;counter-reset:q;margin:0;padding:0}
+.quiz-q{counter-increment:q;border:3px solid var(--ink);background:var(--card);box-shadow:6px 6px 0 var(--ink);padding:18px 20px;margin:0 0 22px}
+.quiz-q.right{box-shadow:6px 6px 0 var(--green)}
+.quiz-q.wrong{box-shadow:6px 6px 0 #C8553D}
+.quiz-text{font-weight:700;color:var(--ink)!important;margin:0 0 12px!important}
+.quiz-text::before{content:counter(q,decimal-leading-zero);font:13px 'Silkscreen',monospace;background:var(--green);border:2px solid var(--ink);padding:1px 7px;margin-right:10px;vertical-align:2px}
+.quiz-opts{display:grid;gap:8px}
+.quiz-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;font:16px/1.45 'Inter',Arial,sans-serif;color:var(--ink);background:var(--paper);border:2px solid var(--ink);padding:10px 12px;min-height:44px;cursor:pointer}
+.quiz-opt:hover:not(:disabled){background:#E4ECD9}
+.quiz-opt:focus-visible{outline:3px solid var(--dgreen);outline-offset:2px}
+.quiz-opt:disabled{cursor:default}
+.quiz-letter{font:700 14px 'JetBrains Mono',monospace;border:2px solid var(--ink);min-width:26px;text-align:center;line-height:22px;flex:none;background:var(--card)}
+.quiz-opt.ok{background:var(--green);font-weight:600}
+.quiz-opt.bad{background:#F3D3CB;text-decoration:line-through;text-decoration-color:#C8553D}
+.quiz-opt:disabled:not(.ok):not(.bad){opacity:.55}
+.quiz-exp{font-size:15px!important;margin:12px 0 0!important;padding:10px 14px;border-left:6px solid var(--green);background:#EEF3E6;color:var(--ink)!important}
+.quiz-q.wrong .quiz-exp{border-left-color:#C8553D;background:#FBEDE9}
+.quiz-score{position:sticky;bottom:0;background:var(--ink);color:#EAF4E6;border:3px solid var(--ink);box-shadow:0 -4px 0 var(--green);padding:12px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.quiz-score p{margin:0!important;color:#EAF4E6!important;font-size:15px}
+.quiz-total{font:700 32px 'Silkscreen',monospace!important;color:var(--green)!important}
+.quiz-again{font:15px 'JetBrains Mono',monospace;background:var(--green);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 #EAF4E6;padding:8px 14px;min-height:44px;cursor:pointer}
+@media print{.quiz-score{position:static}}
