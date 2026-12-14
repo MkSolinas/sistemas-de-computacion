@@ -1,98 +1,133 @@
-// Autoevaluación multiple choice. Lee las preguntas de <script type="application/json" id="quiz-data">
+// Autoevaluación: una pregunta por pantalla.
+// Lee las preguntas de <script type="application/json" id="quiz-data">
 // Formato: [{"q":"Pregunta","o":["opción A","opción B",...],"a":índice_correcto,"e":"explicación"}]
 {
   const box = document.getElementById('quiz');
   const src = document.getElementById('quiz-data');
   if (box && src) {
     const data = JSON.parse(src.textContent);
-    const letters = 'ABCDEF';
+    const L = 'ABCDEF';
+    const classUrl = box.dataset.clase || 'index.html';
+    let i = 0, picked = null;
     const answers = new Array(data.length).fill(null);
-    const list = document.createElement('ol');
-    list.className = 'quiz-list';
-    const score = document.createElement('div');
-    score.className = 'quiz-score';
-    score.setAttribute('aria-live', 'polite');
 
-    const update = () => {
-      const done = answers.filter(a => a !== null).length;
-      const ok = answers.filter((a, i) => a === data[i].a).length;
-      score.innerHTML = '';
-      const p = document.createElement('p');
-      if (done < data.length) {
-        p.textContent = 'Respondiste ' + done + ' de ' + data.length + '. Correctas hasta ahora: ' + ok + '.';
-        score.append(p);
-      } else {
-        const big = document.createElement('p');
-        big.className = 'quiz-total';
-        big.textContent = ok + ' / ' + data.length;
-        p.textContent = ok === data.length ? '¡Excelente! Respondiste todo bien.'
-          : ok >= data.length * 0.7 ? 'Muy bien. Repasá las preguntas marcadas en rojo.'
-          : 'Conviene volver a leer la clase y reintentar.';
-        const again = document.createElement('button');
-        again.type = 'button';
-        again.className = 'quiz-again';
-        again.textContent = 'Reintentar';
-        again.addEventListener('click', reset);
-        score.append(big, p, again);
-      }
+    const el = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const btn = (cls, text, fn) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.addEventListener('click', fn);
+      return b;
     };
 
-    const items = data.map((d, i) => {
-      const li = document.createElement('li');
-      li.className = 'quiz-q';
-      const q = document.createElement('p');
-      q.className = 'quiz-text';
-      q.textContent = d.q;
-      const opts = document.createElement('div');
-      opts.className = 'quiz-opts';
-      opts.setAttribute('role', 'group');
-      opts.setAttribute('aria-label', 'Pregunta ' + (i + 1));
-      const exp = document.createElement('p');
-      exp.className = 'quiz-exp';
-      exp.hidden = true;
-      const btns = d.o.map((txt, k) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'quiz-opt';
-        const l = document.createElement('span');
-        l.className = 'quiz-letter';
-        l.textContent = letters[k];
-        const t = document.createElement('span');
-        t.textContent = txt;
-        b.append(l, t);
-        b.addEventListener('click', () => {
-          if (answers[i] !== null) return;
-          answers[i] = k;
-          btns.forEach((x, j) => {
-            x.disabled = true;
-            if (j === d.a) x.classList.add('ok');
-            else if (j === k) x.classList.add('bad');
-          });
-          li.classList.add(k === d.a ? 'right' : 'wrong');
-          exp.textContent = (k === d.a ? 'Correcto. ' : 'Incorrecto. ') + (d.e || '');
-          exp.hidden = false;
-          update();
-        });
-        opts.append(b);
-        return b;
+    const progress = () => {
+      const bar = el('div', 'qz-progress');
+      data.forEach((d, k) => {
+        const s = el('span');
+        if (answers[k] !== null) s.className = answers[k] === d.a ? 'ok' : 'bad';
+        if (k === i) s.classList.add('cur');
+        bar.append(s);
       });
-      li.append(q, opts, exp);
-      list.append(li);
-      return { li, btns, exp };
-    });
+      return bar;
+    };
 
-    function reset() {
+    const choose = k => {
+      if (picked !== null) return;
+      picked = k;
+      answers[i] = k;
+      render();
+    };
+
+    const next = () => {
+      if (picked === null) return;
+      i++;
+      picked = null;
+      render();
+    };
+
+    const restart = () => {
       answers.fill(null);
-      items.forEach(({ li, btns, exp }) => {
-        li.classList.remove('right', 'wrong');
-        btns.forEach(b => { b.disabled = false; b.classList.remove('ok', 'bad'); });
-        exp.hidden = true;
+      i = 0;
+      picked = null;
+      render();
+    };
+
+    function render() {
+      box.innerHTML = '';
+      if (i >= data.length) return renderEnd();
+      const d = data[i];
+      box.append(progress());
+      box.append(el('p', 'qz-count', 'Pregunta ' + (i + 1) + ' de ' + data.length));
+      const q = el('h2', 'qz-q', d.q);
+      q.tabIndex = -1;
+      box.append(q);
+      const opts = el('div', 'qz-opts');
+      d.o.forEach((txt, k) => {
+        const b = btn('qz-opt', null, () => choose(k));
+        b.append(el('span', 'qz-letter', L[k]), el('span', null, txt));
+        if (picked !== null) {
+          b.disabled = true;
+          if (k === d.a) b.classList.add('ok');
+          else if (k === picked) b.classList.add('bad');
+        }
+        opts.append(b);
       });
-      update();
-      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      box.append(opts);
+      if (picked !== null) {
+        const right = picked === d.a;
+        const fb = el('div', 'qz-fb ' + (right ? 'ok' : 'bad'));
+        fb.setAttribute('aria-live', 'polite');
+        fb.append(el('p', 'qz-verdict', right ? '✓ Correcto' : '✗ Incorrecto'), el('p', null, d.e || ''));
+        box.append(fb);
+        const nb = btn('qz-next', i === data.length - 1 ? 'Ver resultado →' : 'Siguiente →', next);
+        box.append(nb);
+        nb.focus();
+      } else {
+        box.append(el('p', 'qz-hint', 'Elegí una opción (también con las teclas A, B, C, D).'));
+        q.focus({ preventScroll: true });
+      }
     }
 
-    box.append(list, score);
-    update();
+    function renderEnd() {
+      const ok = answers.filter((a, k) => a === data[k].a).length;
+      box.append(progress());
+      const end = el('div', 'qz-end');
+      end.append(el('p', 'qz-count', 'Resultado'));
+      end.append(el('p', 'qz-total', ok + ' / ' + data.length));
+      end.append(el('p', 'qz-msg', ok === data.length ? '¡Excelente! Respondiste todo bien.'
+        : ok >= data.length * 0.7 ? 'Muy bien. Repasá las que fallaste.'
+        : 'Conviene volver a leer la clase y reintentar.'));
+      const wrong = data.map((d, k) => ({ d, k })).filter(x => answers[x.k] !== x.d.a);
+      if (wrong.length) {
+        end.append(el('h3', 'qz-sub', 'Para repasar'));
+        const ul = el('ol', 'qz-review');
+        wrong.forEach(({ d, k }) => {
+          const li = el('li');
+          li.value = k + 1;
+          li.append(el('p', 'qz-rq', d.q), el('p', 'qz-ra', 'Respuesta correcta: ' + d.o[d.a]), el('p', 'qz-re', d.e || ''));
+          ul.append(li);
+        });
+        end.append(ul);
+      }
+      const row = el('div', 'qz-actions');
+      row.append(btn('qz-next', 'Reintentar', restart));
+      const back = el('a', 'qz-link', 'Volver a la clase');
+      back.href = classUrl;
+      row.append(back);
+      end.append(row);
+      box.append(end);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey || i >= data.length) return;
+      const k = L.indexOf(e.key.toUpperCase());
+      if (k >= 0 && k < data[i].o.length && picked === null) { e.preventDefault(); choose(k); }
+    });
+
+    render();
   }
 }

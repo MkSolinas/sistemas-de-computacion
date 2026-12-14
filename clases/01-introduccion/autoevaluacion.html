@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 01 · Introducción y Clasificación</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 01 · Autoevaluación</p>
+    <h1>Introducción y Clasificación</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q":"¿Qué aporte de Charles Babbage anticipa la organización de las computadoras modernas?","o":["La invención del transistor","La Máquina Analítica, con memoria, unidad aritmética, entrada/salida y decisiones según resultados","El concepto de programa almacenado en la misma memoria que los datos","La primera computadora electrónica de propósito general"],"a":1,"e":"Babbage describió para la Máquina Analítica (desde 1834) cuatro unidades lógicas: memoria, entrada/salida, unidades aritméticas y un mecanismo de decisión."},
+ {"q":"¿Qué tecnología caracteriza a la primera generación de computadoras?","o":["Circuitos integrados","Transistores","Tubos de vacío","Microprocesadores VLSI"],"a":2,"e":"La primera generación (1938–1952) usaba tubos de vacío; la ENIAC tenía unos 18.000."},
+ {"q":"¿Cuál es la contribución central de von Neumann?","o":["El concepto de programa almacenado","La memoria caché","La taxonomía de las arquitecturas paralelas","El lenguaje FORTRAN"],"a":0,"e":"Von Neumann propuso guardar el programa en memoria junto con los datos, y con eso una nueva arquitectura de computadores."},
+ {"q":"En la arquitectura von Neumann, instrucciones y datos…","o":["Se guardan en memorias separadas","Se guardan en la misma memoria principal","Se guardan en registros de la CPU","Se leen siempre desde tarjetas perforadas"],"a":1,"e":"Es uno de sus aspectos clave: una única memoria principal, direccionada por nombre (dirección) y de forma secuencial."},
+ {"q":"¿Qué es el cuello de botella de von Neumann?","o":["Que la CPU no puede ejecutar saltos","La demora para acceder a la memoria, separada de una CPU más rápida","Que solo se puede programar en lenguaje de máquina","El límite de tamaño de los tubos de vacío"],"a":1,"e":"Separar memoria y CPU obliga a esperar los accesos a memoria; su versión moderna es la memory wall."},
+ {"q":"¿Cuál es el orden correcto del comienzo del ciclo de instrucción?","o":["Decodificar, buscar la instrucción, incrementar el PC","Buscar la instrucción en la dirección del PC, guardarla en el IR, incrementar el PC","Ejecutar, almacenar el resultado, buscar la instrucción","Incrementar el IR, leer operandos, decodificar"],"a":1,"e":"Primero se busca la instrucción en la dirección que indica el PC, se guarda en el IR y se incrementa el PC; después se decodifica y ejecuta."},
+ {"q":"¿Qué hito marca el inicio de la cuarta generación?","o":["La aparición del microprocesador, como el Intel 4004","El uso de núcleos de ferrita","La IBM System/360","El proyecto japonés FGCS"],"a":0,"e":"La cuarta generación (1972–1987) se apoya en LSI y VLSI; el Intel 4004 (1971) fue el primer microprocesador comercial."},
+ {"q":"¿Qué problema intentó resolver la filosofía CISC en la segunda etapa de la arquitectura?","o":["El consumo excesivo de los transistores","La CPU inactiva esperando a una memoria principal mucho más lenta","La falta de lenguajes de alto nivel","El tamaño de la memoria caché"],"a":1,"e":"Con instrucciones complejas (y una memoria de control) se hacían menos accesos a la memoria principal, que era unas 10 veces más lenta que la CPU."},
+ {"q":"¿Para qué se introdujo la memoria caché en la tercera etapa?","o":["Para reemplazar a la memoria principal","Para guardar la información de uso más frecuente y reducir los accesos a la memoria principal","Para almacenar el sistema operativo","Para conectar varios procesadores en red"],"a":1,"e":"La unidad de control busca primero en la caché y solo va a la memoria principal si no encuentra lo que necesita."},
+ {"q":"Según la taxonomía de Flynn, una GPU que aplica la misma instrucción a muchos datos a la vez es…","o":["SISD","MISD","SIMD","MIMD"],"a":2,"e":"Una sola instrucción sobre múltiples datos: SIMD. Un procesador multinúcleo, en cambio, es MIMD."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
