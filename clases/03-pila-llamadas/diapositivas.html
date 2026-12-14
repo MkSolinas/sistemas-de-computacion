@@ -277,7 +277,7 @@ ffffa724:  ffffa738   <span class="c">; [ebp+12] sump = &amp;resultado</span></p
 <div class="fitbox">
 <div class="grid2">
 <div class="card"><p class="tag">Nombres</p><p>Muchos compiladores anteponen un guion bajo a las funciones: <code>f</code> pasa a ser <code>_f</code>. El gcc de Linux con ejecutables ELF no lo hace.</p></div>
-<div class="card"><p class="tag">LEA</p><p>Para pasar la dirección de una local no sirve <code>mov eax, ebp-8</code>, porque MOV necesita una constante. <code>lea eax, [ebp-8]</code> calcula la dirección en tiempo de ejecución.</p></div>
+<div class="card"><p class="tag">LEA</p><p><b>LEA</b> es <i>Load Effective Address</i>: carga la <b>dirección</b> de un operando, no su contenido. Para pasar la dirección de una local no sirve <code>mov eax, ebp-8</code> (MOV necesita una constante); <code>lea eax, [ebp-8]</code> calcula <code>ebp-8</code> en tiempo de ejecución y lo deja en EAX.</p></div>
 </div>
 <pre class="code" data-lang="NASM · printf(&quot;x=%d\n&quot;, x)">extern printf
 
