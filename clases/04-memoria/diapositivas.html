@@ -11,6 +11,16 @@
 <link rel="stylesheet" href="deck.css">
 <link rel="stylesheet" href="../../assets/deck-extra.css">
 <link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+/* Diapositiva 5: compactar sólo el espaciado vertical (no el tamaño de letra) para que entre todo sin encoger */
+#s-jerarquia h2{margin-bottom:10px}
+#s-jerarquia .fitbox p{margin:0 0 8px;line-height:1.22}
+#s-jerarquia table.t th,#s-jerarquia table.t td{padding-top:4px;padding-bottom:4px}
+#s-jerarquia .scroll{margin:2px 0 6px}
+#s-jerarquia .fitbox>div[style*="display:flex"]{gap:22px!important}
+#s-jerarquia .chips{gap:8px;margin-top:10px!important}
+#s-jerarquia .chips .chip{padding:6px 12px}
+</style>
 </head>
 <body>
 <header class="vbar">
@@ -91,12 +101,9 @@
 <p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
 <h2>Una jerarquía de memoria</h2>
 <div class="fitbox">
-<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
-<div style="flex:1 1 320px">
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start">
+<div style="flex:3 1 520px">
 <p>El principio de localidad justifica construir la memoria en <b>varios niveles</b>, cada uno más rápido, más chico y más caro que el de abajo. El procesador pide todo al nivel más cercano; lo que no está, se sube desde el nivel siguiente.</p>
-</div>
-<div style="flex:1.15 1 340px"><img src="img/jerarquia.png" style="display:block;height:auto;width:auto;max-height:440px;max-width:100%;margin:0 auto;border:0;background:transparent" alt="Pirámide de la jerarquía de memoria: del vértice (Nivel 1, cerca de la CPU, más rápido) hacia la base (Nivel n, más grande y lento); la distancia a la CPU en tiempo de acceso crece hacia abajo y el tamaño de cada nivel crece hacia la base."></div>
-</div>
 <div class="scroll"><table class="t">
 <tr><th>Nivel</th><th>Tecnología</th><th>Tiempo de acceso</th><th>Tamaño típico</th></tr>
 <tr><td>Registros</td><td>dentro de la CPU</td><td>&lt; 1 ciclo</td><td>decenas de palabras</td></tr>
@@ -105,8 +112,10 @@
 <tr><td>Almacenamiento</td><td>flash / disco</td><td>millones de ciclos</td><td>TiB</td></tr>
 </table></div>
 <p>Los datos son jerárquicos: un nivel cercano al procesador es un <b>subconjunto</b> de los niveles más lejanos, y todo está en el nivel más bajo. Como los datos se copian solo entre <b>dos niveles adyacentes</b>, alcanza con razonar sobre dos: un nivel superior (cache) y uno inferior (memoria).</p>
-<div class="chips"><span class="chip">hit (acierto): el dato está en la cache</span><span class="chip">miss (fallo): no está, hay que traerlo</span><span class="chip">hit time: cuánto tarda un acierto</span><span class="chip">miss penalty: cuánto cuesta un fallo</span><span class="chip">bloque: la unidad que se copia</span></div>
 </div>
+<div style="flex:1 1 230px"><img src="img/jerarquia.png" style="display:block;height:auto;width:auto;max-height:420px;max-width:100%;margin:0 auto;border:0;background:transparent" alt="Pirámide de la jerarquía de memoria: del vértice (Nivel 1, cerca de la CPU, más rápido) hacia la base (Nivel n, más grande y lento); la distancia a la CPU en tiempo de acceso crece hacia abajo y el tamaño de cada nivel crece hacia la base."></div>
+</div>
+<div class="chips" style="margin-top:16px"><span class="chip">hit (acierto): el dato está en la cache</span><span class="chip">miss (fallo): no está, hay que traerlo</span><span class="chip">hit time: cuánto tarda un acierto</span><span class="chip">miss penalty: cuánto cuesta un fallo</span><span class="chip">bloque: la unidad que se copia</span></div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 30</p></div>
 </section>
 <section id="s-directa">
