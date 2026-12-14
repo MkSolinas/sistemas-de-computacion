@@ -305,9 +305,20 @@
 
 <article class="sub" id="flujo-rw">
 <h3>El camino completo de una lectura o escritura</h3>
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
+<div style="flex:1 1 300px">
 <p>Este diagrama resume todo lo anterior: qué hace el procesador en una operación de lectura o escritura, desde la dirección virtual hasta el dato, pasando por la TLB y la cache, con sus posibles fallos y excepciones.</p>
-<div class="fig"><img src="img/vm-flujo.svg" alt="Diagrama de flujo del procesamiento de una lectura o escritura a través de la TLB y la cache de datos, con sus decisiones de acierto o fallo y las excepciones de fallo de TLB y de protección de escritura."></div>
+<ul class="list">
+<li>Primero la <b>TLB</b> traduce la dirección virtual; si falla, salta la excepción de <i>fallo de TLB</i>.</li>
+<li>Con la dirección física se decide si es <b>lectura o escritura</b>; una escritura comprueba además el bit de protección.</li>
+<li>Luego se consulta la <b>cache de datos</b>: si acierta, termina; si falla, se para el procesador hasta traer el bloque.</li>
+</ul>
 <p class="cap">Procesamiento de una operación de lectura o escritura a través de la TLB y la cache de datos (Hennessy y Patterson).</p>
+</div>
+<div style="flex:1.5 1 520px">
+<div class="fig" style="margin:0"><img src="img/vm-flujo.svg" style="max-height:700px" alt="Diagrama de flujo del procesamiento de una lectura o escritura a través de la TLB y la cache de datos, con sus decisiones de acierto o fallo y las excepciones de fallo de TLB y de protección de escritura."></div>
+</div>
+</div>
 </article>
 
 <article class="sub dark" id="proteccion">
