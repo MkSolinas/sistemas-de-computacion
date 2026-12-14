@@ -53,3 +53,4 @@ h3{font-size:24px;font-weight:800;line-height:1.2;margin:0 0 10px}
 .card .stretch::after{content:"";position:absolute;inset:0}
 .card .meta a{position:relative;z-index:1;text-decoration:none}
 .card .alt{color:var(--dgreen);text-decoration:underline!important}
+.hero h1{margin-bottom:48px}
