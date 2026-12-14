@@ -195,3 +195,10 @@ pre.code,code,.stack,.widget{font-variant-ligatures:none}
 .stack .cell{grid-template-columns:96px minmax(0,1fr) 130px}
 .stack .cell.on.free .val{color:var(--ink)}
 
+/* Animación de la llamada (clase 03) */
+pre.fr-code{white-space:pre;font-size:13.5px;line-height:1.55;padding:12px 0}
+pre.fr-code .ln{display:block;padding:0 14px}
+pre.fr-code .ln.cur{background:var(--green);color:var(--ink)}
+pre.fr-code .ln.cur .c{color:var(--ink)}
+pre.fr-code .ln.sep{color:#7E9A7E}
+.stack .ptr .esp{color:var(--dgreen)}.stack .ptr .ebp{color:#B5651D}

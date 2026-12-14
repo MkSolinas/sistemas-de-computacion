@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 03 · La pila y la convención de llamadas</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 03 · Autoevaluación</p>
+    <h1>La pila y la convención de llamadas</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "Con ESP = 1000h, se ejecuta push dword 5. ¿Qué pasa?", "o": ["Se guarda 5 en 1000h y ESP queda en 1004h", "ESP pasa a 0FFCh y el 5 se guarda en 0FFCh", "ESP pasa a 0FFFh y el 5 se guarda en 1000h", "ESP no cambia"], "a": 1, "e": "La pila crece hacia direcciones bajas: PUSH primero resta 4 a ESP y después guarda el valor en [ESP]."},
+ {"q": "Dentro de una función cdecl, después de push ebp y mov ebp, esp, ¿dónde está el primer parámetro?", "o": ["[ebp]", "[ebp+4]", "[ebp+8]", "[ebp-4]"], "a": 2, "e": "En [ebp] está el EBP guardado y en [ebp+4] la dirección de retorno que empujó CALL; los parámetros empiezan en [ebp+8]."},
+ {"q": "En la convención de llamadas de C (cdecl) para 32 bits, ¿quién limpia los parámetros de la pila y dónde vuelve un resultado entero?", "o": ["El llamado limpia; el resultado vuelve en EBX", "El llamador limpia; el resultado vuelve en la pila", "El llamador limpia; el resultado vuelve en EAX", "El llamado limpia; el resultado vuelve en ST0"], "a": 2, "e": "El llamador sabe cuántos parámetros empujó y los quita con add esp, n. Los enteros y punteros vuelven en EAX (64 bits en EDX:EAX; coma flotante en ST0)."},
+ {"q": "¿Qué hace la instrucción CALL?", "o": ["Salta a la función y guarda EBP en la pila", "Empuja en la pila la dirección de la instrucción siguiente y salta a la función", "Guarda todos los registros y salta a la función", "Reserva espacio para las variables locales"], "a": 1, "e": "CALL empuja la dirección de retorno (la de la instrucción que sigue al CALL) y después salta. RET la saca de la pila para volver."},
+ {"q": "¿Qué hace RET al final de una función?", "o": ["Restaura EBP y ESP", "Devuelve el valor de EAX al llamador por la pila", "Saca de la pila la dirección de retorno y salta a ella", "Limpia los parámetros de la pila"], "a": 2, "e": "RET hace un pop de la dirección de retorno en EIP. Por eso, antes de RET, ESP tiene que apuntar exactamente a esa dirección."},
+ {"q": "En una función que reserva espacio con sub esp, 4 después de mov ebp, esp, ¿dónde está esa variable local?", "o": ["[ebp+4]", "[ebp+8]", "[esp+8]", "[ebp-4]"], "a": 3, "e": "Las variables locales quedan debajo del EBP guardado, en direcciones menores: la primera de 4 bytes está en [ebp-4]."},
+ {"q": "Según cdecl, ¿qué registros debe preservar la función llamada si los usa?", "o": ["EBX, ESI, EDI y EBP", "EAX, ECX y EDX", "Solo EAX", "Ninguno: es responsabilidad del llamador"], "a": 0, "e": "EAX, ECX y EDX pueden modificarse libremente (los guarda el llamador si los necesita). EBX, ESI, EDI y EBP los debe restaurar el llamado."},
+ {"q": "¿En qué orden se empujan los parámetros de f(a, b, c) en cdecl?", "o": ["a, b, c", "c, b, a", "Depende del compilador", "Van en registros, no en la pila"], "a": 1, "e": "De derecha a izquierda: c, b, a. Así el primer parámetro queda más cerca de la cima, siempre en [ebp+8], aunque la cantidad de parámetros varíe (como en printf)."},
+ {"q": "En x86-64 sobre Linux (System V), ¿dónde van los primeros parámetros enteros de una función?", "o": ["Siempre en la pila, como en 32 bits", "En EAX, EBX, ECX y EDX", "En RDI, RSI, RDX, RCX, R8 y R9", "En los registros de segmento"], "a": 2, "e": "La ABI System V de 64 bits pasa los seis primeros parámetros enteros en RDI, RSI, RDX, RCX, R8 y R9; recién a partir del séptimo usa la pila."},
+ {"q": "¿Por qué un desborde de buffer en una variable local es peligroso?", "o": ["Porque borra el código del programa", "Porque puede sobrescribir la dirección de retorno y desviar la ejecución al hacer RET", "Porque llena el disco", "Porque cambia el valor de ESP de forma permanente"], "a": 1, "e": "El buffer está debajo del EBP guardado y de la dirección de retorno. Si se escribe de más, se pisan esos valores y RET salta a donde el atacante quiera."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

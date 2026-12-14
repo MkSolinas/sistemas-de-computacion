@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clase 02 · El procesador visto por el programador · Sistemas de Computación</title>
-<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: modelo de registros del Pentium, segmentación, lenguaje ensamblador NASM, pila y convención de llamadas de C. Incluye una calculadora de direcciones en modo real y una pila animada paso a paso.">
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: modelo de registros del Pentium, segmentación en modo real y protegido, y lenguaje ensamblador NASM de 32 bits sobre Linux. Incluye una calculadora de direcciones en modo real.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -23,8 +23,8 @@
   <div class="wrap">
     <p class="term">$ cat clase_02_programador.md</p>
     <p class="eyebrow">Clase 02</p>
-    <h1>El procesador visto por el programador: <span class="hl">registros, ensamblador y convención de llamadas</span></h1>
-    <p class="lead">Qué ve del Pentium quien programa aplicaciones, cómo se le habla en ensamblador y qué reglas ordenan la pila cuando una función llama a otra.</p>
+    <h1>El procesador visto por el programador: <span class="hl">registros y lenguaje ensamblador</span></h1>
+    <p class="lead">Qué ve del Pentium quien programa aplicaciones y cómo se le habla en su propio idioma: el lenguaje ensamblador.</p>
     <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 20 min</span></p>
   </div>
 </header>
@@ -37,8 +37,6 @@
     <li><a href="#miradas">I. Dos miradas sobre la CPU</a></li>
     <li><a href="#modelo">II. El modelo de programación IA-32</a></li>
     <li><a href="#asm">III. Lenguaje ensamblador</a></li>
-    <li><a href="#pila">IV. La pila y la convención de llamadas</a></li>
-    <li><a href="#practica">V. Manos a la obra: C + ASM</a></li>
     <li><a href="#cierre">Para llevarse</a></li>
     <li><a href="#biblio">Bibliografía</a></li>
   </ol>
@@ -52,9 +50,8 @@
 <div class="steps">
 <div class="step"><p class="n">1</p><p>Distinguir qué ve de la CPU un programador de aplicaciones y qué ve un programador de sistemas.</p></div>
 <div class="step"><p class="n">2</p><p>Describir los registros del Pentium (IA-32) y cómo se forma una dirección en modo real y en modo protegido.</p></div>
-<div class="step"><p class="n">3</p><p>Leer y escribir programas sencillos en ensamblador NASM: instrucciones, directivas y modos de direccionamiento.</p></div>
-<div class="step"><p class="n">4</p><p>Explicar cómo funciona la pila, qué es un <i>stack frame</i> y qué reglas fija la convención de llamadas de C.</p></div>
-<div class="step"><p class="n">5</p><p>Armar un programa que combine C y ensamblador, y entender por qué la pila es también un problema de seguridad.</p></div>
+<div class="step"><p class="n">3</p><p>Leer y escribir programas sencillos en NASM de 32 bits sobre Linux: instrucciones, directivas, macros y modos de direccionamiento.</p></div>
+<div class="step"><p class="n">4</p><p>Ensamblar, enlazar y ejecutar un programa propio con <code>nasm</code> y <code>ld</code>.</p></div>
 </div>
 </article>
 </section>
@@ -203,7 +200,7 @@
 <p class="eq" id="calc-out">B8010h</p>
 </div>
 </div>
-<p class="cap">B800h es el segmento de la memoria de video en modo texto: el ejemplo de la Parte III escribe justamente ahí.</p>
+<p class="cap">B800h:0000h es donde empieza la memoria de video en modo texto de una PC en modo real.</p>
 </article>
 
 <article class="sub" id="modo-protegido">
@@ -247,7 +244,7 @@
 <div class="card"><p class="tag">01</p><h4>Eficiencia</h4><p><b>De espacio</b>: ejecutables más chicos. <b>De tiempo</b>: un programa bien escrito en ensamblador tiende a ser más rápido, porque contiene solo lo necesario.</p></div>
 <div class="card"><p class="tag">02</p><h4>Acceso al hardware</h4><p>No impone restricciones: da control directo sobre el sistema, mientras que un lenguaje de alto nivel muestra una vista abstracta del hardware.</p></div>
 </div>
-<p>Hay varios ensambladores para x86: <b>NASM</b> (Netwide Assembler, el que usamos en la materia), MASM (Microsoft) y TASM (Borland).</p>
+<p>Hay varios ensambladores para x86: <b>NASM</b> (Netwide Assembler), MASM (Microsoft) y TASM (Borland). En la materia usamos <b>NASM en 32 bits sobre Linux</b>, con sintaxis Intel.</p>
 </article>
 
 <article class="sub" id="sentencias">
@@ -257,11 +254,11 @@
 <div class="card"><p class="tag">Directivas</p><h4>Le hablan al ensamblador</h4><p>No se ejecutan ni generan código: definen constantes, reservan memoria, agrupan segmentos o incluyen archivos.</p></div>
 <div class="card"><p class="tag">Macros</p><h4>Abreviaturas con nombre</h4><p>Un grupo de sentencias que el ensamblador copia en cada lugar donde se usa (expansión de macro).</p></div>
 </div>
-<pre class="code" data-lang="NASM · instrucciones"><span class="k">mov</span> ax, 0x3C                 <span class="c">; AX = 60</span>
-<span class="k">mov</span> bx, 0000000000001010b   <span class="c">; BX = 10 (en binario)</span>
-<span class="k">add</span> ax, bx                  <span class="c">; AX = 70</span>
-<span class="k">mov</span> bx, 14
-<span class="k">sub</span> ax, bx                  <span class="c">; AX = 56</span></pre>
+<pre class="code" data-lang="NASM · instrucciones"><span class="k">mov</span> eax, 0x3C      <span class="c">; EAX = 60 (hexadecimal)</span>
+<span class="k">mov</span> ebx, 1010b     <span class="c">; EBX = 10 (binario)</span>
+<span class="k">add</span> eax, ebx       <span class="c">; EAX = 70</span>
+<span class="k">mov</span> ebx, 14
+<span class="k">sub</span> eax, ebx       <span class="c">; EAX = 56</span></pre>
 </article>
 
 <article class="sub" id="directivas">
@@ -310,262 +307,83 @@ L11 <span class="k">db</span> <span class="s">'word'</span>, 0   <span class="c"
 <p>Un operando puede estar en un registro, en la propia instrucción, en memoria o en un puerto de E/S. La forma de indicarlo es el <b>modo de direccionamiento</b>:</p>
 <div class="scroll"><table class="t">
 <tr><th>Modo</th><th>Ejemplo</th><th>El operando está…</th></tr>
-<tr><td>Registro</td><td><code>mov ah, al</code></td><td>En registros. No usa los buses. Ambos del mismo tamaño, y no se puede copiar de un registro de segmento a otro.</td></tr>
-<tr><td>Inmediato</td><td><code>mov ah, 20h</code></td><td>En la instrucción, a continuación del opcode. No sirve para cargar registros de segmento.</td></tr>
-<tr><td>Directo</td><td><code>mov ax, [etiqueta]</code></td><td>En memoria, en una dirección fija que viene en la instrucción.</td></tr>
-<tr><td>Indirecto</td><td><code>mov al, [bx+4]</code></td><td>En memoria, en la dirección que guarda un registro (en 16 bits: BX, BP, SI o DI), con un desplazamiento opcional.</td></tr>
-<tr><td>Indexado</td><td><code>mov al, [bx+si+4]</code></td><td>En memoria, en base + índice + desplazamiento. El índice suele cambiar dentro de un bucle.</td></tr>
+<tr><td>Registro</td><td><code>mov eax, ebx</code></td><td>En registros. No usa los buses. Ambos del mismo tamaño.</td></tr>
+<tr><td>Inmediato</td><td><code>mov eax, 20h</code></td><td>En la instrucción, a continuación del opcode.</td></tr>
+<tr><td>Directo</td><td><code>mov eax, [contador]</code></td><td>En memoria, en una dirección fija (una etiqueta) que viene en la instrucción.</td></tr>
+<tr><td>Indirecto</td><td><code>mov al, [ebx+4]</code></td><td>En memoria, en la dirección que guarda un registro, con un desplazamiento opcional.</td></tr>
+<tr><td>Indexado</td><td><code>mov eax, [ebx+esi*4+8]</code></td><td>En memoria, en base + índice × escala + desplazamiento. La escala puede ser 1, 2, 4 u 8.</td></tr>
 </table></div>
-<p>En ensamblador de 32 bits casi cualquier registro sirve de base o de índice, y el índice puede multiplicarse por 1, 2, 4 u 8: <code>mov eax, [ebx+esi*4+8]</code> es la forma natural de recorrer un arreglo de enteros.</p>
+<p>El indexado es la forma natural de recorrer un arreglo: si <code>EBX</code> apunta al comienzo de un arreglo de enteros y <code>ESI</code> es el índice, <code>[ebx+esi*4]</code> es el elemento <code>ESI</code>, porque cada entero ocupa 4 bytes.</p>
+<p class="note">En el viejo modo de 16 bits solo BX, BP, SI y DI podían usarse para direccionar memoria. En 32 bits casi cualquier registro general sirve de base o de índice.</p>
 </article>
 
-<article class="sub" id="ejemplo-video">
-<h3>Ejemplo: copiar la pantalla de texto</h3>
-<p>Este programa de modo real copia los 4000 bytes de la pantalla de texto (25 filas × 80 columnas × 2 bytes) a una variable. Usa <code>DS:SI</code> como origen y <code>ES:DI</code> como destino, y <code>movsb</code> copia un byte y avanza ambos punteros.</p>
-<pre class="code" data-lang="NASM · modo real">segment Datos
-Pantalla <span class="k">resb</span> 25*80*2
+<article class="sub" id="programa">
+<h3>Un programa completo: hola mundo</h3>
+<p>Todos los ejemplos de la materia usan <b>NASM en 32 bits sobre Linux</b>. Un programa se organiza en <b>secciones</b>: <code>.data</code> para datos con valor inicial, <code>.bss</code> para reservar espacio sin inicializar y <code>.text</code> para el código. La ejecución empieza en la etiqueta global <code>_start</code>.</p>
+<pre class="code" data-lang="NASM · hola.asm">section .data
+mensaje  <span class="k">db</span> <span class="s">"Hola, Sistemas de Computación!"</span>, 10
+largo    <span class="k">equ</span> $ - mensaje       <span class="c">; $ = posición actual: largo de la cadena</span>
 
-..start:
-    <span class="k">mov</span> ax, 0b800h
-    <span class="k">mov</span> ds, ax
-    <span class="k">xor</span> si, si          <span class="c">; DS:SI apunta a la pantalla</span>
-    <span class="k">mov</span> ax, Datos
-    <span class="k">mov</span> es, ax
-    <span class="k">mov</span> di, Pantalla    <span class="c">; ES:DI apunta a nuestra variable</span>
-    <span class="k">mov</span> cx, 4000
-    <span class="k">cld</span>                 <span class="c">; DF = 0: SI y DI se incrementan</span>
-Guarda:
-    <span class="k">movsb</span>               <span class="c">; [ES:DI] = [DS:SI]; SI++, DI++</span>
-    <span class="k">loop</span> Guarda         <span class="c">; CX--, repite mientras CX != 0</span></pre>
-<p class="note">Fijate cómo se cargan DS y ES: primero en AX y después en el registro de segmento, porque no se puede cargar un registro de segmento con un inmediato.</p>
+section .text
+<span class="k">global</span> _start
+_start:
+    <span class="k">mov</span> eax, 4             <span class="c">; sys_write</span>
+    <span class="k">mov</span> ebx, 1             <span class="c">; descriptor 1 = salida estándar</span>
+    <span class="k">mov</span> ecx, mensaje       <span class="c">; dirección de la cadena</span>
+    <span class="k">mov</span> edx, largo         <span class="c">; cantidad de bytes</span>
+    <span class="k">int</span> 80h                <span class="c">; llamada al sistema</span>
+
+    <span class="k">mov</span> eax, 1             <span class="c">; sys_exit</span>
+    <span class="k">mov</span> ebx, 0             <span class="c">; código de salida</span>
+    <span class="k">int</span> 80h</pre>
+<pre class="code" data-lang="terminal">nasm -f elf32 hola.asm
+ld -m elf_i386 -o hola hola.o
+./hola</pre>
+<p class="note">En Linux de 32 bits, <code>int 80h</code> le pide un servicio al sistema operativo: el número de servicio va en EAX y los argumentos en EBX, ECX y EDX.</p>
+</article>
+
+<article class="sub" id="ejemplo-copia">
+<h3>Ejemplo: copiar una cadena</h3>
+<p>Este programa copia una cadena a un espacio reservado en <code>.bss</code>. Usa <code>ESI</code> como origen y <code>EDI</code> como destino, y <code>movsb</code> copia un byte y avanza ambos punteros.</p>
+<pre class="code" data-lang="NASM · copia.asm">section .data
+origen   <span class="k">db</span> <span class="s">"arquitectura"</span>, 0
+largo    <span class="k">equ</span> $ - origen
+
+section .bss
+destino  <span class="k">resb</span> largo
+
+section .text
+<span class="k">global</span> _start
+_start:
+    <span class="k">mov</span> esi, origen        <span class="c">; ESI apunta al origen</span>
+    <span class="k">mov</span> edi, destino       <span class="c">; EDI apunta al destino</span>
+    <span class="k">mov</span> ecx, largo         <span class="c">; cantidad de bytes a copiar</span>
+    <span class="k">cld</span>                    <span class="c">; DF = 0: ESI y EDI se incrementan</span>
+copia:
+    <span class="k">movsb</span>                  <span class="c">; [EDI] = [ESI]; ESI++, EDI++</span>
+    <span class="k">loop</span> copia             <span class="c">; ECX--, repite mientras ECX no sea 0</span>
+
+    <span class="k">mov</span> eax, 1             <span class="c">; sys_exit</span>
+    <span class="k">xor</span> ebx, ebx
+    <span class="k">int</span> 80h</pre>
+<p class="note">El bucle <code>movsb</code> + <code>loop</code> se puede escribir en una sola instrucción: <code>rep movsb</code> repite la copia ECX veces.</p>
 </article>
 
 <article class="sub" id="saltos">
-<h3>Saltos y segmentos por defecto</h3>
-<p>Un salto transfiere el control a otra parte del programa, en el mismo segmento o en otro:</p>
+<h3>Saltos</h3>
+<p>Un salto transfiere el control a otra parte del programa. <code>jmp</code> salta siempre; los <b>saltos condicionales</b> miran las banderas de EFLAGS que dejó la instrucción anterior, típicamente un <code>cmp</code>:</p>
+<pre class="code" data-lang="NASM">    <span class="k">cmp</span> eax, 10       <span class="c">; calcula eax - 10 y actualiza las banderas</span>
+    <span class="k">je</span>  igual         <span class="c">; salta si ZF = 1 (eax == 10)</span>
+    <span class="k">jl</span>  menor         <span class="c">; salta si eax &lt; 10 (con signo)</span>
+    <span class="k">jmp</span> fin           <span class="c">; salto incondicional</span></pre>
 <div class="cards">
-<div class="card"><p class="tag">Short</p><h4>−128 a +127 bytes</h4><p>Relativo a la posición actual de EIP.</p></div>
-<div class="card"><p class="tag">Near</p><h4>Mismo segmento</h4><p>Desplazamiento de 16 o 32 bits dentro del segmento de código actual (intrasegmento).</p></div>
-<div class="card"><p class="tag">Far</p><h4>Otro segmento</h4><p>Selector de 16 bits más desplazamiento de 16 o 32 bits (intersegmento).</p></div>
+<div class="card"><p class="tag">Short</p><h4>−128 a +127 bytes</h4><p>Relativo a la posición actual de EIP. Es el más compacto.</p></div>
+<div class="card"><p class="tag">Near</p><h4>Mismo segmento</h4><p>Desplazamiento de 32 bits dentro del segmento de código actual. Es el habitual en Linux.</p></div>
+<div class="card"><p class="tag">Far</p><h4>Otro segmento</h4><p>Selector más desplazamiento. Lo usa el sistema operativo, casi nunca una aplicación.</p></div>
 </div>
-<p>Cada acceso a memoria usa un segmento por defecto: los datos van a DS, y lo que se direcciona con BP, ESP o EBP va a SS. Un <b>prefijo de segmento</b> cambia esa asociación:</p>
-<pre class="code" data-lang="NASM"><span class="k">add</span> ax, ss:[bx]   <span class="c">; leer de la pila usando BX</span>
-<span class="k">add</span> ax, ds:[bp]   <span class="c">; usar BP como desplazamiento en DS</span></pre>
-</article>
-</section>
-
-<section class="chap" id="pila">
-<header class="chap-head"><p class="roman">Parte IV</p><h2>La pila y la convención de llamadas</h2><p class="chap-desc">Las reglas que ordenan cómo se llaman las funciones y dónde viven sus datos.</p></header>
-
-<article class="sub" id="pregunta">
-<h3>La pregunta</h3>
-<p class="lead">Cuando programamos, creamos funciones, las llamamos, les pasamos parámetros y usan variables locales propias. Hasta el sistema operativo hace algo parecido al ejecutar un programa. ¿Qué mecanismo ordena todo esto?</p>
-<p>Una <b>convención de llamadas</b>: un conjunto de reglas sobre cómo se pasan los parámetros, quién limpia la pila, qué registros se preservan y dónde se devuelve el resultado. Todos los compiladores de C la respetan, y eso permite escribir subprogramas <b>reentrantes</b> (que se pueden llamar desde cualquier punto, incluso desde sí mismos) y mezclar C con ensamblador.</p>
+<p class="note">En Linux de 32 bits todos los segmentos de una aplicación empiezan en 0 y cubren los 4 GB (modelo <b>plano</b>). Por eso, en la práctica, una aplicación trabaja con direcciones de 32 bits y no necesita tocar los registros de segmento.</p>
 </article>
 
-<article class="sub" id="call-stack">
-<h3>La pila de llamadas</h3>
-<p>Es una estructura <b>LIFO</b> que guarda información de las funciones activas. En x86 crece <b>hacia direcciones más bajas</b>, y ESP apunta siempre al último valor guardado.</p>
-<div class="cards">
-<div class="card"><p class="tag">PUSH</p><p>Primero decrementa ESP en 4 y después guarda el valor en [ESP].</p></div>
-<div class="card"><p class="tag">POP</p><p>Primero lee el valor de [ESP] y después incrementa ESP en 4.</p></div>
-</div>
-<div class="widget" id="w-pila">
-<p class="eyebrow">Probalo: PUSH y POP paso a paso (ESP inicial = 1000h)</p>
-<div class="ctrl"><button type="button" id="pila-prev">← Anterior</button><button type="button" id="pila-next">Siguiente →</button><button type="button" id="pila-reset">Reiniciar</button></div>
-<p class="instr" id="pila-instr">ESP = 1000h</p>
-<div class="stack" id="pila-vista"></div>
-<p class="out" id="pila-regs"></p>
-</div>
-</article>
-
-<article class="sub" id="call-ret">
-<h3>CALL y RET</h3>
-<p><code>CALL</code> salta a un subprograma y antes <b>empuja en la pila la dirección de la instrucción siguiente</b>. <code>RET</code> saca esa dirección de la pila y salta a ella. Por eso es clave dejar la pila como estaba: si en la cima no está la dirección de retorno, <code>RET</code> salta a cualquier lado.</p>
-<div class="row">
-<pre class="code" data-lang="lo que escribimos"><span class="k">push</span> [parámetro]
-<span class="k">call</span> funcion</pre>
-<pre class="code" data-lang="lo que hace la CPU"><span class="k">push</span> [parámetro]
-<span class="k">push</span> EIP            <span class="c">; dirección de retorno</span>
-<span class="k">jmp</span>  funcion</pre>
-</div>
-<p>Dentro de la función, los parámetros quedan arriba de la dirección de retorno: <code>[esp+4]</code> el primero, <code>[esp+8]</code> el segundo. Pero ESP cambia con cada PUSH y POP, y eso complica las cosas con funciones anidadas o con cantidad variable de parámetros.</p>
-</article>
-
-<article class="sub" id="ebp">
-<h3>EBP y el stack frame</h3>
-<p>La solución es <b>EBP</b>, un registro cuyo propósito es referenciar datos en la pila. La convención de C dice que la función llamada primero guarda EBP en la pila y después lo iguala a ESP. Desde ahí, EBP queda fijo y ESP puede moverse libremente.</p>
-<pre class="code" data-lang="NASM · forma general de un subprograma">subprograma:
-    <span class="k">push</span> ebp             <span class="c">; guarda el EBP del llamador</span>
-    <span class="k">mov</span>  ebp, esp        <span class="c">; nuevo EBP = ESP</span>
-    <span class="k">sub</span>  esp, 4          <span class="c">; espacio para variables locales</span>
-    <span class="c">; ... código ...</span>
-    <span class="k">mov</span>  esp, ebp        <span class="c">; libera las locales</span>
-    <span class="k">pop</span>  ebp             <span class="c">; restaura el EBP del llamador</span>
-    <span class="k">ret</span></pre>
-<p>Las primeras líneas son el <b>prólogo</b> y las últimas el <b>epílogo</b>. Las instrucciones <code>ENTER n, 0</code> y <code>LEAVE</code> hacen lo mismo en una sola línea cada una (n es la cantidad de bytes para variables locales).</p>
-</article>
-
-<article class="sub" id="ejemplo-suma">
-<h3>Ejemplo completo: calc_sum</h3>
-<p>Esta función de C suma los números de 1 a n y deja el resultado en <code>*sump</code>. La versión en ensamblador guarda la variable local <code>sum</code> en la pila.</p>
-<div class="row">
-<div class="col">
-<pre class="code" data-lang="C">void calc_sum(int n, int *sump)
-{
-    int i, sum = 0;
-    for (i = 1; i &lt;= n; i++)
-        sum += i;
-    *sump = sum;
-}</pre>
-<div class="stack" role="img" aria-label="Stack frame de calc_sum">
-<div class="cell"><span class="addr">EBP + 12</span><span class="val">sump</span><span class="ptr">parámetro 2</span></div>
-<div class="cell"><span class="addr">EBP + 8</span><span class="val">n</span><span class="ptr">parámetro 1</span></div>
-<div class="cell"><span class="addr">EBP + 4</span><span class="val">dirección de retorno</span><span class="ptr">CALL</span></div>
-<div class="cell on"><span class="addr">EBP</span><span class="val">EBP guardado</span><span class="ptr">← EBP</span></div>
-<div class="cell fr"><span class="addr">EBP − 4</span><span class="val">sum</span><span class="ptr">← ESP</span></div>
-</div>
-<p class="cap">El stack frame de calc_sum: parámetros arriba, locales abajo.</p>
-</div>
-<pre class="code" data-lang="NASM">cal_sum:
-    <span class="k">push</span> ebp
-    <span class="k">mov</span>  ebp, esp
-    <span class="k">sub</span>  esp, 4             <span class="c">; espacio para sum</span>
-    <span class="k">mov</span>  dword [ebp-4], 0   <span class="c">; sum = 0</span>
-    <span class="k">mov</span>  ecx, 1             <span class="c">; ecx (i) = 1</span>
-for_loop:
-    <span class="k">cmp</span>  ecx, [ebp+8]       <span class="c">; ¿i &lt;= n?</span>
-    <span class="k">jnle</span> end_for
-    <span class="k">add</span>  [ebp-4], ecx       <span class="c">; sum += i</span>
-    <span class="k">inc</span>  ecx
-    <span class="k">jmp</span>  short for_loop
-end_for:
-    <span class="k">mov</span>  ecx, [ebp+12]      <span class="c">; ecx = sump</span>
-    <span class="k">mov</span>  eax, [ebp-4]       <span class="c">; eax = sum</span>
-    <span class="k">mov</span>  [ecx], eax         <span class="c">; *sump = sum</span>
-    <span class="k">mov</span>  esp, ebp
-    <span class="k">pop</span>  ebp
-    <span class="k">ret</span></pre>
-</div>
-<p class="cap">Usamos ECX y no EBX para el contador porque, según la convención, EBX debe quedar intacto al volver.</p>
-<p class="note">Esta parte de la pila (parámetros, dirección de retorno, EBP guardado y variables locales) es el <b>stack frame</b>. Cada llamada a una función crea uno nuevo, y por eso la recursión funciona.</p>
-</article>
-
-<article class="sub" id="locales">
-<h3>¿Por qué las variables locales van en la pila?</h3>
-<div class="cards">
-<div class="card"><p class="tag">01</p><h4>Reentrancia</h4><p>Cada llamada tiene sus propias variables, así que la función puede llamarse recursivamente.</p></div>
-<div class="card"><p class="tag">02</p><h4>Ahorro de memoria</h4><p>Las variables globales o <i>static</i> ocupan memoria todo el tiempo; las de la pila, solo mientras la función está activa.</p></div>
-</div>
-</article>
-
-<article class="sub dark" id="cdecl">
-<h3>La convención de C (cdecl), en seis reglas</h3>
-<div class="steps">
-<div class="step"><p class="n">1</p><p>El llamador empuja los parámetros <b>de derecha a izquierda</b>: el primero queda más cerca de la cima, en <code>[ebp+8]</code>. Así <code>printf</code> siempre encuentra su cadena de formato.</p></div>
-<div class="step"><p class="n">2</p><p>El llamador ejecuta <code>CALL</code>, que empuja la dirección de retorno.</p></div>
-<div class="step"><p class="n">3</p><p>El llamado guarda EBP y lo usa como puntero de marco. Las locales quedan en offsets negativos desde EBP.</p></div>
-<div class="step"><p class="n">4</p><p>El llamado debe preservar <b>EBX, ESI, EDI, EBP</b> y los registros de segmento: si los cambia, los restaura antes de volver.</p></div>
-<div class="step"><p class="n">5</p><p>El resultado vuelve en <b>EAX</b> (enteros y punteros), en <b>EDX:EAX</b> si es de 64 bits, o en <b>ST0</b> si es de coma flotante.</p></div>
-<div class="step loop"><p class="n">6</p><p>Al volver, el <b>llamador</b> limpia la pila con <code>add esp, 4·n</code>, porque es el único que sabe cuántos parámetros empujó.</p></div>
-</div>
-</article>
-
-<article class="sub" id="tips">
-<h3>Detalles que conviene saber</h3>
-<div class="grid2">
-<div class="card"><p class="tag">Nombres</p><p>Muchos compiladores anteponen un guion bajo a las funciones: <code>f</code> pasa a ser <code>_f</code>. El gcc de Linux con ejecutables ELF no lo hace.</p></div>
-<div class="card"><p class="tag">LEA</p><p>Para pasar la dirección de una local no sirve <code>mov eax, ebp-8</code>, porque MOV necesita una constante. <code>lea eax, [ebp-8]</code> calcula la dirección en tiempo de ejecución.</p></div>
-</div>
-<pre class="code" data-lang="NASM · printf(&quot;x=%d\n&quot;, x)">segment .data
-x       <span class="k">dd</span> 0
-format  <span class="k">db</span> <span class="s">"x = %d", 10, 0</span>
-
-segment .text
-    <span class="k">push</span> dword [x]       <span class="c">; segundo argumento: el valor de x</span>
-    <span class="k">push</span> dword format    <span class="c">; primer argumento: la dirección del formato</span>
-    <span class="k">call</span> _printf
-    <span class="k">add</span>  esp, 8          <span class="c">; el llamador limpia los dos parámetros</span></pre>
-</article>
-
-<article class="sub" id="otras">
-<h3>Otras convenciones, y cómo es hoy</h3>
-<p>Lo anterior es la convención estándar de C para x86 de 32 bits. Los compiladores suelen soportar otras (por ejemplo <i>stdcall</i>, donde limpia la pila el llamado) y tienen opciones y extensiones no estandarizadas para elegirlas. Al mezclar C con ensamblador hay que saber <b>qué convención está usando el compilador</b>.</p>
-<div class="cards">
-<div class="card"><p class="tag">x86-64 · Linux</p><h4>System V AMD64</h4><p>Los primeros seis enteros o punteros van en <b>registros</b>: RDI, RSI, RDX, RCX, R8 y R9. El resto, en la pila.</p></div>
-<div class="card"><p class="tag">x86-64 · Windows</p><h4>Microsoft x64</h4><p>Los primeros cuatro van en RCX, RDX, R8 y R9, y el llamador reserva 32 bytes de "espacio de sombra" en la pila.</p></div>
-</div>
-<p class="note">En 64 bits los parámetros viajan en registros porque es mucho más rápido que la memoria. Pero la pila, la dirección de retorno y el stack frame siguen existiendo igual.</p>
-</article>
-</section>
-
-<section class="chap" id="practica">
-<header class="chap-head"><p class="roman">Parte V</p><h2>Manos a la obra: C + ASM</h2><p class="chap-desc">Programas multimódulo con gcc y NASM, y un salto a la ciberseguridad.</p></header>
-
-<article class="sub" id="interfaz">
-<h3>¿Por qué mezclar C con ensamblador?</h3>
-<ul class="list">
-<li>Pocos programas se escriben enteros en ensamblador: los compiladores generan código de máquina muy eficiente, y el código de alto nivel es más portable.</li>
-<li>El ensamblador se reserva para <b>partes chicas</b> del código, donde importa el rendimiento o el acceso al hardware.</li>
-<li>Se puede escribir ensamblador <i>inline</i> dentro de C, pero hay que respetar el formato del compilador. Lo más común es <b>llamar a rutinas externas</b> escritas en un archivo aparte.</li>
-</ul>
-</article>
-
-<article class="sub" id="multimodulo">
-<h3>Programas multimódulo</h3>
-<p>Un programa multimódulo se arma con varios archivos objeto: un <b>driver</b> en C, uno o más módulos en ensamblador y las bibliotecas de C. El driver se encarga de todo lo que el ensamblador no tiene por qué resolver.</p>
-<div class="row">
-<pre class="code" data-lang="C · driver.c">int main()
-{
-    int ret_status;
-    ret_status = asm_main();
-    return ret_status;
-}</pre>
-<ul class="list">
-<li>C deja el programa listo para correr en modo protegido.</li>
-<li>Inicializa todos los segmentos y sus registros.</li>
-<li>El código en ensamblador no tiene que preocuparse por eso.</li>
-<li>Desde ensamblador se pueden usar todas las funciones de la biblioteca de C, como <code>printf</code> o <code>scanf</code>.</li>
-</ul>
-</div>
-<p>Trabajamos con los ejemplos del libro de <b>Paul Carter</b>, <a href="http://pacman128.github.io/pcasm/">PC Assembly Language</a>. En un Linux de 64 bits hace falta instalar el soporte para compilar en 32 bits:</p>
-<pre class="code" data-lang="terminal">sudo apt install gcc-multilib
-
-<span class="c"># Primer programa: first.asm + driver.c + asm_io</span>
-nasm -f elf32 -d ELF_TYPE asm_io.asm
-nasm -f elf32 first.asm
-gcc -m32 -o first first.o driver.c asm_io.o
-
-<span class="c"># Un programa con dos módulos en ensamblador</span>
-nasm -f elf32 main4.asm
-nasm -f elf32 sub4.asm
-gcc -m32 -o main4 main4.o sub4.o driver.c asm_io.o</pre>
-</article>
-
-<article class="sub" id="ejercicios">
-<h3>Ejercicios</h3>
-<div class="steps">
-<div class="step"><p class="n">1</p><p>Analizar <code>skel.asm</code> y <code>driver.c</code>: ¿qué hace cada uno?</p></div>
-<div class="step"><p class="n">2</p><p>Analizar, compilar y ejecutar <code>first.asm</code>.</p></div>
-<div class="step"><p class="n">3</p><p>Compilar los programas del libro de Carter hasta el capítulo 4 inclusive.</p></div>
-<div class="step"><p class="n">4</p><p>Estudiar <code>array1.asm</code> (capítulo 5), que llama a <code>scanf</code> desde ensamblador.</p></div>
-<div class="step"><p class="n">5</p><p>Armar el ejercicio <code>main5.c</code> + <code>sub5.asm</code> + <code>sub6.asm</code> y dibujar la pila en cada llamada.</p></div>
-</div>
-<pre class="code" data-lang="terminal">nasm -f elf32 sub5.asm
-nasm -f elf32 sub6.asm
-gcc -m32 -o ejercicio sub5.o sub6.o main5.c asm_io.o</pre>
-</article>
-
-<article class="sub dark" id="overflow">
-<h3>Un salto a la ciberseguridad: buffer overflow</h3>
-<p class="lead">Si un programa copia datos en un arreglo local sin controlar el tamaño, puede pisar lo que hay más arriba en la pila: otras variables, el EBP guardado y la <b>dirección de retorno</b>.</p>
-<p>Con lo que vimos del stack frame ya se puede entender el ataque: quien controla la dirección de retorno controla adónde salta el programa al ejecutar <code>RET</code>. Los compiladores modernos agregan protecciones (como el <i>stack protector</i>), y para estudiar el problema hay que desactivarlas a propósito:</p>
-<pre class="code" data-lang="terminal">gcc -g -o Ej_overflow_2 Ej_overflow_2.c -fno-stack-protector
-gdb -q ./Ej_overflow_2
-<span class="c"># Poner breakpoints en strcpy(password_buffer, buffer)</span>
-<span class="c"># y en return auth_flag; y mirar la pila en cada uno</span></pre>
-<p class="note">Para seguir: Jon Erickson, <i>Hacking: The Art of Exploitation</i>, y la <i>Guía de Exploits</i> de la Fundación Sadosky.</p>
-</article>
 </section>
 
 <section class="chap" id="cierre">
@@ -575,7 +393,7 @@ gdb -q ./Ej_overflow_2
 <div class="card"><p class="tag">Modelo</p><p>Para una aplicación, el Pentium es un conjunto de registros: 8 de propósito general, EIP, EFLAGS y 6 de segmento, más la FPU.</p></div>
 <div class="card"><p class="tag">Memoria</p><p>En modo real, dirección = segmento × 16 + desplazamiento. En modo protegido, el segmento es un selector a un descriptor.</p></div>
 <div class="card"><p class="tag">Ensamblador</p><p>Instrucciones, directivas y macros; y cinco modos de direccionamiento para llegar a los operandos.</p></div>
-<div class="card"><p class="tag">Pila</p><p>CALL, RET, EBP y el stack frame sostienen las funciones, la recursión y la interfaz entre C y ensamblador.</p></div>
+<div class="card"><p class="tag">Próxima clase</p><p>La pila: cómo se llaman las funciones, dónde viven sus datos y cómo se combina C con ensamblador.</p></div>
 </div>
 </article>
 </section>
@@ -587,16 +405,13 @@ gdb -q ./Ej_overflow_2
 <div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003.</p></div>
 <div class="card sm"><p class="tag">Carter</p><p>P. A. Carter. <b>PC Assembly Language.</b> Libro libre, con ejemplos para NASM y gcc. <a href="http://pacman128.github.io/pcasm/">pacman128.github.io/pcasm</a></p></div>
 <div class="card sm"><p class="tag">Intel</p><p><b>Intel 64 and IA-32 Architectures Software Developer's Manual</b>, volumen 1: arquitectura básica.</p></div>
-<div class="card sm"><p class="tag">Erickson (2008)</p><p>J. Erickson. <b>Hacking: The Art of Exploitation</b>, 2.ª ed. No Starch Press, 2008.</p></div>
-<div class="card sm"><p class="tag">Sadosky (2018)</p><p>T. Alberto. <b>Guía de Exploits: guía de autoestudio para la escritura de exploits</b>, basada en los ejercicios de Gera. Fundación Sadosky, 2018.</p></div>
 </div>
 </article>
 </section>
-
 <nav class="pager">
   <a class="card" href="../01-introduccion/index.html"><p class="tag">← Clase 01</p><h4>Introducción y Clasificación</h4></a>
   <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
-  <div class="card soon"><p class="tag">Clase 03 →</p><h4>Próximamente</h4></div>
+  <a class="card" href="../03-pila-llamadas/index.html"><p class="tag">Clase 03 →</p><h4>La pila y la convención de llamadas</h4></a>
 </nav>
 </main>
 </div>

@@ -54,3 +54,9 @@ table.t td:first-child{font-weight:800;color:#0F1A0F}
 .dark .step.loop{background:#93C572}.dark .step.loop p,.dark .step.loop .n,.dark .step.loop b{color:#0F1A0F}
 .dark .step code{background:#0F1A0F}
 .green .eyebrow{color:#0F1A0F}
+pre.fr-code{font-size:20px;line-height:1.45;padding:14px 0}
+pre.fr-code .ln{display:block;padding:0 20px}
+pre.fr-code .ln.cur{background:#93C572;color:#0F1A0F}
+pre.fr-code .ln.cur .c{color:#0F1A0F}
+pre.fr-code .ln.sep{color:#7E9A7E}
+.stack .ptr .esp{color:#4C7A22}.stack .ptr .ebp{color:#B5651D}

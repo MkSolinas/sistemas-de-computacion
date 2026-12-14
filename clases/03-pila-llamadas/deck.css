@@ -1,0 +1,89 @@
+:root{--ink:#0F1A0F;--paper:#F6F7F2;--card:#FCFCF7;--green:#93C572;--dgreen:#4C7A22;--soft:#3E4A3E;--mute:#5A665A;--dsoft:#B8CCB8;--yellow:#F2F23A}
+section{background:#F6F7F2;color:#0F1A0F;font-family:'Inter',Arial,sans-serif;padding:150px 128px 160px;display:flex;flex-direction:column}
+section.dark{background:#0F1A0F;color:#EAF4E6}
+section.green{background:#93C572;color:#0F1A0F}
+.topbar{position:absolute;left:0;top:0;width:1920px;height:20px;background:#93C572;border-bottom:4px solid #0F1A0F}
+.dark .topbar{border-bottom:4px solid #93C572;background:#0F1A0F}
+.eyebrow{font-family:'Silkscreen','Courier New',monospace;font-size:24px;letter-spacing:2px;color:#4C7A22;margin:0 0 12px;text-transform:uppercase}
+.dark .eyebrow{color:#93C572}
+.green .eyebrow{color:#0F1A0F}
+h1{font-size:96px;font-weight:800;line-height:1.05;letter-spacing:-2px;margin:0}
+h2{font-size:60px;font-weight:800;line-height:1.1;letter-spacing:-1px;margin:0 0 44px}
+h3{font-size:36px;font-weight:800;line-height:1.2;margin:0 0 12px}
+p{font-size:30px;line-height:1.45;margin:0 0 20px;color:#3E4A3E}
+.dark p{color:#B8CCB8}
+.lead{font-size:40px;line-height:1.35;color:#0F1A0F;font-weight:600}
+.dark .lead{color:#EAF4E6}
+.hl{background:#93C572;color:#0F1A0F;padding:0 6px}
+.dark .hl{background:none;color:#93C572;padding:0}
+.green .hl{background:#0F1A0F;color:#93C572}
+.mono{font-family:'JetBrains Mono','Courier New',monospace}
+ul.list{margin:0;padding-left:36px;list-style:square}
+ul.list li{font-size:30px;line-height:1.4;margin-bottom:16px;color:#3E4A3E}
+.dark ul.list li{color:#B8CCB8}
+ul.list li::marker{color:#4C7A22}
+.dark ul.list li::marker{color:#93C572}
+ul.list.sm li{font-size:28px;margin-bottom:12px}
+.row{display:flex;gap:56px;align-items:flex-start}
+.col{display:flex;flex-direction:column;flex:1}
+.cards{display:flex;gap:40px;align-items:stretch}
+.card{flex:1;background:#FCFCF7;border:3px solid #0F1A0F;box-shadow:8px 8px 0 #0F1A0F;padding:28px 32px;display:flex;flex-direction:column;animation:rise .5s ease-out both}
+.card p{font-size:28px;margin:0}
+.dark .card{background:#162416;border:3px solid #93C572;box-shadow:8px 8px 0 #93C572}
+.dark .card h3{color:#93C572}
+.card:nth-child(2){animation-delay:.12s}
+.card:nth-child(3){animation-delay:.24s}
+.card:nth-child(4){animation-delay:.36s}
+.tag{font-family:'Silkscreen','Courier New',monospace;font-size:24px;display:inline-block;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;padding:2px 12px;margin:0 0 16px;align-self:flex-start}
+.fig{display:flex;flex-direction:column;animation:rise .6s ease-out .1s both}
+.fig img{border:3px solid #0F1A0F;box-shadow:8px 8px 0 #0F1A0F;background:#FFFFFF}
+.dark .fig img{border:3px solid #93C572;box-shadow:8px 8px 0 #93C572}
+.cap{font-family:'JetBrains Mono','Courier New',monospace;font-style:italic;font-size:24px;color:#5A665A;margin:24px 0 0}
+.dark .cap{color:#B8CCB8}
+.foot{position:absolute;left:128px;bottom:56px;width:1664px;display:flex;justify-content:space-between;border-top:3px solid #0F1A0F;padding-top:12px}
+.foot p{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;color:#5A665A;margin:0}
+.dark .foot{border-top:3px solid #93C572}
+.dark .foot p{color:#B8CCB8}
+.green .foot{border-top:3px solid #0F1A0F}
+.green .foot p{color:#0F1A0F}
+.steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}
+.step{display:flex;gap:20px;align-items:flex-start;border:3px solid #0F1A0F;background:#FCFCF7;padding:20px 24px;animation:rise .5s ease-out both}
+.step .n{font-family:'Silkscreen','Courier New',monospace;font-size:40px;color:#4C7A22;margin:0;line-height:1}
+.step p{font-size:26px;line-height:1.35;margin:0;color:#0F1A0F}
+.step.loop{background:#93C572}
+.step.loop .n{color:#0F1A0F}
+.roman{font-family:'Silkscreen','Courier New',monospace;font-size:200px;line-height:1;color:#93C572;margin:0 0 24px}
+.term{font-family:'JetBrains Mono','Courier New',monospace;font-size:28px;color:#93C572;margin:0 0 40px}
+.note{font-family:'JetBrains Mono','Courier New',monospace;font-size:26px;color:#0F1A0F;border-left:8px solid #93C572;padding:8px 0 8px 24px;margin:24px 0 0}
+.dark .note{color:#EAF4E6}
+table.flynn{border-collapse:collapse;width:100%}
+table.flynn th{font-family:'Silkscreen','Courier New',monospace;font-size:24px;text-align:left;background:#0F1A0F;color:#93C572;padding:16px 24px}
+table.flynn td{font-size:28px;padding:16px 24px;border-bottom:3px solid #0F1A0F;color:#0F1A0F}
+table.flynn td.k{font-family:'JetBrains Mono','Courier New',monospace;font-weight:700;font-size:32px}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.big{font-family:'Silkscreen','Courier New',monospace;font-size:72px;line-height:1;color:#0F1A0F;margin:0 0 12px}
+.dark .big{color:#93C572}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.gen{width:400px;flex:none;display:flex;flex-direction:column;border-right:3px solid #0F1A0F;padding-right:48px}
+.gen .big{font-size:160px;color:#4C7A22;margin:0 0 24px}
+.gen .mono{font-size:26px;color:#0F1A0F;line-height:1.4;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 36px}
+.chip{font-family:'JetBrains Mono','Courier New',monospace;font-size:26px;color:#0F1A0F;background:#FCFCF7;border:3px solid #0F1A0F;padding:8px 18px;margin:0}
+.card.sm p{font-size:24px;line-height:1.4;margin:0 0 8px}
+.card .tag,.card.sm .tag{font-size:24px;margin:0 0 16px}
+.card .big{font-size:72px;line-height:1;margin:0 0 12px}
+.card .chip{font-size:26px;margin:0}
+.dark .term{color:#93C572}
+.dark .roman{color:#93C572}
+.dark .card .big{color:#93C572}
+.card,.col{min-width:0}
+.gen .big{font-size:120px}
+ul.list.xs li{font-size:26px;margin-bottom:10px}
+.tl{display:flex;gap:24px;border-top:6px solid #0F1A0F;padding-top:0}
+.tl-item{flex:1;min-width:0;display:flex;flex-direction:column;border-left:3px solid #93C572;padding:24px 20px 8px;animation:rise .5s ease-out both}
+.tl-item:nth-child(odd){background:#FCFCF7}
+.fig svg{border:3px solid #0F1A0F;box-shadow:8px 8px 0 #0F1A0F}
+.dark .card .tag{color:#0F1A0F}
+.bib{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}
+.bib .card{padding:18px 22px}
+.bib .card .tag{margin:0 0 10px}
