@@ -128,9 +128,21 @@
 <p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
 <h2>Cómo encuentra el dato</h2>
 <div class="fitbox">
-<p>Poniéndolo todo junto: el índice de la dirección elige una entrada de la cache; la etiqueta guardada en esa entrada se compara con la de la dirección y, si coinciden <b>y</b> el bit de validez es 1, hay <b>acierto</b> y la entrada entrega el dato.</p>
-<div class="fig"><img src="img/cache-directa.svg" alt="Cache de correspondencia directa: el índice elige la fila, la etiqueta se compara y, junto con el bit de validez, decide el acierto; la entrada entrega el dato."></div>
-<p class="cap">Cache de correspondencia directa de 4 KiB con direcciones de 32 bits: 20 bits de etiqueta, 10 de índice y 2 de desplazamiento.</p>
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
+<div style="flex:1 1 300px">
+<p>Poniéndolo todo junto, paso a paso:</p>
+<ul class="list">
+<li>El <b>índice</b> de la dirección elige una entrada de la cache.</li>
+<li>La <b>etiqueta</b> guardada en esa entrada se compara con la de la dirección.</li>
+<li>Si coinciden <b>y</b> el bit de validez es 1, hay <b>acierto</b>.</li>
+<li>La entrada entrega el <b>dato</b> pedido.</li>
+</ul>
+<p class="cap">Cache de 4 KiB con direcciones de 32 bits: 20 bits de etiqueta, 10 de índice y 2 de desplazamiento.</p>
+</div>
+<div style="flex:2 1 560px">
+<div class="fig" style="margin:0"><img src="img/cache-directa.svg" alt="Cache de correspondencia directa: el índice elige la fila, la etiqueta se compara y, junto con el bit de validez, decide el acierto; la entrada entrega el dato."></div>
+</div>
+</div>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 30</p></div>
 </section>
