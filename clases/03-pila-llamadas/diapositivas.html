@@ -20,7 +20,7 @@
   <span class="vspacer"></span>
   <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
   <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
-  <span class="vcount" id="count">1 / 22</span>
+  <span class="vcount" id="count">1 / 25</span>
   <button class="vbtn" id="next" title="Siguiente (→)">›</button>
   <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
   <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
@@ -56,7 +56,7 @@
 <div class="step"><p class="n">5</p><p>Entender por qué un desborde de buffer en la pila es un problema de seguridad.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 25</p></div>
 </section>
 <section id="parte-pila" class="dark">
 <div class="topbar"></div>
@@ -66,7 +66,7 @@
 <h1>La pila y la convención de llamadas</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Las reglas que ordenan cómo se llaman las funciones y dónde viven sus datos.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 25</p></div>
 </section>
 <section id="s-pregunta">
 <div class="topbar"></div>
@@ -76,7 +76,7 @@
 <p class="lead">Cuando programamos, creamos funciones, las llamamos, les pasamos parámetros y usan variables locales propias. Hasta el sistema operativo hace algo parecido al ejecutar un programa. ¿Qué mecanismo ordena todo esto?</p>
 <p>Una <b>convención de llamadas</b>: un conjunto de reglas sobre cómo se pasan los parámetros, quién limpia la pila, qué registros se preservan y dónde se devuelve el resultado. Todos los compiladores de C la respetan, y eso permite escribir subprogramas <b>reentrantes</b> (que se pueden llamar desde cualquier punto, incluso desde sí mismos) y mezclar C con ensamblador.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 25</p></div>
 </section>
 <section id="s-call-stack">
 <div class="topbar"></div>
@@ -96,7 +96,7 @@
 <p class="out" id="pila-regs"></p>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 25</p></div>
 </section>
 <section id="s-call-ret">
 <div class="topbar"></div>
@@ -113,7 +113,7 @@
 </div>
 <p>Dentro de la función, los parámetros quedan arriba de la dirección de retorno: <code>[esp+4]</code> el primero, <code>[esp+8]</code> el segundo. Pero ESP cambia con cada PUSH y POP, y eso complica las cosas con funciones anidadas o con cantidad variable de parámetros.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 25</p></div>
 </section>
 <section id="s-ebp">
 <div class="topbar"></div>
@@ -131,7 +131,7 @@
     <span class="k">ret</span></pre>
 <p>Las primeras líneas son el <b>prólogo</b> y las últimas el <b>epílogo</b>. Las instrucciones <code>ENTER n, 0</code> y <code>LEAVE</code> hacen lo mismo en una sola línea cada una (n es la cantidad de bytes para variables locales).</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 25</p></div>
 </section>
 <section id="s-ejemplo-suma">
 <div class="topbar"></div>
@@ -180,7 +180,7 @@ end_for:
 <p class="cap">Usamos ECX y no EBX para el contador porque, según la convención, EBX debe quedar intacto al volver.</p>
 <p class="note">Esta parte de la pila (parámetros, dirección de retorno, EBP guardado y variables locales) es el <b>stack frame</b>. Cada llamada a una función crea uno nuevo, y por eso la recursión funciona.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 25</p></div>
 </section>
 <section id="s-llamada-animada">
 <div class="topbar"></div>
@@ -202,7 +202,7 @@ end_for:
 <p class="note" id="fr-exp" aria-live="polite"></p>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 25</p></div>
 </section>
 <section id="s-del-c-al-asm">
 <div class="topbar"></div>
@@ -232,6 +232,14 @@ end_for:
     <span class="k">leave</span>                       <span class="c">; = mov esp, ebp / pop ebp</span>
     <span class="k">ret</span></pre>
 <p>Es casi lo mismo que escribimos a mano: entra con <code>push ebp</code> / <code>mov ebp, esp</code>, reserva las locales con <code>sub esp</code>, lee los parámetros en <code>[ebp+8]</code> y <code>[ebp+12]</code>, guarda las locales en offsets negativos y limpia con <code>leave</code> (una instrucción que hace <code>mov esp, ebp</code> y <code>pop ebp</code> de un saque).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 25</p></div>
+</section>
+<section id="s-del-c-al-asm-2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La pila y la convención de llamadas</p>
+<h2>Del C al ensamblador: qué genera el compilador <span style="opacity:.55">(cont.)</span></h2>
+<div class="fitbox">
 <p>Y con <code>gdb</code> se ve el frame real en memoria. Parando dentro de <code>calc_sum(3, &amp;resultado)</code>, con <code>x/5xw $esp</code>:</p>
 <pre class="code" data-lang="gdb · x/5xw $esp (ESP = ffffa714h, EBP = ffffa718h)">ffffa714:  00000006   <span class="c">; [ebp-4]  sum = 6       ← ESP</span>
 ffffa718:  ffffa768   <span class="c">; [ebp]    EBP guardado  ← EBP</span>
@@ -240,7 +248,7 @@ ffffa720:  00000003   <span class="c">; [ebp+8]  n = 3</span>
 ffffa724:  ffffa738   <span class="c">; [ebp+12] sump = &amp;resultado</span></pre>
 <p class="note">Las direcciones coinciden exactamente con el dibujo del stack frame: la local justo debajo de EBP, el EBP guardado, la dirección de retorno y arriba los parámetros. El dibujo no era una metáfora, es la memoria.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 25</p></div>
 </section>
 <section id="s-locales">
 <div class="topbar"></div>
@@ -252,7 +260,7 @@ ffffa724:  ffffa738   <span class="c">; [ebp+12] sump = &amp;resultado</span></p
 <div class="card"><p class="tag">02</p><h3>Ahorro de memoria</h3><p>Las variables globales o <i>static</i> ocupan memoria todo el tiempo; las de la pila, solo mientras la función está activa.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 25</p></div>
 </section>
 <section id="s-cdecl" class="dark">
 <div class="topbar"></div>
@@ -268,7 +276,7 @@ ffffa724:  ffffa738   <span class="c">; [ebp+12] sump = &amp;resultado</span></p
 <div class="step loop"><p class="n">6</p><p>Al volver, el <b>llamador</b> limpia la pila con <code>add esp, 4·n</code>, porque es el único que sabe cuántos parámetros empujó.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 25</p></div>
 </section>
 <section id="s-tips">
 <div class="topbar"></div>
@@ -291,7 +299,7 @@ segment .text
     <span class="k">call</span> printf          <span class="c">; en Linux (ELF), sin guion bajo</span>
     <span class="k">add</span>  esp, 8          <span class="c">; el llamador limpia los dos parámetros</span></pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 25</p></div>
 </section>
 <section id="s-otras">
 <div class="topbar"></div>
@@ -305,7 +313,7 @@ segment .text
 </div>
 <p class="note">En 64 bits los parámetros viajan en registros porque es mucho más rápido que la memoria. Pero la pila, la dirección de retorno y el stack frame siguen existiendo igual.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 25</p></div>
 </section>
 <section id="parte-practica" class="dark">
 <div class="topbar"></div>
@@ -315,7 +323,7 @@ segment .text
 <h1>Manos a la obra: C + ASM</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Programas multimódulo con gcc y NASM, y un salto a la ciberseguridad.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 25</p></div>
 </section>
 <section id="s-interfaz">
 <div class="topbar"></div>
@@ -328,7 +336,7 @@ segment .text
 <li>Se puede escribir ensamblador <i>inline</i> dentro de C, pero hay que respetar el formato del compilador. Lo más común es <b>llamar a rutinas externas</b> escritas en un archivo aparte.</li>
 </ul>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 25</p></div>
 </section>
 <section id="s-multimodulo">
 <div class="topbar"></div>
@@ -363,7 +371,7 @@ nasm -f elf32 main4.asm
 nasm -f elf32 sub4.asm
 gcc -m32 -o main4 main4.o sub4.o driver.c asm_io.o</pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 25</p></div>
 </section>
 <section id="s-ejercicios">
 <div class="topbar"></div>
@@ -388,7 +396,7 @@ nasm -f elf32 -g -F dwarf sub5.asm
 gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 ./main5</pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 25</p></div>
 </section>
 <section id="s-overflow" class="dark">
 <div class="topbar"></div>
@@ -413,6 +421,14 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <div class="cell on"><span class="addr">EBP − 12</span><span class="val">autorizado</span><span class="ptr">20 bytes ya lo pisan</span></div>
 <div class="cell fr"><span class="addr">EBP − 28</span><span class="val">buffer[16]</span><span class="ptr">← ESP · se llena primero</span></div>
 </div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 25</p></div>
+</section>
+<section id="s-overflow-2" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Manos a la obra: C + ASM</p>
+<h2>Un salto a la ciberseguridad: buffer overflow <span style="opacity:.55">(cont.)</span></h2>
+<div class="fitbox">
 <p>Compilando <b>sin</b> protección y probando desde la terminal se ve el agujero: con una clave larga, <code>autorizado</code> deja de valer 0 y el programa concede el acceso sin saber la clave.</p>
 <pre class="code" data-lang="terminal">gcc -m32 -g -O0 -fno-stack-protector -no-pie -o overflow overflow.c
 
@@ -422,6 +438,14 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <p>Y si la clave es todavía más larga, el desborde llega hasta la <b>dirección de retorno</b>. Al ejecutar <code>RET</code>, el programa salta a donde digan esos bytes: con 40 letras «A», EIP queda en <code>41414141h</code> (el código de la «A») y el programa se cae. Quien controla esos bytes controla adónde salta el programa: ahí nace la ejecución de código arbitrario.</p>
 <pre class="code" data-lang="gdb">Program received signal SIGSEGV, Segmentation fault.
 0x41414141 in ?? ()        <span class="c"># la dirección de retorno quedó llena de 'A' (41h)</span></pre>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 25</p></div>
+</section>
+<section id="s-overflow-3" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Manos a la obra: C + ASM</p>
+<h2>Un salto a la ciberseguridad: buffer overflow <span style="opacity:.55">(cont.)</span></h2>
+<div class="fitbox">
 <p>Por eso los compiladores agregan defensas. El <b>stack protector</b> (canary) pone un valor centinela justo antes de la dirección de retorno y, antes de volver, comprueba que siga intacto; si cambió, aborta el programa:</p>
 <pre class="code" data-lang="terminal">gcc -m32 -g -O0 -fstack-protector-all -no-pie -o overflow_sp overflow.c
 ./overflow_sp AAAAAAAAAAAAAAAAAAAA
@@ -429,7 +453,7 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <p>A eso se suman otras defensas del sistema: <b>ASLR</b> (ubica la pila en direcciones distintas cada vez, para que el atacante no sepa a dónde saltar) y marcar la pila como <b>no ejecutable</b> (<i>NX</i>), para que no alcance con inyectar código en ella.</p>
 <p class="note">Para seguir: Jon Erickson, <i>Hacking: The Art of Exploitation</i>, y la <i>Guía de Exploits</i> de la Fundación Sadosky. El código de este ejemplo está entre los <a href="#ejercicios">ejercicios</a>, solo con fines didácticos.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 25</p></div>
 </section>
 <section id="s-cierre" class="dark">
 <div class="topbar"></div>
@@ -443,7 +467,7 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <div class="card"><p class="tag">Seguridad</p><p>La dirección de retorno vive en la pila: un buffer local sin control de tamaño puede pisarla.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 25</p></div>
 </section>
 <section id="s-biblio">
 <div class="topbar"></div>
@@ -457,7 +481,7 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <div class="card sm"><p class="tag">Sadosky (2018)</p><p>T. Alberto. <b>Guía de Exploits: guía de autoestudio para la escritura de exploits</b>, basada en los ejercicios de Gera. Fundación Sadosky, 2018.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 25</p></div>
 </section>
 <section id="gracias" class="dark">
 <div class="topbar"></div>
@@ -466,7 +490,7 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <h1>Gracias..!!</h1>
 <p class="lead">¿Preguntas?</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 22</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 25</p></div>
 </section>
 </div>
 </main>

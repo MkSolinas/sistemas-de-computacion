@@ -19,7 +19,7 @@
       var foot=s.querySelector('.foot');
       var avail=(foot?foot.offsetTop-24:1080-160)-box.offsetTop;
       var h=box.scrollHeight;
-      if(h>avail){var sc=Math.max(.55,avail/h);box.style.transform='scale('+sc+')';box.style.width=(100/sc)+'%';}
+      if(h>avail){var sc=Math.max(.48,avail/h);box.style.transform='scale('+sc+')';box.style.width=(100/sc)+'%';}
       if(!was){s.style.display='';s.style.visibility='';}
     });
   }

@@ -196,6 +196,7 @@ end_for:
     <span class="k">leave</span>                       <span class="c">; = mov esp, ebp / pop ebp</span>
     <span class="k">ret</span></pre>
 <p>Es casi lo mismo que escribimos a mano: entra con <code>push ebp</code> / <code>mov ebp, esp</code>, reserva las locales con <code>sub esp</code>, lee los parámetros en <code>[ebp+8]</code> y <code>[ebp+12]</code>, guarda las locales en offsets negativos y limpia con <code>leave</code> (una instrucción que hace <code>mov esp, ebp</code> y <code>pop ebp</code> de un saque).</p>
+<!--slide-->
 <p>Y con <code>gdb</code> se ve el frame real en memoria. Parando dentro de <code>calc_sum(3, &amp;resultado)</code>, con <code>x/5xw $esp</code>:</p>
 <pre class="code" data-lang="gdb · x/5xw $esp (ESP = ffffa714h, EBP = ffffa718h)">ffffa714:  00000006   <span class="c">; [ebp-4]  sum = 6       ← ESP</span>
 ffffa718:  ffffa768   <span class="c">; [ebp]    EBP guardado  ← EBP</span>
@@ -339,6 +340,7 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <div class="cell on"><span class="addr">EBP − 12</span><span class="val">autorizado</span><span class="ptr">20 bytes ya lo pisan</span></div>
 <div class="cell fr"><span class="addr">EBP − 28</span><span class="val">buffer[16]</span><span class="ptr">← ESP · se llena primero</span></div>
 </div>
+<!--slide-->
 <p>Compilando <b>sin</b> protección y probando desde la terminal se ve el agujero: con una clave larga, <code>autorizado</code> deja de valer 0 y el programa concede el acceso sin saber la clave.</p>
 <pre class="code" data-lang="terminal">gcc -m32 -g -O0 -fno-stack-protector -no-pie -o overflow overflow.c
 
@@ -348,6 +350,7 @@ gcc -m32 -no-pie -g -o main5 main5.c sub5.o
 <p>Y si la clave es todavía más larga, el desborde llega hasta la <b>dirección de retorno</b>. Al ejecutar <code>RET</code>, el programa salta a donde digan esos bytes: con 40 letras «A», EIP queda en <code>41414141h</code> (el código de la «A») y el programa se cae. Quien controla esos bytes controla adónde salta el programa: ahí nace la ejecución de código arbitrario.</p>
 <pre class="code" data-lang="gdb">Program received signal SIGSEGV, Segmentation fault.
 0x41414141 in ?? ()        <span class="c"># la dirección de retorno quedó llena de 'A' (41h)</span></pre>
+<!--slide-->
 <p>Por eso los compiladores agregan defensas. El <b>stack protector</b> (canary) pone un valor centinela justo antes de la dirección de retorno y, antes de volver, comprueba que siga intacto; si cambió, aborta el programa:</p>
 <pre class="code" data-lang="terminal">gcc -m32 -g -O0 -fstack-protector-all -no-pie -o overflow_sp overflow.c
 ./overflow_sp AAAAAAAAAAAAAAAAAAAA
