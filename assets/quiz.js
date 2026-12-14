@@ -68,7 +68,7 @@
       const opts = el('div', 'qz-opts');
       d.o.forEach((txt, k) => {
         const b = btn('qz-opt', null, () => choose(k));
-        b.append(el('span', 'qz-letter', L[k]), el('span', null, txt));
+        b.append(el('span', 'qz-letter', L[k] + ' -'), el('span', 'qz-txt', txt));
         if (picked !== null) {
           b.disabled = true;
           if (k === d.a) b.classList.add('ok');
