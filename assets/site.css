@@ -34,7 +34,7 @@ h3{font-size:24px;font-weight:800;line-height:1.2;margin:0 0 10px}
 .card .meta{margin-top:auto;margin-bottom:0;font-family:'JetBrains Mono','Courier New',monospace;font-size:14px;color:var(--mute)}
 .card .go{color:var(--ink);font-weight:700;white-space:nowrap}
 .card.live:hover{transform:translate(-3px,-3px);box-shadow:11px 11px 0 var(--green),11px 11px 0 3px var(--ink)}
-.card.live:hover .go{background:var(--yellow)}
+.card.live .go:hover{background:var(--yellow)}
 .card.soon{background:transparent;border-style:dashed;box-shadow:none;opacity:.75}
 .card.soon .tag{background:transparent}
 
