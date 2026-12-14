@@ -104,6 +104,13 @@
  bits altos      bits bajos → elige la entrada de la cache</pre>
 </article>
 
+<article class="sub" id="cache-hw">
+<h3>Cómo encuentra el dato</h3>
+<p>Poniéndolo todo junto: el índice de la dirección elige una entrada de la cache; la etiqueta guardada en esa entrada se compara con la de la dirección y, si coinciden <b>y</b> el bit de validez es 1, hay <b>acierto</b> y la entrada entrega el dato.</p>
+<div class="fig"><img src="img/cache-directa.svg" alt="Cache de correspondencia directa: el índice elige la fila, la etiqueta se compara y, junto con el bit de validez, decide el acierto; la entrada entrega el dato."></div>
+<p class="cap">Cache de correspondencia directa de 4 KiB con direcciones de 32 bits: 20 bits de etiqueta, 10 de índice y 2 de desplazamiento.</p>
+</article>
+
 <article class="sub" id="simulador">
 <h3>Simulador: una cache de 8 bloques, paso a paso</h3>
 <p>Recorré la secuencia clásica de referencias de Hennessy y Patterson sobre una cache vacía de 8 bloques. En cada paso se parte la dirección en etiqueta e índice y se decide si es acierto o fallo.</p>
@@ -130,6 +137,9 @@
                el bloque    dentro del bloque</pre>
 <p>Cuando se habla del <b>tamaño</b> de una cache, por convención se cuenta solo el espacio de <b>datos</b>, sin las etiquetas ni los bits de validez. Una cache "de 4 KiB" guarda 4 KiB de datos, más el <i>overhead</i> de etiquetas.</p>
 <p class="note">Agrandar el bloque ayuda… hasta cierto punto. Si el bloque es demasiado grande para la capacidad de la cache, entran pocos bloques, se pisan entre sí y la <b>tasa de fallos vuelve a subir</b>. Hay un tamaño de bloque óptimo para cada cache.</p>
+<!--slide-->
+<div class="fig"><img src="img/cache-fallos.svg" alt="Gráfico de la frecuencia de fallos según el tamaño de bloque, con una curva por cada capacidad de cache; las cachés chicas empeoran con bloques grandes."></div>
+<p class="cap">Cada curva es una cache de distinta capacidad. Con bloques muy grandes, las cachés chicas empeoran. Datos de Hennessy y Patterson.</p>
 </article>
 
 <article class="sub" id="miss">
@@ -279,6 +289,13 @@
 <div class="card"><p class="tag">Peor caso</p><p>Se falla en los <b>tres</b>: fallo de TLB, fallo de página y fallo de cache. Hay que ir al disco (millones de ciclos) y el SO cambia de proceso mientras tanto.</p></div>
 </div>
 <p>En un acceso, primero se busca en la TLB; si hay acierto, se arma la dirección física y se va a la cache. Una misma referencia puede combinar fallo de TLB, de página y de cache, pero no todas las combinaciones son posibles (por ejemplo, no puede haber acierto de cache si hubo fallo de página).</p>
+</article>
+
+<article class="sub" id="flujo-rw">
+<h3>El camino completo de una lectura o escritura</h3>
+<p>Este diagrama resume todo lo anterior: qué hace el procesador en una operación de lectura o escritura, desde la dirección virtual hasta el dato, pasando por la TLB y la cache, con sus posibles fallos y excepciones.</p>
+<div class="fig"><img src="img/vm-flujo.svg" alt="Diagrama de flujo del procesamiento de una lectura o escritura a través de la TLB y la cache de datos, con sus decisiones de acierto o fallo y las excepciones de fallo de TLB y de protección de escritura."></div>
+<p class="cap">Procesamiento de una operación de lectura o escritura a través de la TLB y la cache de datos (Hennessy y Patterson).</p>
 </article>
 
 <article class="sub dark" id="proteccion">
