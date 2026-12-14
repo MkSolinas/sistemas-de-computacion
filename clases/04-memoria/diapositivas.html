@@ -129,19 +129,17 @@
 <h2>Cómo encuentra el dato</h2>
 <div class="fitbox">
 <div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
-<div style="flex:1 1 300px">
+<div style="flex:1 1 340px">
 <p>Poniéndolo todo junto, paso a paso:</p>
 <ul class="list">
-<li>El <b>índice</b> de la dirección elige una entrada de la cache.</li>
-<li>La <b>etiqueta</b> guardada en esa entrada se compara con la de la dirección.</li>
-<li>Si coinciden <b>y</b> el bit de validez es 1, hay <b>acierto</b>.</li>
-<li>La entrada entrega el <b>dato</b> pedido.</li>
+<li>El <b>índice</b> (<i>Index</i>) de la dirección elige una entrada de la cache.</li>
+<li>La <b>etiqueta</b> (<i>Tag</i>) guardada en esa entrada se compara con la de la dirección.</li>
+<li>Si coinciden <b>y</b> el bit de validez (<i>Valid</i>) es 1, hay <b>acierto</b> (<i>Hit</i>).</li>
+<li>La entrada entrega el <b>dato</b> (<i>Data</i>) pedido.</li>
 </ul>
-<p class="cap">Cache de 4 KiB con direcciones de 32 bits: 20 bits de etiqueta, 10 de índice y 2 de desplazamiento.</p>
+<p class="cap">Cache de 4 KiB con direcciones de 32 bits: 20 bits de etiqueta (<i>Tag</i>), 10 de índice (<i>Index</i>) y 2 de desplazamiento de byte (<i>Byte offset</i>).</p>
 </div>
-<div style="flex:2 1 560px">
-<div class="fig" style="margin:0"><img src="img/cache-directa.svg" alt="Cache de correspondencia directa: el índice elige la fila, la etiqueta se compara y, junto con el bit de validez, decide el acierto; la entrada entrega el dato."></div>
-</div>
+<div style="flex:1 1 340px"><img src="img/cache-directa.png" style="display:block;width:100%;height:auto;max-height:780px;margin:0;border:0;background:transparent" alt="Cache de correspondencia directa: el índice elige la fila, la etiqueta se compara y, junto con el bit de validez, decide el acierto; la entrada entrega el dato."></div>
 </div>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 30</p></div>
