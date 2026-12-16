@@ -1,0 +1,42 @@
+/* Componentes propios de la clase 05 (artículo) */
+.fx{display:block;width:100%;object-fit:contain;height:auto;margin:0 auto;border:0;background:transparent}
+.figx{margin:22px 0 8px}
+.side{display:flex;flex-wrap:wrap;gap:28px;align-items:center;margin:0 0 12px}
+.side>.txt{flex:1 1 340px}
+.side>.pic{flex:1 1 340px}
+.side>.pic.narrow{flex:0 1 260px}
+.pair{display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin:22px 0 8px}
+.pair>div{flex:1 1 260px}
+.steps.one{grid-template-columns:1fr}
+table.tc td:nth-child(-n+3){font-family:'JetBrains Mono',monospace;text-align:center;width:4.5em}
+table.tc th:nth-child(-n+3){text-align:center}
+/* Estructura en memoria */
+.mem{display:flex;flex-direction:column;gap:6px;margin:8px 0 14px;font-family:'JetBrains Mono',monospace}
+.memrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:10px;align-items:center}
+.memrow .lbl{font-size:13px;color:var(--mute);text-align:right}
+.memrow .sz{font-size:14px;font-weight:700}
+.bytes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding-left:2px}
+.bytes>span{border:2px solid var(--ink);margin-left:-2px;text-align:center;font-size:14px;padding:6px 0;font-weight:700}
+.bytes>span:nth-child(4n+1){box-shadow:inset 3px 0 0 var(--ink)}
+.bytes .c{background:#F2F23A}.bytes .i{background:#93C572}.bytes .s{background:#B9D7F0}
+.bytes .p{background:#E4ECD9;color:var(--mute)}.bytes .e{background:transparent;border-color:transparent;box-shadow:none!important}
+.bytes .i.x{background:repeating-linear-gradient(45deg,#93C572 0 6px,#C9E2B6 6px 12px)}
+.memrow.axis .bytes{border:0;background:none}
+.memrow.axis .bytes>span{border-color:transparent;box-shadow:none;font-weight:400;color:var(--mute);font-size:12px;padding:0}
+/* Decodificadores */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+.dgrid .f{border:2px solid var(--ink);background:var(--card);padding:8px 10px}
+.dgrid .f .k{font:12px 'Silkscreen',monospace;color:var(--dgreen);margin:0 0 4px}
+.dgrid .f .v{font:700 17px 'JetBrains Mono',monospace;color:var(--ink);margin:0}
+.dgrid .f .d{font-size:13px;color:var(--soft);margin:2px 0 0;line-height:1.35}
+.dgrid .f.on{background:var(--green)}
+.selbits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;margin:0 0 12px}
+.selbits>span{text-align:center;padding:6px 0;font-weight:700;border-right:1px solid var(--ink)}
+.selbits>span:last-child{border-right:0}
+.selbits .ix{background:#93C572}.selbits .ti{background:#F2F23A}.selbits .rp{background:#B9D7F0}
+.selbits small{display:block;font-size:10px;font-weight:400;color:var(--mute)}
+.widget .ctrl input{flex:0 0 auto}
+.cards.c4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.side .calc .eq{font-size:18px}
+table.tb td:first-child{white-space:nowrap}
+@media (max-width:600px){.memrow{grid-template-columns:4.6em minmax(0,1fr) 2.4em;gap:6px}.memrow .lbl{font-size:11px}.bytes>span{font-size:11px;padding:4px 0}.memrow.axis .bytes>span{font-size:9px}}

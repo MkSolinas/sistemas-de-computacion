@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 05 · Memoria segmentada · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: organización y alineación de la memoria, segmentos y páginas, modo real, modo protegido del Pentium (IA-32), espacios virtual, lineal y físico, MMU, unidad de segmentación, descriptores de segmento (base, límite, granularidad, atributos, campo tipo), GDT, LDT, selectores (índice, TI, RPL), registros caché ocultos y modo plano. Incluye decodificadores interactivos de selectores y descriptores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="clase05.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_05_memoria_segmentada.md</p>
+    <p class="eyebrow">Clase 05</p>
+    <h1>Memoria <span class="hl">segmentada</span></h1>
+    <p class="lead">Cómo el Pentium convierte la dirección que escribe un programa en una posición real de memoria: segmentos, descriptores, tablas y selectores, y por qué hoy casi todo corre en modo plano.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 20 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+    <li><a href="#obj">Objetivos de la clase</a></li>
+    <li><a href="#organizacion">I. Organización de la memoria</a></li>
+    <li><a href="#real">II. Modo real</a></li>
+    <li><a href="#protegido">III. Modo protegido</a></li>
+    <li><a href="#descriptores">IV. Descriptores de segmento</a></li>
+    <li><a href="#tablas">V. Tablas, selectores y modo plano</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar cómo se organiza la memoria en <b>bytes y palabras</b>, por qué importa la <b>alineación</b> y en qué se diferencian <b>segmentos y páginas</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Calcular una dirección en <b>modo real</b> y explicar sus límites.</p></div>
+<div class="step"><p class="n">3</p><p>Distinguir los espacios <b>virtual, lineal y físico</b> del modo protegido y el papel de la <b>MMU</b>.</p></div>
+<div class="step"><p class="n">4</p><p>Leer un <b>descriptor de segmento</b>: base, límite, granularidad y atributos.</p></div>
+<div class="step"><p class="n">5</p><p>Seguir el camino de un <b>selector</b> por la GDT o la LDT hasta la dirección lineal, y explicar el <b>modo plano</b>.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="organizacion">
+<header class="chap-head"><p class="roman">Parte I</p><h2>Organización de la memoria</h2><p class="chap-desc">Antes de segmentar, hay que saber cómo se guardan y se leen los datos.</p></header>
+
+<article class="sub" id="alineacion">
+<h3>Bytes, palabras y alineación</h3>
+<p>La memoria se organiza en <b>bytes</b>, <b>palabras</b> (2 bytes), <b>dobles palabras</b> (4 bytes) y <b>cuádruples palabras</b> (8 bytes). Además de esos tipos básicos, el Pentium maneja dos estructuras mucho más grandes: los <b>segmentos</b> y las <b>páginas</b>, que son el tema de esta clase.</p>
+<div class="figx"><img class="fx" src="img/alineacion.png" style="max-height:420px" alt="Memoria de 32 bits dividida en cuatro grupos de 8 líneas (D0-D7 a D24-D31), con un byte, una palabra, una doble palabra y una cuádruple palabra ubicados a partir de la dirección n. Si la doble palabra no empieza en una dirección múltiplo de 4, la transferencia se hace en dos ciclos."><p class="cap">Un byte, una palabra, una doble palabra y una cuádruple palabra en una memoria de 32 bits, a partir de la dirección n.</p></div>
+<p>El subsistema de memoria accede con la granularidad y la alineación de su tamaño de palabra. Un dato está <b>alineado</b> cuando su dirección es múltiplo de su tamaño: un <code>int</code> de 4 bytes en una dirección múltiplo de 4. Por eso el compilador <b>rellena</b> (<i>padding</i>) las estructuras.</p>
+<pre class="code" data-lang="C">struct mystruct {
+    char  c;   <span class="c">// 1 byte</span>
+    int   i;   <span class="c">// 4 bytes</span>
+    short s;   <span class="c">// 2 bytes</span>
+};</pre>
+<p>¿Cómo se ve en memoria? Con alineación, ocupa <b>12 bytes</b> aunque los datos sumen 7:</p>
+<div class="mem">
+<div class="memrow"><span class="lbl">alineada</span><div class="bytes b12"><span class="c">c</span><span class="p">·</span><span class="p">·</span><span class="p">·</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="s">s</span><span class="s">s</span><span class="p">·</span><span class="p">·</span></div><span class="sz">12 B</span></div>
+<div class="memrow"><span class="lbl">sin alinear</span><div class="bytes b12"><span class="c">c</span><span class="i x">i</span><span class="i x">i</span><span class="i x">i</span><span class="i x">i</span><span class="s">s</span><span class="s">s</span><span class="e"></span><span class="e"></span><span class="e"></span><span class="e"></span><span class="e"></span></div><span class="sz">7 B</span></div>
+<div class="memrow"><span class="lbl">reordenada</span><div class="bytes b12"><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="s">s</span><span class="s">s</span><span class="c">c</span><span class="p">·</span><span class="e"></span><span class="e"></span><span class="e"></span><span class="e"></span></div><span class="sz">8 B</span></div>
+<div class="memrow axis"><span class="lbl"></span><div class="bytes b12"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span></div><span class="sz"></span></div>
+</div>
+<div class="legend"><span><i style="background:#F2F23A"></i>c (char)</span><span><i style="background:#93C572"></i>i (int)</span><span><i style="background:#B9D7F0"></i>s (short)</span><span><i style="background:#E4ECD9"></i>· relleno</span></div>
+<p>¿Y si no hubiera alineación? La estructura ocuparía 7 bytes, pero el <code>int</code> quedaría en las direcciones 1 a 4: <b>cruza el límite de una doble palabra</b> y leerlo cuesta dos accesos a memoria. Se ahorra espacio y se pierde tiempo. Ordenar los campos de mayor a menor tamaño consigue las dos cosas: 8 bytes y todo alineado.</p>
+</article>
+
+<article class="sub" id="seg-pag">
+<h3>Segmentos y páginas</h3>
+<p>Son las dos formas que tiene el Pentium de dividir la memoria. No compiten: son <b>técnicas complementarias</b>, y cada una aporta ventajas propias a la gestión de la memoria virtual.</p>
+<div class="scroll"><table class="t">
+<tr><th></th><th>Segmento</th><th>Página</th></tr>
+<tr><td>Tamaño</td><td>Variable, de 1 byte a 4 GB</td><td>Fijo: 4 KB o 4 MB</td></tr>
+<tr><td>Qué contiene</td><td>Información de una misma clase: código, datos o pila</td><td>Un trozo cualquiera del espacio, sin importar qué hay adentro</td></tr>
+<tr><td>¿Está activo?</td><td><b>Siempre</b>: Intel basa el control de la memoria en la segmentación</td><td>Es <b>optativa</b>: la activa el programador de sistemas</td></tr>
+<tr><td>Para qué sirve</td><td>Protección y modularidad: es el objeto sobre el que se aplican los permisos</td><td>Memoria virtual: mover bloques iguales entre disco y memoria</td></tr>
+<tr><td>Ejemplo clásico</td><td>DOS</td><td>UNIX</td></tr>
+</table></div>
+</article>
+</section>
+
+<section class="chap" id="real">
+<header class="chap-head"><p class="roman">Parte II</p><h2>Modo real</h2><p class="chap-desc">Así arranca el procesador: como un 8086 muy rápido.</p></header>
+
+<article class="sub" id="modo-real">
+<h3>Cómo arranca el Pentium</h3>
+<p>Cada vez que se enciende o se hace un RESET, el Pentium arranca en <b>modo real</b>, por compatibilidad con el 8086. En este modo:</p>
+<ul class="list">
+<li>Solo se usan las <b>20 líneas</b> de menos peso del bus de direcciones: el espacio direccionable es de <b>1 MB</b>.</li>
+<li>Solo existe la <b>segmentación</b>, sin protección ni paginación, y cada segmento mide como mucho <b>64 KB</b>.</li>
+<li>Hay zonas reservadas por el hardware. Las direcciones <b>00000h a 003FFh</b> (el primer KB) guardan la <b>tabla de vectores de interrupción</b>: 256 vectores de 4 bytes que apuntan a las rutinas que atienden interrupciones y excepciones.</li>
+</ul>
+<p>El programador ve los 8 registros de propósito general de 16 bits (AX, BX, CX, DX, SP, BP, SI, DI), sus versiones extendidas de 32 bits (EAX… EDI) y los registros de segmento CS, DS, SS, ES, FS y GS.</p>
+</article>
+
+<article class="sub" id="base16">
+<h3>Base × 16 + desplazamiento</h3>
+<div class="side">
+<div class="txt">
+<p>Para llegar a una posición dentro de un segmento hacen falta dos datos:</p>
+<ul class="list">
+<li>la <b>base</b>, que se obtiene multiplicando por 16 el contenido del registro de segmento (en hexadecimal, agregarle un 0 a la derecha);</li>
+<li>el <b>desplazamiento</b>, de 16 bits.</li>
+</ul>
+<div class="calc"><div class="eq">dirección = RS × 16 + desplazamiento</div></div>
+<p>Con CS:IP se llega a la próxima instrucción, con DS y un desplazamiento al dato en curso, y con SS:SP a la cima de la pila.</p>
+<p class="note">En la <a href="../02-programacion/index.html#modo-real">Clase 02</a> está la calculadora de direcciones en modo real para probarlo.</p>
+</div>
+<div class="pic"><img class="fx" src="img/modo-real.png" style="max-height:440px" alt="Mapa de 1 MB de memoria (00000h a FFFFFh) con tres segmentos de hasta 64 KB: código (CS × 16 + IP, próxima instrucción), datos (DS × 16 + desplazamiento, dato en curso) y pila (SS × 16 + SP, cima de la pila)."></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="protegido">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Modo protegido</h2><p class="chap-desc">Tres espacios de direcciones y una unidad que traduce entre ellos.</p></header>
+
+<article class="sub" id="real-vs-prot">
+<h3>Modo real y modo protegido</h3>
+<p>El modo protegido apareció en el 80286 para que varias tareas pudieran convivir en la memoria sin pisarse. Comparado con el modo real:</p>
+<div class="scroll"><table class="t">
+<tr><th></th><th>Modo real</th><th>Modo protegido</th></tr>
+<tr><td>Cómo se entra</td><td>Al encender o tras un RESET</td><td>Por software, desde el modo real (bit PE del registro CR0)</td></tr>
+<tr><td>Memoria</td><td>1 MB</td><td>4 GB físicos y 64 TB virtuales</td></tr>
+<tr><td>Registro de segmento</td><td>Guarda la base ÷ 16</td><td>Guarda un <b>selector</b> que apunta a un descriptor</td></tr>
+<tr><td>Tamaño de segmento</td><td>Hasta 64 KB</td><td>Hasta 4 GB</td></tr>
+<tr><td>Protección</td><td>Ninguna</td><td>Límites, tipos de acceso y privilegios de 0 a 3</td></tr>
+<tr><td>Paginación</td><td>No existe</td><td>Opcional</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="espacios">
+<h3>Tres espacios de direcciones</h3>
+<div class="scroll"><table class="t">
+<tr><th>Espacio</th><th>Dirección</th><th>Tamaño</th><th>Quién la produce</th></tr>
+<tr><td>Virtual o lógico</td><td>Selector + desplazamiento: 14 + 32 = 46 bits</td><td>2<sup>46</sup> = 64 TB</td><td>El programa</td></tr>
+<tr><td>Lineal</td><td>32 bits</td><td>2<sup>32</sup> = 4 GB</td><td>La unidad de segmentación</td></tr>
+<tr><td>Físico</td><td>32 bits</td><td>2<sup>32</sup> = 4 GB</td><td>La unidad de paginación o, si está desactivada, es igual a la lineal</td></tr>
+</table></div>
+<p>El espacio <b>lineal</b> se llama así porque los segmentos, al ubicarse sobre la memoria, tienen todas sus posiciones en orden consecutivo.</p>
+<div class="figx"><img class="fx" src="img/logica-lineal-fisica.png" style="max-height:220px" alt="La dirección virtual de 46 bits entra a la unidad de segmentación, que produce una dirección lineal de 32 bits; la unidad de paginación la convierte en dirección física de 32 bits para la memoria física de 4 GB. Si la paginación no está activada, la dirección lineal va directo a memoria."><p class="cap">De la dirección virtual (46 bits) a la lineal (32) y a la física (32). Si la unidad de paginación no está activada, la lineal va directo a la memoria.</p></div>
+</article>
+
+<article class="sub" id="mmu">
+<h3>La MMU</h3>
+<p>La <b>MMU</b> (<i>Memory Management Unit</i>) traduce la dirección virtual a física. Si el elemento buscado no está en la memoria física, genera una <b>excepción</b> que atiende el sistema operativo. Dos maneras de dibujarla:</p>
+<div class="pair"><div><img class="fx" src="img/mmu.png" style="max-height:300px" alt="La dirección virtual de 46 bits entra al mecanismo de direccionamiento (MMU), que entrega una dirección física de 32 bits a una memoria física de 4 GB; ante una ausencia avisa al sistema operativo, que trae el dato de la memoria virtual en disco de 64 TB."></div><div><img class="fx" src="img/mmu-tlb.png" style="max-height:300px" alt="Dentro del encapsulado de la CPU, la CPU entrega una dirección virtual a la MMU, que con ayuda de la TLB produce la dirección física que viaja por el bus hasta la memoria física."></div></div>
+<p class="cap">Izquierda: la MMU entre el disco (memoria virtual) y la memoria física, con el sistema operativo para las ausencias. Derecha: la misma idea dentro del encapsulado de la CPU, con la TLB de la Clase 04.</p>
+</article>
+
+<article class="sub" id="direccion-logica">
+<h3>La dirección lógica: selector y desplazamiento</h3>
+<p>La dirección lógica tiene dos partes:</p>
+<div class="grid2">
+<div class="card"><p class="tag">Selector · 16 bits</p><p>Elige un segmento del espacio virtual. Lo guarda un registro de segmento (CS, DS, SS…). De sus 16 bits, <b>14</b> sirven para nombrar el segmento: 13 de índice y 1 que elige la tabla.</p></div>
+<div class="card"><p class="tag">Desplazamiento · 32 bits</p><p>La posición dentro del segmento, que puede medir hasta <b>4 GB</b>. Por compatibilidad con el 8086 y el 80286 también puede ser de 16 bits (segmentos de 64 KB).</p></div>
+</div>
+<div class="figx"><img class="fx" src="img/selector-desplazamiento.png" style="max-height:330px" alt="El registro de segmento contiene el selector (índice, TI y RPL) y un registro general aporta el desplazamiento de 32 bits; los 14 bits del selector y los 32 del desplazamiento forman la dirección virtual de 46 bits. Si se accede a código, CS es el selector y EIP el desplazamiento; si se accede a la pila, SS y ESP."><p class="cap">El selector sale de un registro de segmento y el desplazamiento de un registro general: con código, CS y EIP; con la pila, SS y ESP.</p></div>
+</article>
+
+<article class="sub" id="unidades">
+<h3>Dentro de la MMU</h3>
+<div class="side">
+<div class="txt">
+<p>En la MMU hay dos unidades, cada una con su tabla:</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>La <b>unidad de segmentación</b> recibe la dirección virtual y busca el segmento en la <b>tabla de descriptores de segmentos</b>. Si está en memoria, produce la dirección lineal. Si no está (<i>fallo</i>), una excepción hace que el SO traiga el segmento y actualice la tabla.</p></div>
+<div class="step"><p class="n">2</p><p>Si la paginación está activa, la <b>unidad de paginación</b> busca la página en la <b>tabla de páginas</b>. Si está, produce la dirección física de 32 bits. Si no, otra excepción: el SO trae la página y actualiza las tablas.</p></div>
+</div>
+</div>
+<div class="pic"><img class="fx" src="img/unidades-mmu.png" style="max-height:560px" alt="La MMU contiene la unidad de segmentación, con la tabla de segmentos, y la unidad de paginación, con la tabla de páginas. La dirección virtual de 46 bits se convierte en lineal de 32 y luego en física de 32 hacia la DRAM de 4 GB; ante un fallo, el sistema operativo transfiere desde el disco de 64 TB."></div>
+</div>
+</article>
+
+<article class="sub" id="sin-paginacion">
+<h3>Sin paginación: la lineal es la física</h3>
+<p>La unidad de segmentación <b>siempre está activa</b>. Si la de paginación <b>no</b> lo está, la dirección lineal que sale de la segmentación coincide con la física.</p>
+<div class="figx"><img class="fx" src="img/paginacion-desactivada.png" style="max-height:150px;max-width:520px" alt="Dirección lógica de 46 bits, unidad de segmentación, dirección lineal igual a dirección física de 32 bits, memoria física de 4 GB."></div>
+<p>Cuando la dirección virtual nombra un segmento que no está en la memoria principal, la unidad de segmentación detecta un <b>fallo de segmento</b>. La excepción pone en marcha una rutina del SO que trae el segmento <b>completo</b> desde la memoria virtual, actualiza la tabla de segmentos y deja seguir el acceso.</p>
+<div class="figx"><img class="fx" src="img/fallo-segmento.png" style="max-height:400px" alt="La unidad de segmentación, con la tabla de descriptores de segmento, suma la base al desplazamiento y produce la dirección lineal (igual a la física) sobre la memoria principal, que contiene los segmentos A y B. Ante la ausencia de un segmento, avisa al sistema operativo, que lo trae de la memoria virtual de 64 TB."><p class="cap">La segmentación trabaja con segmentos completos: la memoria principal contiene solo una parte de los segmentos de la memoria virtual.</p></div>
+<p class="note">Como los segmentos tienen tamaño variable, moverlos entre disco y memoria y aprovechar bien el espacio físico es complicado. Ese es justamente el problema que resuelve la paginación.</p>
+</article>
+</section>
+
+<section class="chap" id="descriptores">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>Descriptores de segmento</h2><p class="chap-desc">Ocho bytes que dicen dónde está un segmento, cuánto mide y quién puede usarlo.</p></header>
+
+<article class="sub" id="que-es-descriptor">
+<h3>¿Qué es un descriptor?</h3>
+<p>Un <b>descriptor de segmento</b> es una estructura de <b>8 bytes</b> que define por completo a un segmento. Los crean los compiladores, los cargadores o el sistema operativo, <b>nunca las aplicaciones</b>. La unidad de segmentación usa todos sus campos para comprobar, en cada acceso, reglas como estas:</p>
+<div class="cards c4">
+<div class="card"><p class="tag">Límite</p><p>¿La dirección está dentro del tamaño del segmento?</p></div>
+<div class="card"><p class="tag">Presencia</p><p>¿El segmento está cargado en memoria?</p></div>
+<div class="card"><p class="tag">Privilegio</p><p>¿El nivel de privilegio permite el acceso?</p></div>
+<div class="card"><p class="tag">Tipo</p><p>¿Se puede leer, escribir o ejecutar?</p></div>
+</div>
+</article>
+
+<article class="sub" id="formato">
+<h3>El formato del descriptor</h3>
+<div class="figx"><img class="fx" src="img/descriptor.png" style="max-height:240px" alt="Formato del descriptor de segmento en dos dobles palabras. En la dirección n: base (15-0) y límite (15-0). En la dirección n+4: base (31-24), G, D/B, 0, AVL, límite (19-16), P, DPL, S, tipo, A y base (23-16)."><p class="cap">Formato de un descriptor de segmento: dos dobles palabras, en las direcciones n y n+4.</p></div>
+<p>Los campos están repartidos en pedazos por compatibilidad con el 80286, que usaba solo los primeros 6 bytes. Juntando los pedazos:</p>
+<div class="scroll"><table class="t">
+<tr><th>Campo</th><th>Bits</th><th>Dónde está</th><th>Para qué</th></tr>
+<tr><td>Base</td><td>32</td><td>bytes 2, 3, 4 y 7</td><td>Dirección lineal donde empieza el segmento</td></tr>
+<tr><td>Límite</td><td>20</td><td>bytes 0 y 1, y 4 bits del byte 6</td><td>Tamaño del segmento menos 1</td></tr>
+<tr><td>Atributos</td><td>12</td><td>byte 5 y 4 bits del byte 6</td><td>Presencia, privilegio, tipo y granularidad</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="base-limite">
+<h3>Base, límite y granularidad</h3>
+<p>La <b>base</b> indica dónde empieza el segmento. En el 80286 era de 24 bits (segmentos en cualquier lugar de 16 MB); desde el 80386 es de 32 bits, así que un segmento puede empezar en cualquier posición de los 4 GB.</p>
+<p>Los 20 bits del <b>límite</b> dan el tamaño, y el bit de <b>granularidad G</b> (que aparece en el 80386) dice en qué unidad está expresado:</p>
+<div class="scroll"><table class="t">
+<tr><th>G</th><th>Unidad del límite</th><th>Límite efectivo</th><th>Tamaño del segmento</th></tr>
+<tr><td>0</td><td>bytes</td><td>00000h a FFFFFh</td><td>de 1 byte a 1 MB, de a 1 byte</td></tr>
+<tr><td>1</td><td>páginas de 4 KB</td><td>límite × 4 K + FFFh, es decir, de 00000FFFh a FFFFFFFFh</td><td>de 4 KB a 4 GB, de a 4 KB</td></tr>
+</table></div>
+<p class="note">Ejemplo: límite = FFFFFh con G = 1 da un límite efectivo de FFFFFFFFh, un segmento de 4 GB. Es lo que usa el modo plano.</p>
+</article>
+
+<article class="sub" id="atributos">
+<h3>Los atributos</h3>
+<p>Los bits de atributos están en la doble palabra alta del descriptor (la de la dirección n+4):</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Campo</th><th>Significado</th></tr>
+<tr><td>23</td><td>G · granularidad</td><td>0: límite en bytes. 1: límite en páginas de 4 KB.</td></tr>
+<tr><td>22</td><td>D/B · defecto o grande</td><td>1: direcciones y operandos de 32 bits. 0: de 16 bits, para el software del 80286. Se llama D en código y B en datos.</td></tr>
+<tr><td>21</td><td>0</td><td>Reservado en IA-32. En x86-64 es el bit L, que marca código de 64 bits.</td></tr>
+<tr><td>20</td><td>AVL · disponible</td><td>Libre para el sistema operativo, que puede usarlo como quiera.</td></tr>
+<tr><td>15</td><td>P · presente</td><td>1: el segmento está en memoria principal. 0: está ausente, y usarlo provoca un fallo de segmento.</td></tr>
+<tr><td>14–13</td><td>DPL · nivel de privilegio</td><td>Privilegio del segmento, de 0 (el más alto, el núcleo) a 3 (el más bajo, las aplicaciones).</td></tr>
+<tr><td>12</td><td>S · tipo de segmento</td><td>1: normal (código, datos o pila). 0: de sistema (TSS, puertas de llamada, LDT).</td></tr>
+<tr><td>11–9</td><td>Tipo</td><td>Si es código, datos o pila, y qué accesos permite. Ver abajo.</td></tr>
+<tr><td>8</td><td>A · accedido</td><td>El procesador lo pone en 1 cada vez que accede al segmento.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="tipo">
+<h3>El campo TIPO de los segmentos normales</h3>
+<div class="side">
+<div class="txt">
+<p>En los segmentos normales (S = 1), el bit de más peso del campo TIPO es <b>E</b> (ejecutable), y decide qué significan los otros dos:</p>
+<ul class="list">
+<li><b>E = 1</b>, código. <b>C</b> (<i>conforming</i>, ajustable): si vale 1, al ser llamado el segmento toma el privilegio de quien lo llama. <b>R</b>: si vale 1 se puede leer. Un segmento de código <b>nunca</b> se puede escribir.</li>
+<li><b>E = 0</b>, datos (nunca se ejecutan). <b>ED</b> (expansión decreciente): si vale 1 es una pila, que crece hacia direcciones menores. <b>W</b>: si vale 1 se puede escribir; si no, solo leer.</li>
+</ul>
+</div>
+<div class="pic narrow"><img class="fx" src="img/campo-tipo.png" style="max-height:200px" alt="El campo TIPO: con E = 1 los otros dos bits son C y R (código); con E = 0 son ED y W (dato)."></div>
+</div>
+<div class="scroll"><table class="t tc">
+<tr><th>E</th><th>C / ED</th><th>R / W</th><th>Segmento</th><th>Permite</th></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>Datos</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>0</td><td>1</td><td>Datos</td><td>Lectura y escritura</td></tr>
+<tr><td>0</td><td>1</td><td>0</td><td>Pila (crece hacia abajo)</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>Pila (crece hacia abajo)</td><td>Lectura y escritura</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>Código</td><td>Solo ejecución</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>Código</td><td>Ejecución y lectura</td></tr>
+<tr><td>1</td><td>1</td><td>0</td><td>Código ajustable</td><td>Solo ejecución</td></tr>
+<tr><td>1</td><td>1</td><td>1</td><td>Código ajustable</td><td>Ejecución y lectura</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="decodificador">
+<h3>Probalo: decodificador de descriptores</h3>
+<p>Escribí un descriptor de 8 bytes en hexadecimal, como aparece en un volcado de la GDT (el byte 7 primero), o elegí uno de los ejemplos.</p>
+<div class="widget" id="w-desc">
+<div class="ctrl"><input id="desc-in" value="00CF9A000000FFFF" maxlength="16" spellcheck="false" aria-label="Descriptor en hexadecimal" style="width:13em"><button type="button" data-d="00CF9A000000FFFF">Código, núcleo</button><button type="button" data-d="00CF92000000FFFF">Datos, núcleo</button><button type="button" data-d="00CFFA000000FFFF">Código, usuario</button><button type="button" data-d="0000920B8000FFFF">Datos, 64 KB</button></div>
+<div class="dgrid" id="desc-out"></div>
+<p class="note" id="desc-exp"></p>
+</div>
+</article>
+</section>
+
+<section class="chap" id="tablas">
+<header class="chap-head"><p class="roman">Parte V</p><h2>Tablas, selectores y modo plano</h2><p class="chap-desc">Dónde viven los descriptores y cómo los encuentra el procesador.</p></header>
+
+<article class="sub" id="registros-cache">
+<h3>Los registros caché ocultos</h3>
+<div class="side">
+<div class="txt">
+<p>Los descriptores los maneja el procesador de forma automática. Cada segmento en memoria tiene su descriptor en una <b>tabla de descriptores</b> que arma el SO, y la CPU tiene registros que apuntan al comienzo de esas tablas.</p>
+<p>Cuando un programa carga un registro de segmento (CS, SS, DS, ES, FS o GS), el procesador:</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Usa los <b>14 bits de más peso</b> del registro para elegir una entrada de la tabla.</p></div>
+<div class="step"><p class="n">2</p><p>Copia esa entrada en un <b>registro caché oculto</b> de 64 bits, asociado al registro de segmento.</p></div>
+<div class="step"><p class="n">3</p><p>Desde ese momento toma la <b>base, el límite y los atributos</b> de esa copia, sin volver a leer la tabla.</p></div>
+</div>
+</div>
+<div class="pic"><img class="fx" src="img/registros-cache.png" style="max-height:420px" alt="Los registros de segmento CS, SS, DS, ES, FS y GS tienen cada uno un registro caché invisible de 64 bits con base, límite y atributos. Con los 14 bits del selector se elige un descriptor de 8 bytes en la tabla de descriptores, y el procesador lo carga automáticamente en el registro caché."></div>
+</div>
+</article>
+
+<article class="sub" id="gdt-ldt">
+<h3>GDT y LDT</h3>
+<p>Las tablas de descriptores tienen que estar en memoria <b>antes</b> de pasar a modo protegido. En un sistema multitarea, el espacio de memoria se reparte en:</p>
+<div class="grid2">
+<div class="card"><p class="tag">Área global · GDT</p><p>Los segmentos comunes a todas las tareas. Hay <b>una sola</b> <i>Global Descriptor Table</i>, y el registro <b>GDTR</b> apunta a su base.</p></div>
+<div class="card"><p class="tag">Área local · LDT</p><p>Los segmentos propios de cada tarea. Hay <b>una LDT por tarea</b>, y el registro <b>LDTR</b> apunta a la de la tarea activa.</p></div>
+</div>
+<div class="figx"><img class="fx" src="img/gdt-ldt.png" style="max-height:300px" alt="Cinco LDT, una por tarea; el registro LDTR apunta a la LDT 2 de la tarea en curso, y el GDTR apunta a la tabla global de descriptores (GDT). La GDT y la LDT activa forman el espacio virtual que se puede referenciar."><p class="cap">En cada momento hay activas una GDT y una LDT: juntas definen el espacio virtual que la tarea en curso puede referenciar.</p></div>
+</article>
+
+<article class="sub" id="multitarea">
+<h3>Un ambiente multitarea</h3>
+<p>Cada tarea tiene en memoria su área local (LDT<sub>n</sub>) y todas comparten el área global (GDT). Una <b>conmutación de tarea</b> cambia automáticamente la LDT, modificando el valor del registro LDTR.</p>
+<div class="figx"><img class="fx" src="img/multitarea.png" style="max-height:440px" alt="Círculo dividido en tres tareas y un área global, con anillos de nivel de privilegio de PL=0 (centro) a PL=3 (borde). Cada tarea tiene sus segmentos de código, datos y pila en su LDT; la GDT contiene los segmentos globales. El primer descriptor de la GDT es nulo y está reservado."><p class="cap">Tres tareas y el área global, con los anillos de privilegio de PL = 0 (centro) a PL = 3 (borde). El primer descriptor de la GDT es nulo y está reservado.</p></div>
+</article>
+
+<article class="sub" id="estructura">
+<h3>La estructura de una tabla</h3>
+<p>Una tabla de descriptores es un arreglo de descriptores de 8 bytes en memoria. El registro GDTR o LDTR apunta a su descriptor 0.</p>
+<div class="cards">
+<div class="card"><p class="big">8 K</p><p>descriptores como máximo por tabla</p></div>
+<div class="card"><p class="big">64 KB</p><p>tamaño máximo de una tabla (8 K × 8 bytes)</p></div>
+<div class="card"><p class="big">16 K</p><p>descriptores accesibles a la vez, entre la GDT y la LDT activa</p></div>
+</div>
+<div class="figx"><img class="fx" src="img/tabla-descriptores.png" style="max-height:320px;max-width:460px" alt="Una GDT o LDT de hasta 64 KB, con descriptores de 64 bits numerados de 0 a N; el GDTR o el LDTR apunta al descriptor 0."></div>
+</article>
+
+<article class="sub" id="selector">
+<h3>El selector: índice, TI y RPL</h3>
+<div class="side">
+<div class="txt">
+<p>El selector de 16 bits que guarda un registro de segmento tiene tres campos:</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Bits</th><th>Campo</th><th>Para qué</th></tr>
+<tr><td>15–3</td><td>Índice</td><td>Número de descriptor dentro de la tabla. Multiplicado por 8 da su posición en bytes.</td></tr>
+<tr><td>2</td><td>TI</td><td>Indicador de tabla: 0 elige la GDT y 1 la LDT activa.</td></tr>
+<tr><td>1–0</td><td>RPL</td><td>Nivel de privilegio de quien pide el acceso.</td></tr>
+</table></div>
+<p>Multiplicar por 8 es lo mismo que agregar 3 ceros a la derecha: por eso los 13 bits del índice se vuelven una posición de 16 bits.</p>
+</div>
+<div class="pic"><img class="fx" src="img/selector-ti.png" style="max-height:480px" alt="El registro de segmento tiene índice (bits 15 a 3), TI (bit 2) y RPL (bits 1 y 0). El índice se multiplica por 8 y apunta a un descriptor; con TI = 1 en la LDTn y con TI = 0 en la GDT, cada una apuntada por su registro LDTR o GDTR; el RPL es el nivel de privilegio del peticionario."></div>
+</div>
+<div class="widget" id="w-sel">
+<p class="eyebrow">Probalo: decodificador de selectores</p>
+<div class="ctrl"><input id="sel-in" value="001B" maxlength="4" spellcheck="false" aria-label="Selector en hexadecimal"><button type="button" data-s="0008">0008h</button><button type="button" data-s="0010">0010h</button><button type="button" data-s="001B">001Bh</button><button type="button" data-s="0023">0023h</button><button type="button" data-s="000F">000Fh</button></div>
+<div class="selbits" id="sel-bits"></div>
+<p class="out" id="sel-out"></p>
+</div>
+</article>
+
+<article class="sub" id="direccion-lineal">
+<h3>De selector a dirección lineal</h3>
+<p>El Pentium no usa la entrada 0 de la GDT: es el <b>selector nulo</b>. Gracias a eso se puede cargar un registro de segmento de datos (DS, ES, FS o GS) con ceros sin que salte una excepción: salta recién si se intenta usarlo para acceder a memoria. El descriptor 0 de una LDT sí se puede usar, porque su selector tiene TI = 1 y no es nulo.</p>
+<p>A partir del selector y de las tablas, la unidad de segmentación encuentra la <b>base</b> del segmento y le suma el <b>desplazamiento</b>: el resultado es la dirección lineal, que es también la física si la paginación está desactivada.</p>
+<div class="figx"><img class="fx" src="img/direccion-lineal.png" style="max-height:380px" alt="El índice del selector elige un descriptor en la GDT o LDT; su base de segmento de 32 bits se suma al desplazamiento de 32 bits y da la posición accedida dentro del segmento en la memoria principal, que no puede superar el límite."><p class="cap">Obtención de la dirección lineal (o física) por la unidad de segmentación, con la unidad de paginación desactivada.</p></div>
+</article>
+
+<article class="sub" id="modo-plano">
+<h3>¿Modo plano?</h3>
+<p>La segmentación es intrínseca al Pentium y <b>no se puede desactivar</b>. Cuando un sistema no la necesita, la <b>simula apagada</b>: carga todos los registros de segmento con selectores que apuntan a descriptores de <b>base 00000000h</b> y <b>límite FFFFFFFFh</b>. Ese modelo de memoria se llama <b>modo plano</b> (<i>flat</i>).</p>
+<div class="figx"><img class="fx" src="img/modo-plano.png" style="max-height:400px" alt="Modo plano: los seis registros de segmento (CS, SS, DS, ES, FS y GS) tienen en sus registros caché ocultos base 0000 0000h y límite FFFFFh, así que todos cubren el espacio lineal completo de 4 GB, de 0000 0000h a FFFF FFFFh."></div>
+<p>Así la CPU maneja un único segmento que abarca los 4 GB del espacio lineal. Los seis registros de segmento apuntan a segmentos que se superponen por completo, y el desplazamiento de 32 bits ya es la dirección lineal. Sobre el modelo plano se activa la <b>paginación</b>, que pasa a hacer la protección a nivel de páginas.</p>
+<p class="note">Un truco parecido, pero distinto: pasar a modo protegido, cargar un segmento de 4 GB y volver a modo real. El registro caché oculto conserva el límite grande y desde modo real se puede direccionar más allá de 1 MB. Se lo conoce como <b>modo irreal</b> (<i>unreal mode</i>) y lo usan algunos cargadores de arranque.</p>
+</article>
+
+<article class="sub dark" id="hoy">
+<h3>¿Y hoy?</h3>
+<p class="lead">Los sistemas operativos actuales usan el modo plano y dejan toda la protección a la paginación.</p>
+<div class="grid2">
+<div class="card"><p class="tag">32 bits</p><p>Linux y Windows cargan descriptores planos en la GDT: código y datos de núcleo con DPL 0, y de usuario con DPL 3. La segmentación solo sirve para separar los dos niveles de privilegio.</p></div>
+<div class="card"><p class="tag">64 bits (x86-64)</p><p>En modo largo el procesador <b>ignora</b> la base y el límite de CS, DS, ES y SS. Solo FS y GS conservan una base, que se usa para los datos propios de cada hilo.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">Alineación</p><p>Un dato alineado se lee en un acceso; uno desalineado, en dos. El compilador rellena las estructuras para alinearlas.</p></div>
+<div class="card"><p class="tag">Modo real</p><p>1 MB, segmentos de 64 KB y dirección = RS × 16 + desplazamiento. Sin protección.</p></div>
+<div class="card"><p class="tag">Tres espacios</p><p>Virtual (46 bits, 64 TB), lineal (32 bits) y físico (32 bits). Sin paginación, lineal = física.</p></div>
+<div class="card"><p class="tag">Descriptor</p><p>8 bytes: base de 32 bits, límite de 20 bits (con G, hasta 4 GB) y atributos (P, DPL, S, tipo, A, D/B, AVL).</p></div>
+<div class="card"><p class="tag">Selector</p><p>Índice de 13 bits, TI (GDT o LDT) y RPL. El descriptor elegido se copia a un registro caché oculto.</p></div>
+<div class="card"><p class="tag">Modo plano</p><p>Base 0 y límite 4 GB en todos los segmentos: la segmentación queda neutra y la protección pasa a la paginación.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 8, sobre la memoria segmentada.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../04-memoria/index.html"><p class="tag">← Clase 04</p><h4>Memoria cache y memoria virtual</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
+  <div class="card soon"><p class="tag">Clase 06 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="clase05.js"></script>
+</body>
+</html>

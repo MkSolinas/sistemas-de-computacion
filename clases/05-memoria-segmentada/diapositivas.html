@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 05 · Memoria segmentada · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas de la clase sobre memoria segmentada del Pentium: alineación, segmentos y páginas, modo real, modo protegido, MMU, descriptores de segmento, GDT, LDT, selectores y modo plano.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+.cards .card .big{font-size:64px}
+table.tb td:first-child{white-space:nowrap}
+table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.mem{display:flex;flex-direction:column;gap:10px;margin:28px 0 0;font-family:'JetBrains Mono',monospace}
+.memrow{display:grid;grid-template-columns:200px minmax(0,1fr) 90px;gap:16px;align-items:center}
+.memrow .lbl{font-size:22px;color:#5A665A;text-align:right}
+.memrow .sz{font-size:26px;font-weight:700}
+.bytes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding-left:3px}
+.bytes>span{border:3px solid #0F1A0F;margin-left:-3px;text-align:center;font-size:26px;padding:10px 0;font-weight:700;background:#FCFCF7}
+.bytes>span:nth-child(4n+1){box-shadow:inset 4px 0 0 #0F1A0F}
+.bytes .c{background:#F2F23A}.bytes .i{background:#93C572}.bytes .s{background:#B9D7F0}
+.bytes .p{background:#E4ECD9;color:#5A665A}.bytes .e{background:transparent;border-color:transparent;box-shadow:none!important}
+.bytes .i.x{background:repeating-linear-gradient(45deg,#93C572 0 10px,#C9E2B6 10px 20px)}
+.memrow.axis .bytes>span{border-color:transparent;box-shadow:none;background:none;font-weight:400;color:#5A665A;font-size:20px;padding:0}
+.dgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 16px}
+.dgrid .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px}
+.dgrid .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.dgrid .f .v{font:700 30px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.dgrid .f .d{font-size:20px;color:#3E4A3E;margin:4px 0 0;line-height:1.3}
+.dgrid .f.on{background:#93C572}
+.selbits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 20px}
+.selbits>span{text-align:center;padding:12px 0;font-weight:700;font-size:34px;border-right:2px solid #0F1A0F}
+.selbits>span:last-child{border-right:0}
+.selbits .ix{background:#93C572}.selbits .ti{background:#F2F23A}.selbits .rp{background:#B9D7F0}
+.selbits small{display:block;font-size:16px;font-weight:400;color:#5A665A}
+.widget .ctrl{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer la clase como artículo">Artículo</a>
+  <span class="vtitle">Clase 05 · Memoria segmentada</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 37</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat clase_05_memoria_segmentada.md</p>
+<p class="eyebrow">Sistemas de Computación · Clase 05</p>
+<h1 style="margin-top:24px">Memoria <span class="hl">segmentada</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Objetivos de la clase</p>
+<h2>Objetivos de la clase</h2>
+<div class="fitbox">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar cómo se organiza la memoria en <b>bytes y palabras</b>, por qué importa la <b>alineación</b> y en qué se diferencian <b>segmentos y páginas</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Calcular una dirección en <b>modo real</b> y explicar sus límites.</p></div>
+<div class="step"><p class="n">3</p><p>Distinguir los espacios <b>virtual, lineal y físico</b> del modo protegido y el papel de la <b>MMU</b>.</p></div>
+<div class="step"><p class="n">4</p><p>Leer un <b>descriptor de segmento</b>: base, límite, granularidad y atributos.</p></div>
+<div class="step"><p class="n">5</p><p>Seguir el camino de un <b>selector</b> por la GDT o la LDT hasta la dirección lineal, y explicar el <b>modo plano</b>.</p></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 37</p></div>
+</section>
+<section id="parte-organizacion" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>Organización de la memoria</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Antes de segmentar, hay que saber cómo se guardan y se leen los datos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 37</p></div>
+</section>
+<section id="s-alineacion">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Organización de la memoria</p>
+<h2>Bytes, palabras y alineación</h2>
+<div class="fitbox">
+<p>La memoria se organiza en <b>bytes</b>, <b>palabras</b> (2 bytes), <b>dobles palabras</b> (4) y <b>cuádruples palabras</b> (8). Además, el Pentium maneja dos estructuras mucho más grandes: <b>segmentos</b> y <b>páginas</b>.</p>
+<img class="fx" src="img/alineacion.png" style="max-height:600px;margin-top:20px" alt="Memoria de 32 bits dividida en cuatro grupos de 8 líneas, con un byte, una palabra, una doble palabra y una cuádruple palabra a partir de la dirección n. Si la doble palabra no empieza en una dirección múltiplo de 4, la transferencia se hace en dos ciclos.">
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 37</p></div>
+</section>
+<section id="s-struct">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Organización de la memoria</p>
+<h2>¿Cómo queda una estructura en memoria?</h2>
+<div class="fitbox">
+<div style="display:flex;gap:56px;align-items:flex-start">
+<pre class="code" data-lang="C" style="flex:0 0 520px;margin:0">struct mystruct {
+  char  c;  <span class="c">// 1 byte</span>
+  int   i;  <span class="c">// 4 bytes</span>
+  short s;  <span class="c">// 2 bytes</span>
+};</pre>
+<div style="flex:1"><p>Un dato está <b>alineado</b> si su dirección es múltiplo de su tamaño. El compilador agrega <b>relleno</b> (<i>padding</i>) para lograrlo.</p>
+<p class="note">Sin alinear ocupa 7 bytes, pero el <code>int</code> cruza una doble palabra: <b>dos accesos</b>. Reordenada, 8 bytes y todo alineado.</p></div>
+</div>
+<div class="mem">
+<div class="memrow"><span class="lbl">alineada</span><div class="bytes"><span class="c">c</span><span class="p">·</span><span class="p">·</span><span class="p">·</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="s">s</span><span class="s">s</span><span class="p">·</span><span class="p">·</span></div><span class="sz">12 B</span></div>
+<div class="memrow"><span class="lbl">sin alinear</span><div class="bytes"><span class="c">c</span><span class="i x">i</span><span class="i x">i</span><span class="i x">i</span><span class="i x">i</span><span class="s">s</span><span class="s">s</span><span class="e"></span><span class="e"></span><span class="e"></span><span class="e"></span><span class="e"></span></div><span class="sz">7 B</span></div>
+<div class="memrow"><span class="lbl">reordenada</span><div class="bytes"><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="s">s</span><span class="s">s</span><span class="c">c</span><span class="p">·</span><span class="e"></span><span class="e"></span><span class="e"></span><span class="e"></span></div><span class="sz">8 B</span></div>
+<div class="memrow axis"><span class="lbl"></span><div class="bytes"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span></div><span class="sz"></span></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 37</p></div>
+</section>
+<section id="s-seg-pag">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Organización de la memoria</p>
+<h2>Segmentos y páginas</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>Segmento</th><th>Página</th></tr>
+<tr><td>Tamaño</td><td>Variable, de 1 byte a 4 GB</td><td>Fijo: 4 KB o 4 MB</td></tr>
+<tr><td>Qué contiene</td><td>Información de una misma clase: código, datos o pila</td><td>Un trozo cualquiera del espacio</td></tr>
+<tr><td>¿Está activo?</td><td><b>Siempre</b>: Intel basa el control de la memoria en la segmentación</td><td>Es <b>optativa</b>: la activa el programador de sistemas</td></tr>
+<tr><td>Para qué sirve</td><td>Protección y modularidad</td><td>Memoria virtual: bloques iguales entre disco y memoria</td></tr>
+<tr><td>Ejemplo clásico</td><td>DOS</td><td>UNIX</td></tr>
+</table></div>
+<p class="note">No compiten: son <b>técnicas complementarias</b> de la gestión de la memoria virtual.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 37</p></div>
+</section>
+<section id="parte-real" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>Modo real</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Así arranca el procesador: como un 8086 muy rápido.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 37</p></div>
+</section>
+<section id="s-modo-real">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>Cómo arranca el Pentium</h2>
+<div class="fitbox">
+<p>Al encenderse o tras un RESET, el Pentium arranca en <b>modo real</b>, por compatibilidad con el 8086.</p>
+<ul class="list">
+<li>Solo se usan las <b>20 líneas</b> bajas del bus de direcciones: <b>1 MB</b> direccionable.</li>
+<li>Solo hay <b>segmentación</b>, sin protección ni paginación. Segmentos de hasta <b>64 KB</b>.</li>
+<li>De <b>00000h a 003FFh</b> (el primer KB) está la <b>tabla de vectores de interrupción</b>: 256 vectores de 4 bytes.</li>
+</ul>
+<div class="chips" style="margin-top:28px"><span class="chip">AX BX CX DX SP BP SI DI · 16 bits</span><span class="chip">EAX … EDI · 32 bits</span><span class="chip">CS DS SS ES FS GS · segmento</span></div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 37</p></div>
+</section>
+<section id="s-base16">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>Base × 16 + desplazamiento</h2>
+<div class="fitbox">
+<div style="display:flex;gap:48px;align-items:center">
+<div style="flex:5 1 0">
+<ul class="list">
+<li><b>Base</b>: el registro de segmento × 16 (en hexadecimal, un 0 a la derecha).</li>
+<li><b>Desplazamiento</b>: 16 bits.</li>
+</ul>
+<div class="calc" style="display:block;margin:28px 0"><div class="eq" style="font-size:34px">dir = RS × 16 + desplaz.</div></div>
+<p>CS:IP → próxima instrucción. DS → dato en curso. SS:SP → cima de la pila.</p>
+</div>
+<div style="flex:7 1 0"><img class="fx" src="img/modo-real.png" style="max-height:640px" alt="Mapa de 1 MB de memoria con tres segmentos de hasta 64 KB: código (CS × 16 + IP), datos (DS × 16 + desplazamiento) y pila (SS × 16 + SP)."></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 37</p></div>
+</section>
+<section id="parte-protegido" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>Modo protegido</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Tres espacios de direcciones y una unidad que traduce entre ellos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 37</p></div>
+</section>
+<section id="s-real-vs-prot">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2>Modo real y modo protegido</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>Modo real</th><th>Modo protegido</th></tr>
+<tr><td>Cómo se entra</td><td>Al encender o tras un RESET</td><td>Por software (bit PE del registro CR0)</td></tr>
+<tr><td>Memoria</td><td>1 MB</td><td>4 GB físicos y 64 TB virtuales</td></tr>
+<tr><td>Registro de segmento</td><td>Guarda la base ÷ 16</td><td>Guarda un <b>selector</b></td></tr>
+<tr><td>Tamaño de segmento</td><td>Hasta 64 KB</td><td>Hasta 4 GB</td></tr>
+<tr><td>Protección</td><td>Ninguna</td><td>Límites, tipos de acceso y privilegios 0 a 3</td></tr>
+<tr><td>Paginación</td><td>No existe</td><td>Opcional</td></tr>
+</table></div>
+<p class="note">El modo protegido nació en el 80286, para que varias tareas convivan en memoria sin pisarse.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 37</p></div>
+</section>
+<section id="s-espacios">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2>Tres espacios de direcciones</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Espacio</th><th>Dirección</th><th>Tamaño</th><th>Quién la produce</th></tr>
+<tr><td>Virtual o lógico</td><td>Selector + desplazamiento: 14 + 32 = 46 bits</td><td>2<sup>46</sup> = 64 TB</td><td>El programa</td></tr>
+<tr><td>Lineal</td><td>32 bits</td><td>2<sup>32</sup> = 4 GB</td><td>La unidad de segmentación</td></tr>
+<tr><td>Físico</td><td>32 bits</td><td>2<sup>32</sup> = 4 GB</td><td>La unidad de paginación, o igual a la lineal si está desactivada</td></tr>
+</table></div>
+<p class="note">Se llama <b>lineal</b> porque los segmentos ubicados en memoria tienen todas sus posiciones en orden consecutivo.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 37</p></div>
+</section>
+<section id="s-log-lin-fis">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2>De la dirección lógica a la física</h2>
+<div class="fitbox">
+<p>La dirección virtual (46 bits) pasa por la <b>unidad de segmentación</b> y sale lineal (32). La <b>unidad de paginación</b> la vuelve física (32). Si la paginación no está activada, la lineal va directo a memoria.</p>
+<img class="fx" src="img/logica-lineal-fisica.png" style="margin-top:40px" alt="La dirección virtual de 46 bits entra a la unidad de segmentación, que produce una dirección lineal de 32 bits; la unidad de paginación la convierte en física de 32 bits. Si la paginación no está activada, la lineal va directo a memoria.">
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 37</p></div>
+</section>
+<section id="s-mmu">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2>La MMU</h2>
+<div class="fitbox">
+<p>La <b>MMU</b> traduce la dirección virtual a física. Si lo buscado no está en memoria física, genera una <b>excepción</b> que atiende el sistema operativo.</p>
+<div style="display:flex;gap:64px;align-items:center;margin-top:24px"><div style="flex:1 1 0"><img class="fx" src="img/mmu.png" style="max-height:520px" alt="La dirección virtual de 46 bits entra a la MMU, que entrega una dirección física de 32 bits a la memoria física; ante una ausencia avisa al sistema operativo."></div><div style="flex:1 1 0"><img class="fx" src="img/mmu-tlb.png" style="max-height:560px" alt="Dentro del encapsulado de la CPU, la CPU entrega una dirección virtual a la MMU, que con la TLB produce la dirección física que viaja por el bus a la memoria."></div></div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 37</p></div>
+</section>
+<section id="s-dir-logica">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2>Selector y desplazamiento</h2>
+<div class="fitbox">
+<p>El <b>selector</b> (16 bits, 14 útiles) sale de un registro de segmento y elige el segmento. El <b>desplazamiento</b> (32 bits) sale de un registro general: con código, CS y EIP; con la pila, SS y ESP.</p>
+<img class="fx" src="img/selector-desplazamiento.png" style="margin-top:28px;max-height:560px" alt="El registro de segmento aporta el selector (índice, TI y RPL) y un registro general el desplazamiento de 32 bits; 14 bits más 32 forman la dirección virtual de 46 bits.">
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 37</p></div>
+</section>
+<section id="s-unidades">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2 style="max-width:800px">Dentro de la MMU</h2>
+<div class="fitbox" style="max-width:800px">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>La <b>unidad de segmentación</b> busca el segmento en la <b>tabla de segmentos</b> y produce la dirección lineal. Si falta: excepción, el SO lo trae.</p></div>
+<div class="step"><p class="n">2</p><p>Si está activa, la <b>unidad de paginación</b> busca la página en la <b>tabla de páginas</b> y produce la dirección física. Si falta: otra excepción.</p></div>
+</div>
+</div>
+<img src="img/unidades-mmu.png" style="position:absolute;top:44px;right:110px;height:916px;width:auto;max-width:900px;object-fit:contain;border:0;background:transparent" alt="La MMU contiene la unidad de segmentación, con la tabla de segmentos, y la unidad de paginación, con la tabla de páginas; ante un fallo, el sistema operativo transfiere desde el disco.">
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 37</p></div>
+</section>
+<section id="s-sin-pag">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Modo protegido</p>
+<h2>Sin paginación, la lineal es la física</h2>
+<div class="fitbox">
+<div style="display:flex;gap:48px;align-items:center">
+<div style="flex:4 1 0">
+<p>La segmentación está <b>siempre activa</b>. Sin paginación, la dirección lineal coincide con la física.</p>
+<img class="fx" src="img/paginacion-desactivada.png" style="max-height:170px;margin:20px 0 28px" alt="Dirección lógica de 46 bits, unidad de segmentación, dirección lineal igual a física de 32 bits.">
+<p>Si el segmento no está en memoria, hay un <b>fallo de segmento</b>: el SO trae el segmento <b>completo</b> y actualiza la tabla.</p>
+</div>
+<div style="flex:6 1 0"><img class="fx" src="img/fallo-segmento.png" style="max-height:620px" alt="La unidad de segmentación suma la base al desplazamiento y produce la dirección lineal sobre la memoria principal, con los segmentos A y B; ante la ausencia de un segmento, avisa al sistema operativo."></div>
+</div>
+<p class="note">Segmentos de tamaño variable: difíciles de mover y de acomodar. Eso lo resuelve la paginación.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 37</p></div>
+</section>
+<section id="parte-descriptores" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>Descriptores de segmento</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Ocho bytes que dicen dónde está un segmento, cuánto mide y quién puede usarlo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 37</p></div>
+</section>
+<section id="s-que-es-desc">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Descriptores de segmento</p>
+<h2>¿Qué es un descriptor?</h2>
+<div class="fitbox">
+<p>Una estructura de <b>8 bytes</b> que define por completo un segmento. La crean el compilador, el cargador o el SO, <b>nunca las aplicaciones</b>. En cada acceso, la unidad de segmentación comprueba:</p>
+<div class="cards" style="margin-top:20px">
+<div class="card"><p class="tag">Límite</p><p>¿La dirección está dentro del segmento?</p></div>
+<div class="card"><p class="tag">Presencia</p><p>¿El segmento está en memoria?</p></div>
+<div class="card"><p class="tag">Privilegio</p><p>¿El nivel permite el acceso?</p></div>
+<div class="card"><p class="tag">Tipo</p><p>¿Se puede leer, escribir o ejecutar?</p></div>
+</div>
+<div class="chips" style="margin-top:56px"><span class="chip">base · 32 bits</span><span class="chip">límite · 20 bits</span><span class="chip">atributos · 12 bits</span><span class="chip">= 64 bits = 8 bytes</span></div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 37</p></div>
+</section>
+<section id="s-formato">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Descriptores de segmento</p>
+<h2>El formato del descriptor</h2>
+<div class="fitbox">
+<img class="fx" src="img/descriptor.png" style="max-height:400px;margin-bottom:28px" alt="Formato del descriptor: en la dirección n, base (15-0) y límite (15-0); en n+4, base (31-24), G, D/B, 0, AVL, límite (19-16), P, DPL, S, tipo, A y base (23-16).">
+<div class="scroll"><table class="t">
+<tr><th>Campo</th><th>Bits</th><th>Dónde está</th><th>Para qué</th></tr>
+<tr><td>Base</td><td>32</td><td>bytes 2, 3, 4 y 7</td><td>Dirección lineal donde empieza el segmento</td></tr>
+<tr><td>Límite</td><td>20</td><td>bytes 0 y 1, y 4 bits del byte 6</td><td>Tamaño del segmento menos 1</td></tr>
+<tr><td>Atributos</td><td>12</td><td>byte 5 y 4 bits del byte 6</td><td>Presencia, privilegio, tipo y granularidad</td></tr>
+</table></div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 37</p></div>
+</section>
+<section id="s-granularidad">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Descriptores de segmento</p>
+<h2>Base, límite y granularidad</h2>
+<div class="fitbox">
+<p>La <b>base</b> pasó de 24 bits (80286, 16 MB) a 32 bits (80386, 4 GB). Los 20 bits del <b>límite</b> se leen según el bit de <b>granularidad G</b>:</p>
+<div class="scroll"><table class="t">
+<tr><th>G</th><th>Unidad del límite</th><th>Límite efectivo</th><th>Tamaño del segmento</th></tr>
+<tr><td>0</td><td>bytes</td><td>00000h a FFFFFh</td><td>de 1 byte a 1 MB, de a 1 byte</td></tr>
+<tr><td>1</td><td>páginas de 4 KB</td><td>límite × 4 K + FFFh</td><td>de 4 KB a 4 GB, de a 4 KB</td></tr>
+</table></div>
+<p class="note">Límite FFFFFh con G = 1 → límite efectivo FFFFFFFFh: un segmento de <b>4 GB</b>. Es lo que usa el modo plano.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 37</p></div>
+</section>
+<section id="s-atributos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Descriptores de segmento</p>
+<h2>Los atributos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Campo</th><th>Significado</th></tr>
+<tr><td>23</td><td>G</td><td>Granularidad: 0 límite en bytes, 1 en páginas de 4 KB</td></tr>
+<tr><td>22</td><td>D/B</td><td>1: direcciones y operandos de 32 bits. 0: de 16 bits (80286)</td></tr>
+<tr><td>21</td><td>0</td><td>Reservado en IA-32. En x86-64 es L, código de 64 bits</td></tr>
+<tr><td>20</td><td>AVL</td><td>Disponible, libre para el sistema operativo</td></tr>
+<tr><td>15</td><td>P</td><td>Presente: 1 en memoria, 0 ausente (fallo de segmento)</td></tr>
+<tr><td>14–13</td><td>DPL</td><td>Nivel de privilegio: 0 el núcleo (más alto) a 3 las aplicaciones</td></tr>
+<tr><td>12</td><td>S</td><td>1: normal (código, datos o pila). 0: de sistema (TSS, puertas, LDT)</td></tr>
+<tr><td>11–9</td><td>Tipo</td><td>Código, datos o pila, y qué accesos permite</td></tr>
+<tr><td>8</td><td>A</td><td>Accedido: el procesador lo pone en 1 al usar el segmento</td></tr>
+</table></div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 37</p></div>
+</section>
+<section id="s-tipo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Descriptores de segmento</p>
+<h2>El campo TIPO</h2>
+<div class="fitbox">
+<div style="display:flex;gap:56px;align-items:flex-start">
+<div style="flex:4 1 0">
+<p>Con S = 1, el bit <b>E</b> (ejecutable) decide qué significan los otros dos:</p>
+<ul class="list xs">
+<li><b>E = 1</b>, código: <b>C</b> ajustable (toma el privilegio de quien llama) y <b>R</b> legible. Nunca se escribe.</li>
+<li><b>E = 0</b>, datos: <b>ED</b> expansión decreciente (pila) y <b>W</b> escribible. Nunca se ejecuta.</li>
+</ul>
+<img class="fx" src="img/campo-tipo.png" style="max-height:260px;margin-top:20px" alt="El campo TIPO: con E = 1 los otros dos bits son C y R; con E = 0 son ED y W.">
+</div>
+<div style="flex:5 1 0">
+<div class="scroll"><table class="t tc">
+<tr><th>E</th><th>C/ED</th><th>R/W</th><th>Segmento</th><th>Permite</th></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>Datos</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>0</td><td>1</td><td>Datos</td><td>Lectura y escritura</td></tr>
+<tr><td>0</td><td>1</td><td>0</td><td>Pila</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>Pila</td><td>Lectura y escritura</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>Código</td><td>Solo ejecución</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>Código</td><td>Ejecución y lectura</td></tr>
+<tr><td>1</td><td>1</td><td>0</td><td>Ajustable</td><td>Solo ejecución</td></tr>
+<tr><td>1</td><td>1</td><td>1</td><td>Ajustable</td><td>Ejecución y lectura</td></tr>
+</table></div>
+</div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 37</p></div>
+</section>
+<section id="s-decodificador">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Descriptores de segmento</p>
+<h2>Probalo: decodificador de descriptores</h2>
+<div class="fitbox">
+<div class="widget" id="w-desc">
+<div class="ctrl"><input id="desc-in" value="00CF9A000000FFFF" maxlength="16" spellcheck="false" aria-label="Descriptor en hexadecimal" style="width:15em"><button type="button" data-d="00CF9A000000FFFF">Código, núcleo</button><button type="button" data-d="00CF92000000FFFF">Datos, núcleo</button><button type="button" data-d="00CFFA000000FFFF">Código, usuario</button><button type="button" data-d="0000920B8000FFFF">Datos, 64 KB</button></div>
+<div class="dgrid" id="desc-out"></div>
+<p class="note" id="desc-exp"></p>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 37</p></div>
+</section>
+<section id="parte-tablas" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>Tablas, selectores y modo plano</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Dónde viven los descriptores y cómo los encuentra el procesador.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 37</p></div>
+</section>
+<section id="s-reg-cache">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>Los registros caché ocultos</h2>
+<div class="fitbox">
+<div style="display:flex;gap:48px;align-items:center">
+<div style="flex:4 1 0">
+<p>Al cargar un registro de segmento, el procesador:</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Usa sus <b>14 bits altos</b> para elegir una entrada de la tabla.</p></div>
+<div class="step"><p class="n">2</p><p>La copia en un <b>registro caché oculto</b> de 64 bits.</p></div>
+<div class="step"><p class="n">3</p><p>Usa esa copia (<b>base, límite, atributos</b>) sin volver a leer la tabla.</p></div>
+</div>
+</div>
+<div style="flex:6 1 0"><img class="fx" src="img/registros-cache.png" style="max-height:680px" alt="Los registros de segmento tienen cada uno un registro caché invisible de 64 bits con base, límite y atributos; el procesador carga ahí el descriptor de 8 bytes elegido por el selector."></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 37</p></div>
+</section>
+<section id="s-gdt-ldt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>GDT y LDT</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Área global · GDT</p><p>Segmentos comunes a todas las tareas. Hay <b>una sola</b>, apuntada por <b>GDTR</b>.</p></div>
+<div class="card"><p class="tag">Área local · LDT</p><p>Segmentos propios de cada tarea. <b>Una por tarea</b>; <b>LDTR</b> apunta a la activa.</p></div>
+</div>
+<img class="fx" src="img/gdt-ldt.png" style="max-height:420px;margin-top:36px" alt="Cinco LDT, una por tarea; el LDTR apunta a la LDT de la tarea en curso y el GDTR a la GDT. Juntas forman el espacio virtual referenciado.">
+<p class="cap" style="text-align:center">Las tablas tienen que estar en memoria antes de pasar a modo protegido.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 37</p></div>
+</section>
+<section id="s-multitarea">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>Un ambiente multitarea</h2>
+<div class="fitbox">
+<p>Cada tarea tiene su LDT y todas comparten la GDT. Una <b>conmutación de tarea</b> cambia la LDT activa modificando el LDTR.</p>
+</div>
+<img src="img/multitarea.png" style="position:absolute;left:128px;top:410px;width:1664px;height:560px;object-fit:contain;border:0;background:transparent" alt="Tres tareas y el área global, con anillos de privilegio de PL=0 en el centro a PL=3 en el borde; cada tarea tiene sus segmentos en su LDT y la GDT tiene los globales. El primer descriptor de la GDT es nulo.">
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 37</p></div>
+</section>
+<section id="s-estructura">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>La estructura de una tabla</h2>
+<div class="fitbox">
+<div style="display:flex;gap:56px;align-items:center">
+<div style="flex:5 1 0">
+<div class="cards" style="flex-direction:column;gap:28px">
+<div class="card"><p class="big">8 K</p><p>descriptores como máximo por tabla</p></div>
+<div class="card"><p class="big">64 KB</p><p>tamaño máximo: 8 K × 8 bytes</p></div>
+<div class="card"><p class="big">16 K</p><p>descriptores a la vez, entre GDT y LDT activa</p></div>
+</div>
+</div>
+<div style="flex:5 1 0"><img class="fx" src="img/tabla-descriptores.png" style="max-height:640px" alt="Una GDT o LDT de hasta 64 KB con descriptores de 64 bits; el GDTR o LDTR apunta al descriptor 0."></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 37</p></div>
+</section>
+<section id="s-selector">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2 style="max-width:700px">El selector: índice, TI y RPL</h2>
+<div class="fitbox" style="max-width:700px">
+<div class="scroll"><table class="t tb">
+<tr><th>Bits</th><th>Campo</th><th>Para qué</th></tr>
+<tr><td>15–3</td><td>Índice</td><td>Número de descriptor. × 8 da su posición en bytes</td></tr>
+<tr><td>2</td><td>TI</td><td>0: GDT. 1: LDT activa</td></tr>
+<tr><td>1–0</td><td>RPL</td><td>Privilegio de quien pide el acceso</td></tr>
+</table></div>
+<p class="note">× 8 = agregar 3 ceros a la derecha: los 13 bits del índice se vuelven una posición de 16 bits.</p>
+</div>
+<img src="img/selector-ti.png" style="position:absolute;top:200px;right:110px;height:740px;width:auto;max-width:860px;object-fit:contain;border:0;background:transparent" alt="El índice del selector se multiplica por 8 y apunta a un descriptor; con TI = 1 en la LDTn y con TI = 0 en la GDT, apuntadas por LDTR y GDTR; el RPL es el privilegio del peticionario.">
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 37</p></div>
+</section>
+<section id="s-sel-widget">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>Probalo: decodificador de selectores</h2>
+<div class="fitbox">
+<div class="widget" id="w-sel">
+<div class="ctrl"><input id="sel-in" value="001B" maxlength="4" spellcheck="false" aria-label="Selector en hexadecimal"><button type="button" data-s="0008">0008h</button><button type="button" data-s="0010">0010h</button><button type="button" data-s="001B">001Bh</button><button type="button" data-s="0023">0023h</button><button type="button" data-s="000F">000Fh</button></div>
+<div class="selbits" id="sel-bits"></div>
+<p class="out" id="sel-out"></p>
+</div>
+<p class="note">La entrada 0 de la GDT es el <b>selector nulo</b>: se puede cargar en DS, ES, FS o GS sin error, pero usarlo provoca una excepción.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 37</p></div>
+</section>
+<section id="s-dir-lineal">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>De selector a dirección lineal</h2>
+<div class="fitbox">
+<p>Con el selector, la unidad de segmentación encuentra la <b>base</b> en la GDT o LDT y le suma el <b>desplazamiento</b>: sale la dirección lineal, que es la física si la paginación está desactivada.</p>
+<img class="fx" src="img/direccion-lineal.png" style="max-height:620px;margin-top:20px" alt="El índice del selector elige un descriptor en la GDT o LDT; su base de 32 bits se suma al desplazamiento de 32 bits y da la posición accedida dentro del segmento, que no puede superar el límite.">
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 37</p></div>
+</section>
+<section id="s-modo-plano">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>¿Modo plano?</h2>
+<div class="fitbox">
+<div style="display:flex;gap:48px;align-items:center">
+<div style="flex:3 1 0">
+<p>La segmentación <b>no se puede desactivar</b>, pero se la puede neutralizar: todos los registros de segmento apuntan a descriptores de <b>base 0</b> y <b>límite FFFFFFFFh</b>.</p>
+<p>Queda un único segmento de 4 GB: el desplazamiento ya es la dirección lineal. Encima se activa la <b>paginación</b>.</p>
+</div>
+<div style="flex:7 1 0"><img class="fx" src="img/modo-plano.png" style="max-height:560px" alt="Modo plano: los seis registros de segmento tienen base 0000 0000h y límite FFFFFh en sus registros caché ocultos, y todos cubren el espacio lineal de 4 GB."></div>
+</div>
+<p class="note">No confundir con el <b>modo irreal</b>: pasar a modo protegido, cargar un límite de 4 GB y volver a modo real. El registro caché oculto conserva el límite y se direcciona más allá de 1 MB.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 37</p></div>
+</section>
+<section id="s-hoy" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
+<h2>¿Y hoy?</h2>
+<div class="fitbox">
+<p class="lead">Los sistemas operativos actuales usan el modo plano y dejan toda la protección a la paginación.</p>
+<div class="grid2" style="margin-top:20px">
+<div class="card"><p class="tag">32 bits</p><p>Linux y Windows cargan descriptores planos: núcleo con DPL 0 y usuario con DPL 3. La segmentación solo separa los dos niveles.</p></div>
+<div class="card"><p class="tag">64 bits (x86-64)</p><p>En modo largo se <b>ignoran</b> base y límite de CS, DS, ES y SS. Solo FS y GS conservan una base, para los datos de cada hilo.</p></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 37</p></div>
+</section>
+<section id="s-cierre" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Alineación</p><p>Alineado: un acceso. Desalineado: dos. El compilador rellena las estructuras.</p></div>
+<div class="card"><p class="tag">Modo real</p><p>1 MB, segmentos de 64 KB y dirección = RS × 16 + desplazamiento. Sin protección.</p></div>
+<div class="card"><p class="tag">Tres espacios</p><p>Virtual (46 bits), lineal (32) y físico (32). Sin paginación, lineal = física.</p></div>
+<div class="card"><p class="tag">Descriptor</p><p>8 bytes: base de 32 bits, límite de 20 (con G, hasta 4 GB) y atributos.</p></div>
+<div class="card"><p class="tag">Selector</p><p>Índice, TI (GDT o LDT) y RPL. El descriptor se copia a un registro caché oculto.</p></div>
+<div class="card"><p class="tag">Modo plano</p><p>Base 0 y límite 4 GB en todos los segmentos; la protección pasa a la paginación.</p></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 37</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 8, sobre la memoria segmentada.</p></div>
+</div>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 37</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 37</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="clase05.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 05 · Memoria segmentada</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 05 · Autoevaluación</p>
+    <h1>Memoria segmentada</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "¿Por qué el compilador agrega relleno (padding) dentro de una estructura?", "o": ["Para ocupar menos memoria", "Para que cada campo quede alineado y se lea en un solo acceso", "Porque la memoria solo acepta bytes pares", "Para proteger el segmento"], "a": 1, "e": "Un dato alineado (dirección múltiplo de su tamaño) se transfiere en un solo acceso. Sin alinear, un int puede cruzar el límite de una doble palabra y necesitar dos accesos."},
+ {"q": "¿Cuál de estas afirmaciones sobre segmentos y páginas es correcta?", "o": ["Los dos tienen tamaño fijo", "La paginación siempre está activa y la segmentación es optativa", "Los segmentos tienen tamaño variable y la segmentación siempre está activa", "Las páginas solo existen en modo real"], "a": 2, "e": "Los segmentos son de tamaño variable y la segmentación no se puede apagar. Las páginas son de tamaño fijo (4 KB o 4 MB) y la paginación es optativa."},
+ {"q": "En modo real, con DS = 1234h y desplazamiento 0010h, ¿cuál es la dirección física?", "o": ["12350h", "1244h", "01244h", "12340h"], "a": 0, "e": "Dirección = DS × 16 + desplazamiento = 12340h + 0010h = 12350h."},
+ {"q": "¿Qué ocupa el primer KB de memoria (00000h a 003FFh) en modo real?", "o": ["El BIOS", "La memoria de video", "La GDT", "La tabla de vectores de interrupción, 256 vectores de 4 bytes"], "a": 3, "e": "Las direcciones 0 a 3FFh guardan los 256 vectores de interrupción de 4 bytes cada uno, que apuntan a las rutinas de atención."},
+ {"q": "¿Cuántos bits tiene una dirección virtual (lógica) del Pentium en modo protegido y qué espacio permite?", "o": ["32 bits, 4 GB", "46 bits, 64 TB", "20 bits, 1 MB", "48 bits, 256 TB"], "a": 1, "e": "14 bits útiles del selector más 32 de desplazamiento dan 46 bits: 2^46 = 64 TB de espacio virtual."},
+ {"q": "Si la unidad de paginación está desactivada, ¿qué relación hay entre la dirección lineal y la física?", "o": ["La física es la lineal × 16", "Son iguales", "La física es la lineal más la base del segmento", "No existe dirección lineal"], "a": 1, "e": "La unidad de segmentación siempre produce una dirección lineal. Sin paginación, esa dirección lineal es directamente la física."},
+ {"q": "Un descriptor tiene límite = FFFFFh y G = 1. ¿Cuánto mide el segmento?", "o": ["1 MB", "64 KB", "4 GB", "16 MB"], "a": 2, "e": "Con G = 1 el límite está en páginas de 4 KB: FFFFFh × 4 K + FFFh = FFFFFFFFh, es decir, un segmento de 4 GB."},
+ {"q": "¿Qué indica el bit P de un descriptor de segmento?", "o": ["Si el segmento está presente en memoria principal", "Si el segmento es de pila", "El nivel de privilegio", "Si se puede escribir"], "a": 0, "e": "P = 1: el segmento está cargado en memoria. P = 0: está ausente, y usarlo provoca un fallo de segmento que atiende el SO."},
+ {"q": "El selector 001Bh, ¿qué descriptor elige?", "o": ["Índice 3 de la GDT, con RPL 3", "Índice 27 de la LDT, con RPL 0", "Índice 1 de la LDT, con RPL 3", "Índice 3 de la LDT, con RPL 1"], "a": 0, "e": "001Bh = 0000 0000 0001 1011b: índice = bits 15-3 = 3, TI = 0 (GDT), RPL = 11b = 3."},
+ {"q": "¿Qué es el modo plano?", "o": ["Desactivar la segmentación por hardware", "Usar solo la LDT", "Trabajar en modo real con 1 MB", "Cargar todos los segmentos con base 0 y límite 4 GB, así la segmentación queda neutra"], "a": 3, "e": "La segmentación no se puede apagar, pero con base 0 y límite FFFFFFFFh en todos los segmentos el desplazamiento ya es la dirección lineal. La protección queda a cargo de la paginación."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
