@@ -472,10 +472,11 @@
 <section id="s-tlb-cache">
 <div class="topbar"></div>
 <p class="eyebrow">Parte IV · La TLB y todo junto</p>
-<h2>TLB y cache, en el hardware</h2>
-<div class="fitbox">
-<div style="display:flex;gap:40px;align-items:center"><div style="flex:2 1 0"><ul class="list"><li>La <b>TLB</b> recibe el número de página virtual y entrega el número de página física.</li><li>Con el desplazamiento se arma la <b>dirección física</b>.</li><li>La dirección física se parte en <b>etiqueta</b>, <b>índice</b> y <b>desplazamiento</b> para buscar en la <b>cache</b>.</li></ul></div><div style="flex:3 1 0"><img src="img/vm-tlb-cache.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:720px;margin:0 auto;border:0;background:transparent" alt="Integración de TLB y cache: la dirección virtual se traduce en la TLB y la dirección física se divide en etiqueta, índice y desplazamiento para acceder a la cache."></div></div>
+<h2 style="max-width:640px">TLB y cache, en el hardware</h2>
+<div class="fitbox" style="max-width:620px;justify-content:center">
+<ul class="list"><li>La <b>TLB</b> recibe el número de página virtual y entrega el número de página física.</li><li>Con el desplazamiento se arma la <b>dirección física</b>.</li><li>La dirección física se parte en <b>etiqueta</b>, <b>índice</b> y <b>desplazamiento</b> para buscar en la <b>cache</b>.</li></ul>
 </div>
+<img src="img/vm-tlb-cache.png" style="position:absolute;top:44px;right:110px;height:916px;width:auto;max-width:1000px;object-fit:contain;border:0;background:transparent" alt="Integración de TLB y cache: la dirección virtual se traduce en la TLB y la dirección física se divide en etiqueta, índice y desplazamiento para acceder a la cache.">
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 38</p></div>
 </section>
 <section id="s-flujo-rw">
