@@ -71,9 +71,10 @@
 <li>La <b>unidad de paginación</b> está implementada en hardware dentro del procesador.</li>
 <li>Solo funciona en <b>modo protegido</b>, y la administra el programador de sistemas: el sistema operativo arma las tablas y atiende los fallos.</li>
 </ul>
+<p class="note">Aclaración: con segmentos de tamaño variable, la memoria libre termina partida en huecos que no sirven para un segmento grande, aunque sumados alcancen: es la <b>fragmentación externa</b>. Con páginas no pasa, porque cualquier marco libre sirve para cualquier página. A cambio aparece la <b>fragmentación interna</b>: la última página de cada región queda en promedio por la mitad, unos 2 KB perdidos por región con páginas de 4 KB.</p>
 <div class="scroll"><table class="t">
 <tr><th>Ventajas</th><th>Inconvenientes</th></tr>
-<tr><td>Todas las páginas miden lo mismo: es fácil ubicarlas en memoria y moverlas entre la RAM y el disco, porque cualquier marco libre sirve.</td><td>El tamaño de la página no se adapta al software. Un objeto de código grande necesita varias páginas, y uno de datos chico deja casi vacía la suya: es la <b>fragmentación interna</b>.</td></tr>
+<tr><td>Todas las páginas miden lo mismo: es fácil ubicarlas en memoria y moverlas entre la RAM y el disco, porque cualquier marco libre sirve. No hay <b>fragmentación externa</b>.</td><td>El tamaño de la página no se adapta al software. Un objeto de código grande necesita varias páginas, y uno de datos chico deja casi vacía la suya: es la <b>fragmentación interna</b>.</td></tr>
 <tr><td>Los algoritmos de reemplazo son simples, porque siempre mueven bloques iguales.</td><td>Hay que guardar tablas de traducción en memoria, que ocupan espacio (Parte II).</td></tr>
 <tr><td>Por el <b>principio de localidad</b>, alcanza con tener en memoria unas pocas páginas de cada tarea.</td><td>Cada traducción consulta tablas en memoria: sin ayuda sería lento (Parte IV).</td></tr>
 </table></div>
@@ -102,6 +103,7 @@ mov cr3, eax             <span class="c">; base del directorio</span>
 mov eax, cr0
 or  eax, 80000000h       <span class="c">; PG = bit 31</span>
 mov cr0, eax             <span class="c">; desde acá, todas las direcciones se paginan</span></pre>
+<p class="note">Aclaración: la instrucción que sigue a <code>mov cr0, eax</code> ya se busca con paginación. Por eso el código que activa la paginación tiene que estar mapeado con <b>dirección lineal = dirección física</b> (mapeo identidad); si no, el procesador saltaría a cualquier lado. Recién después el núcleo puede saltar a sus direcciones definitivas.</p>
 <p class="note">Corrección al original: la diapositiva decía <code>MOV CR0, FFFF</code>. No existe <code>MOV</code> de un inmediato a CR0, y FFFFh no toca el bit 31. Se lee CR0 en un registro general, se hace un OR con 80000000h y se vuelve a escribir.</p>
 </article>
 </section>
@@ -171,7 +173,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <li>Los <b>22 bits</b> bajos son el desplazamiento dentro de la página.</li>
 <li>La traducción tiene <b>un solo nivel</b>: 1024 páginas de 4 MB cubren los 4 GB.</li>
 </ul>
-<p>Las páginas grandes convienen para el núcleo y para la memoria de video: menos tablas y menos entradas de TLB.</p>
+<p>Las páginas grandes convienen para el núcleo y para la memoria de video: menos tablas y menos entradas de TLB. Una sola entrada de TLB cubre 4 MB, lo mismo que 1024 entradas de páginas de 4 KB.</p>
 </div>
 <div class="pic narrow"><img class="fx" src="img/pagina-4m.png" style="max-height:440px" alt="Traducción con páginas de 4 MB: el índice del directorio por 4 más CR3 elige una entrada del directorio, cuya base apunta a una página de 4 MB en memoria principal; los 22 bits bajos de la dirección lineal son el desplazamiento."></div>
 </div>
@@ -180,7 +182,8 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 
 <article class="sub" id="tamano">
 <h3>¿Cuánta memoria ocupan las tablas?</h3>
-<p>La gracia de los dos niveles es que solo hacen falta las tablas de las zonas que la tarea usa. Una entrada del directorio con P = 0 dice "acá no hay nada" y ahorra una tabla entera.</p>
+<p>La gracia de los dos niveles es que solo hacen falta las tablas de las zonas que la tarea usa. Una entrada del directorio con P = 0 dice que esa tabla no está en memoria, y en general significa "acá no hay nada": así se ahorra una tabla entera.</p>
+<p class="note">Aclaración: P = 0 en el directorio no siempre quiere decir zona vacía. También puede ser una tabla de páginas que el SO mandó al disco. El procesador no distingue los dos casos: genera el fallo de página y es el SO el que sabe cuál es.</p>
 <div class="scroll"><table class="t">
 <tr><th>Esquema</th><th>Tarea chica*</th><th>4 GB mapeados</th><th>Accesos</th></tr>
 <tr><td>Una tabla, páginas de 4 KB</td><td>4 MB (la tabla es fija)</td><td>4 MB</td><td>1</td></tr>
@@ -194,6 +197,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <div class="card"><p class="tag">Ventaja</p><p>Se usa <b>poca memoria</b> para las tablas, porque solo existen las de las zonas ocupadas.</p></div>
 <div class="card"><p class="tag">Desventaja</p><p>La <b>lentitud</b>: para leer un dato hay que acceder al directorio, a la tabla y recién después a la página. Tres accesos en vez de uno. Intel lo resolvió con la <a href="#tlb">TLB</a>.</p></div>
 </div>
+<p class="note">Aclaración: las entradas del directorio y de las tablas son datos en memoria como cualquier otro, así que también pueden estar en la cache de datos. Así, un recorrido de tablas puede costar menos que dos accesos a la RAM, pero sigue siendo mucho más lento que un acierto en la TLB.</p>
 </article>
 
 <article class="sub" id="inversa">
@@ -208,8 +212,9 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <tr><td>Tamaño</td><td>Crece con el espacio virtual del proceso</td><td>Fijo: proporcional a la RAM</td></tr>
 <tr><td>Búsqueda</td><td>Indexada, directa</td><td>Con <i>hash</i>, y a veces hay que seguir una cadena</td></tr>
 <tr><td>Compartir páginas</td><td>Simple: dos entradas apuntan al mismo marco</td><td>Difícil: cada marco tiene un solo dueño en la tabla</td></tr>
-<tr><td>Dónde se usó</td><td>x86, ARM</td><td>PowerPC, IBM System/38, UltraSPARC, IA-64</td></tr>
+<tr><td>Dónde se usó</td><td>x86, ARM, RISC-V</td><td>IBM System/38 y RT PC, HP PA-RISC. PowerPC e IA-64 usan una variante: la tabla de páginas con <i>hash</i></td></tr>
 </table></div>
+<p class="note">Aclaración: la tabla inversa solo describe lo que está en la RAM. Para las páginas que están en el disco, el SO igual necesita guardar, por cada proceso, dónde quedó cada una. Por eso la tabla inversa ahorra memoria en la traducción, pero no elimina toda la información por proceso.</p>
 </article>
 </section>
 
@@ -259,6 +264,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <tr><td>1</td><td>0</td><td>Solo lectura</td><td>Lectura y escritura</td><td>Solo lectura</td></tr>
 <tr><td>1</td><td>1</td><td>Lectura y escritura</td><td>Lectura y escritura</td><td>Lectura y escritura</td></tr>
 </table></div>
+<p class="note">Aclaración: el 386 no tenía el bit WP y se comportaba siempre como la columna WP = 0: el núcleo podía escribir en cualquier página. El 486 agregó WP para que el SO pueda implementar <i>copy-on-write</i> también cuando escribe el propio núcleo. Fijate además que U/S = 0 deja la página <b>inaccesible</b> para el usuario, ni siquiera para leer.</p>
 <p>Con la paginación activa, cada acceso a memoria pasa por <b>tres controles</b>:</p>
 <div class="steps">
 <div class="step"><p class="n">1</p><p>El del <b>descriptor de segmento</b>: límite, tipo y DPL (<a href="../05-memoria-segmentada/index.html#descriptores">Clase 05</a>).</p></div>
@@ -266,6 +272,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <div class="step"><p class="n">3</p><p>El de la <b>entrada de la tabla</b>: U/S y R/W de la PTE.</p></div>
 </div>
 <p>Entre la PDE y la PTE vale la combinación <b>más restrictiva</b>: si cualquiera de las dos dice supervisor, la página es de supervisor; si cualquiera dice solo lectura, es de solo lectura.</p>
+<p class="note">Aclaración: en el <a href="../05-memoria-segmentada/index.html#modo-plano">modo plano</a> de la Clase 05 todos los segmentos cubren los 4 GB, así que el primer control casi no separa nada. En Linux y Windows la protección entre procesos, y entre el usuario y el núcleo, la hace la paginación con estos bits.</p>
 <p class="note">Corrección al original: la diapositiva de atributos decía que U/S = 1 es supervisor y U/S = 0 es usuario. Es al revés, como muestra la tabla de protección de la misma clase: U/S = 1 deja entrar al usuario. La tabla original además tenía una celda "SR/W" que debía decir R/W.</p>
 </article>
 
@@ -277,7 +284,9 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <div class="step"><p class="n">2</p><p>La rutina del SO decide. Si es una página válida que está en el disco (o que nunca se tocó), busca un marco libre, desalojando otro si hace falta, y la trae.</p></div>
 <div class="step"><p class="n">3</p><p>Actualiza la entrada de la tabla (base y P = 1) y vuelve. El procesador <b>reintenta</b> la instrucción que falló, que ahora sí encuentra la página.</p></div>
 </div>
-<p>Si en cambio la dirección no pertenece a ninguna región del proceso, o viola la protección, el SO no puede arreglarlo: en Linux, el proceso recibe la señal <code>SIGSEGV</code>, el famoso <i>segmentation fault</i>.</p>
+<p>Si en cambio la dirección no pertenece a ninguna región del proceso, o el acceso no está permitido en esa región (por ejemplo, escribir en el código), el SO no puede arreglarlo: en Linux, el proceso recibe la señal <code>SIGSEGV</code>, el famoso <i>segmentation fault</i>.</p>
+<p class="note">Aclaración: no todo fallo por protección es un error. Después de un <code>fork</code>, Linux marca las páginas de los dos procesos como de solo lectura (<i>copy-on-write</i>). Cuando uno escribe, hay un fallo de protección, y el SO copia la página y la deja de lectura y escritura. Algo parecido pasa con la memoria nueva: la primera lectura la mapea a una página de ceros compartida y la primera escritura le da una propia. Por eso en la Clase 05 <code>matriz.c</code> tenía el doble de fallos que de páginas.</p>
+<p class="note">Aclaración: los fallos que se resuelven sin leer el disco se llaman <b>menores</b>, y los que leen el disco, <b>mayores</b>. Un fallo menor cuesta del orden de un microsegundo; uno mayor, desde decenas de microsegundos con un SSD hasta varios milisegundos con un disco rígido.</p>
 </article>
 </section>
 
@@ -296,6 +305,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <div class="card"><p class="big">128 KB</p><p>cubiertos: 32 × 4 KB, suele alcanzar para el área de trabajo de un proceso</p></div>
 <div class="card"><p class="big">97 %</p><p>de aciertos, o más, en programas de propósito general</p></div>
 </div>
+<p class="note">Aclaración: el 97 % no es una propiedad de la TLB sino de los programas. Depende de la <b>localidad</b>: un programa que salta por toda la memoria (como recorrer una matriz por columnas) puede fallar mucho más. Y los 128 KB que cubría el 386 hoy no alcanzan: por eso las TLB actuales tienen más de mil entradas y existen las páginas de 2 MB y 1 GB.</p>
 </article>
 
 <article class="sub" id="fallo-tlb">
@@ -305,7 +315,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <tr><th></th><th>Fallo de TLB</th><th>Fallo de página</th></tr>
 <tr><td>Qué pasó</td><td>La traducción no está en la TLB</td><td>La página no está en memoria física (P = 0)</td></tr>
 <tr><td>Quién lo resuelve</td><td>En x86, el <b>hardware</b>: recorre las tablas solo</td><td>El <b>sistema operativo</b>, con la excepción 14</td></tr>
-<tr><td>Cuánto cuesta</td><td>Decenas de ciclos: dos lecturas de tablas, que a veces están en la cache</td><td>Millones de ciclos si hay que ir al disco</td></tr>
+<tr><td>Cuánto cuesta</td><td>Decenas de ciclos: dos lecturas de tablas, que a veces están en la cache</td><td>Miles de ciclos si se resuelve en memoria; de cientos de miles a millones si hay que ir al disco</td></tr>
 <tr><td>Qué se actualiza</td><td>La TLB</td><td>La tabla de páginas (y después la TLB)</td></tr>
 </table></div>
 <p>Un fallo de TLB puede terminar en fallo de página: si al recorrer las tablas la entrada tiene P = 0, ya no es un problema de la TLB sino de la memoria.</p>
@@ -332,7 +342,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <div class="scroll"><table class="t">
 <tr><th></th><th>386</th><th>Pentium</th></tr>
 <tr><td>TLB</td><td>Una sola, de 32 entradas</td><td>Dos independientes: una para la cache de datos y otra para la de instrucciones</td></tr>
-<tr><td>Entradas</td><td>32, páginas de 4 KB</td><td>Datos: 64 para páginas de 4 KB y 8 para páginas de 4 MB. Instrucciones: 32</td></tr>
+<tr><td>Entradas</td><td>32, páginas de 4 KB</td><td>Datos: 64 para páginas de 4 KB y otra TLB de 8 para páginas de 4 MB. Instrucciones: 32, compartidas entre páginas de 4 KB y de 4 MB</td></tr>
 <tr><td>Invalidar una entrada</td><td>No se puede: hay que vaciarla entera</td><td><code>INVLPG</code> (desde el 486) invalida la entrada de una dirección</td></tr>
 <tr><td>Leerla para depurar</td><td>Registros de prueba TR6 y TR7 (también en el 486)</td><td>Registros específicos del modelo (MSR)</td></tr>
 </table></div>
@@ -342,6 +352,7 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <li><b>Al modificar una entrada</b> de una tabla de páginas, el SO tiene que invalidar la traducción vieja con <code>INVLPG</code> o recargando CR3. Eso el hardware no lo hace.</li>
 </ul>
 <p class="note">Corrección al original: decía que al conmutar de tarea "el Pentium no borra la TLB automáticamente". Sí lo hace: cargar CR3 invalida las entradas de la TLB. Lo que el SO debe hacer a mano es invalidar las entradas cuando cambia una tabla sin cambiar CR3. Y TR6 y TR7 son del 386 y del 486: el Pentium los reemplazó por MSR.</p>
+<p class="note">Fuente de los tamaños: el manual del Pentium de Intel (1995), citado por R. Collins en <a href="https://www.rcollins.org/ddj/May96/">"Understanding 4M Page Size Extensions on the Pentium Processor"</a>, Dr. Dobb's Journal, 1996.</p>
 </article>
 
 <article class="sub" id="flujo">
@@ -357,9 +368,10 @@ mov cr0, eax             <span class="c">; desde acá, todas las direcciones se 
 <div class="grid2">
 <div class="card"><p class="tag">PAE · Pentium Pro</p><p>Entradas de 64 bits y tres niveles para direccionar más de 4 GB de RAM física (36 bits) desde un procesador de 32 bits.</p></div>
 <div class="card"><p class="tag">x86-64 · cuatro niveles</p><p>Direcciones de 48 bits partidas en 9 + 9 + 9 + 9 + 12: PML4, PDPT, PD y PT, cada tabla de 512 entradas de 8 bytes. Los procesadores recientes agregan un quinto nivel (57 bits).</p></div>
-<div class="card"><p class="tag">Páginas enormes</p><p>Las páginas de 4 MB se volvieron de <b>2 MB</b> y <b>1 GB</b>. Linux las usa solo con <i>transparent huge pages</i>.</p></div>
+<div class="card"><p class="tag">Páginas enormes</p><p>Las páginas de 4 MB se volvieron de <b>2 MB</b> y <b>1 GB</b>. Linux las ofrece con <i>hugetlbfs</i> y con <i>transparent huge pages</i>, y el núcleo las usa para mapear toda la RAM.</p></div>
 <div class="card"><p class="tag">PCID y NX</p><p>Las entradas de la TLB llevan el identificador del proceso (PCID), así que cambiar CR3 ya no obliga a vaciarla. Y el bit NX (63) marca páginas que no se pueden ejecutar.</p></div>
 </div>
+<p class="note">Aclaración: los registros de x86-64 tienen 64 bits, pero solo 48 se traducen. Los bits 63 a 48 tienen que ser copia del bit 47 (direcciones <b>canónicas</b>); si no, el acceso da una excepción. Por eso el espacio de usuario de Linux termina en 00007FFF FFFFFFFFh y el del núcleo empieza en FFFF8000 00000000h.</p>
 </article>
 </section>
 
@@ -405,7 +417,7 @@ sudo ./paginas             <span class="c"># sin sudo, Linux oculta el marco fí
 <tr><td>7</td><td>P = 0</td><td>P = 0</td><td>1176B9h</td></tr>
 </table></div>
 <ul class="list">
-<li><b>Paginación por demanda</b>: después del <code>mmap</code> ninguna página tiene marco. Cada una aparece recién cuando se escribe en ella, con un fallo de página que el núcleo resuelve.</li>
+<li><b>Paginación por demanda</b>: después del <code>mmap</code> ninguna página tiene marco. Cada una aparece recién cuando se escribe en ella, con un fallo de página que el núcleo resuelve. Si el programa solo leyera, todas apuntarían al mismo marco: la página de ceros compartida.</li>
 <li>Las 8 páginas son <b>contiguas en el espacio virtual</b>, pero sus marcos físicos están <b>desordenados</b>: es justamente lo que permite la paginación.</li>
 <li>Dirección física = PFN × 4096 + desplazamiento. Por ejemplo, la página 0 está en 1169DE000h.</li>
 </ul>

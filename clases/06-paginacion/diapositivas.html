@@ -128,7 +128,7 @@ table.tc td:first-child{font-family:'JetBrains Mono',monospace}
 <div class="fitbox">
 <div class="scroll"><table class="t">
 <tr><th>Ventajas</th><th>Inconvenientes</th></tr>
-<tr><td>Páginas iguales: cualquier marco libre sirve, y moverlas entre RAM y disco es simple.</td><td>El tamaño no se adapta al software: un objeto chico deja su página casi vacía (<b>fragmentación interna</b>).</td></tr>
+<tr><td>Páginas iguales: cualquier marco libre sirve, y moverlas entre RAM y disco es simple. Sin <b>fragmentación externa</b>.</td><td>El tamaño no se adapta al software: la última página de cada región queda, en promedio, por la mitad (<b>fragmentación interna</b>).</td></tr>
 <tr><td>Algoritmos de reemplazo simples: siempre mueven bloques iguales.</td><td>Las tablas de traducción ocupan memoria.</td></tr>
 <tr><td>Por la <b>localidad</b>, alcanza con pocas páginas de cada tarea en memoria.</td><td>Cada traducción consulta tablas: sin ayuda, es lento.</td></tr>
 </table></div>
@@ -168,6 +168,7 @@ mov eax, cr0
 or  eax, 80000000h   <span class="c">; PG</span>
 mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <p class="note">Corrección: el original decía <code>MOV CR0, FFFF</code>. No hay MOV de un inmediato a CR0, y FFFFh no toca el bit 31.</p>
+<p class="note">Aclaración: la instrucción siguiente ya se busca paginada, así que ese código debe estar mapeado con lineal = física (mapeo identidad).</p>
 </div>
 </div>
 </div>
@@ -291,7 +292,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <div class="fitbox">
 <div class="grid2">
 <div class="card"><p class="tag">Ventaja</p><p><b>Poca memoria</b>: solo existen las tablas de las zonas que la tarea usa.</p></div>
-<div class="card"><p class="tag">Desventaja</p><p><b>Lentitud</b>: directorio, tabla y recién después el dato. Tres accesos en vez de uno.</p></div>
+<div class="card"><p class="tag">Desventaja</p><p><b>Lentitud</b>: directorio, tabla y recién después el dato. Tres accesos en vez de uno, aunque las entradas pueden estar en la cache.</p></div>
 <div class="card"><p class="tag">Solución de Intel · 386</p><p>La <b>TLB</b>: una cache de traducciones dentro del chip (Parte IV).</p></div>
 <div class="card"><p class="tag">Otra idea</p><p>La <b>tabla de páginas inversa</b>: una tabla para todo el sistema.</p></div>
 </div>
@@ -329,8 +330,9 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <tr><td>Tamaño</td><td>Crece con el espacio virtual</td><td>Fijo, proporcional a la RAM</td></tr>
 <tr><td>Búsqueda</td><td>Indexada, directa</td><td>Hash y, a veces, una cadena</td></tr>
 <tr><td>Compartir</td><td>Simple</td><td>Difícil</td></tr>
-<tr><td>Dónde</td><td>x86, ARM</td><td>PowerPC, System/38, IA-64</td></tr>
+<tr><td>Dónde</td><td>x86, ARM, RISC-V</td><td>System/38, PA-RISC. Variante con hash: PowerPC, IA-64</td></tr>
 </table></div>
+<p class="note">Aclaración: solo describe la RAM. Para las páginas en disco, el SO igual guarda información por proceso.</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 42</p></div>
 </section>
@@ -419,7 +421,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <tr><td>1</td><td>0</td><td>Solo lectura</td><td>Lectura y escritura</td><td>Solo lectura</td></tr>
 <tr><td>1</td><td>1</td><td>Lectura y escritura</td><td>Lectura y escritura</td><td>Lectura y escritura</td></tr>
 </table></div>
-<p class="note">Entre la PDE y la PTE gana lo <b>más restrictivo</b>.</p>
+<p class="note">Entre la PDE y la PTE gana lo <b>más restrictivo</b>. El 386 no tenía WP: siempre se comportaba como WP = 0.</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 42</p></div>
 </section>
@@ -434,6 +436,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <div class="step"><p class="n">3</p><p><b>Entrada de la tabla</b>: U/S y R/W de la PTE.</p></div>
 </div>
 <p style="margin-top:36px">Cualquier violación provoca una excepción. Si es de la paginación, la dirección lineal culpable queda en <b>CR2</b>.</p>
+<p class="note">Aclaración: en el modo plano (Clase 05) el control 1 casi no separa nada. Linux y Windows protegen procesos y núcleo con los controles 2 y 3.</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 42</p></div>
 </section>
@@ -448,7 +451,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <div class="step"><p class="n">2</p><p>El SO busca un marco (desalojando otro si hace falta) y trae la página del disco.</p></div>
 <div class="step"><p class="n">3</p><p>Actualiza la entrada (base, P = 1) y el procesador <b>reintenta</b> la instrucción.</p></div>
 </div>
-<p class="note">Si la dirección no es de ninguna región del proceso, Linux envía <code>SIGSEGV</code>: el <i>segmentation fault</i>.</p>
+<p class="note">Si la dirección no es de ninguna región del proceso, Linux envía <code>SIGSEGV</code>. Pero no todo fallo es un error: con <i>copy-on-write</i>, escribir en una página de solo lectura hace que el SO la copie y siga.</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 42</p></div>
 </section>
@@ -475,7 +478,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <div class="cards">
 <div class="card"><p class="big">32</p><p>entradas en el 386</p></div>
 <div class="card"><p class="big">128 KB</p><p>cubiertos: 32 × 4 KB</p></div>
-<div class="card"><p class="big">97 %</p><p>de aciertos o más</p></div>
+<div class="card"><p class="big">97 %</p><p>de aciertos, si el programa tiene localidad</p></div>
 </div>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 42</p></div>
@@ -489,7 +492,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <tr><th></th><th>Fallo de TLB</th><th>Fallo de página</th></tr>
 <tr><td>Qué pasó</td><td>La traducción no está en la TLB</td><td>La página no está en memoria (P = 0)</td></tr>
 <tr><td>Lo resuelve</td><td>En x86, el <b>hardware</b></td><td>El <b>SO</b>, con la excepción 14</td></tr>
-<tr><td>Cuesta</td><td>Decenas de ciclos</td><td>Millones de ciclos, si va al disco</td></tr>
+<tr><td>Cuesta</td><td>Decenas de ciclos</td><td>Miles de ciclos (menor) o de cientos de miles a millones (mayor, va al disco)</td></tr>
 <tr><td>Se actualiza</td><td>La TLB</td><td>La tabla de páginas, y después la TLB</td></tr>
 </table></div>
 <p class="note">Si al recorrer las tablas la entrada tiene P = 0, ya no es un fallo de TLB: es un fallo de página.</p>
@@ -520,7 +523,7 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <div class="scroll"><table class="t">
 <tr><th></th><th>386</th><th>Pentium</th></tr>
 <tr><td>TLB</td><td>Una, de 32 entradas</td><td>Dos: datos e instrucciones</td></tr>
-<tr><td>Entradas</td><td>32 de 4 KB</td><td>Datos: 64 de 4 KB y 8 de 4 MB. Instrucciones: 32</td></tr>
+<tr><td>Entradas</td><td>32 de 4 KB</td><td>Datos: 64 de 4 KB y 8 de 4 MB. Instrucciones: 32, para 4 KB y 4 MB</td></tr>
 <tr><td>Invalidar una</td><td>No: se vacía entera</td><td><code>INVLPG</code> (desde el 486)</td></tr>
 <tr><td>Depurar</td><td>TR6 y TR7 (también el 486)</td><td>Registros MSR</td></tr>
 </table></div>
@@ -558,8 +561,8 @@ mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
 <div class="fitbox">
 <div class="grid2">
 <div class="card"><p class="tag">PAE</p><p>Entradas de 64 bits y tres niveles: más de 4 GB físicos en 32 bits.</p></div>
-<div class="card"><p class="tag">x86-64</p><p>48 bits = 9 + 9 + 9 + 9 + 12: cuatro niveles de 512 entradas. Ya hay un quinto (57 bits).</p></div>
-<div class="card"><p class="tag">Páginas enormes</p><p>De 4 MB a <b>2 MB</b> y <b>1 GB</b>. En Linux, <i>transparent huge pages</i>.</p></div>
+<div class="card"><p class="tag">x86-64</p><p>48 bits = 9 + 9 + 9 + 9 + 12: cuatro niveles de 512 entradas. Los bits 63–48 copian el 47 (canónicas). Ya hay un quinto nivel.</p></div>
+<div class="card"><p class="tag">Páginas enormes</p><p>De 4 MB a <b>2 MB</b> y <b>1 GB</b>. En Linux, <i>hugetlbfs</i> y <i>transparent huge pages</i>.</p></div>
 <div class="card"><p class="tag">PCID y NX</p><p>La TLB sabe de qué proceso es cada entrada, y el bit 63 prohíbe ejecutar.</p></div>
 </div>
 </div>
@@ -632,7 +635,7 @@ sudo ./paginas      <span class="c"># sin sudo no hay marcos</span>
 </div>
 <div style="flex:4 1 0">
 <ul class="list xs">
-<li><b>Por demanda</b>: sin marco hasta que se escribe.</li>
+<li><b>Por demanda</b>: sin marco hasta que se escribe. Si solo se leyera, todas compartirían la página de ceros.</li>
 <li>Contiguas en lo virtual, <b>desordenadas</b> en lo físico.</li>
 <li>Física = PFN × 4096 + desplazamiento.</li>
 </ul>
