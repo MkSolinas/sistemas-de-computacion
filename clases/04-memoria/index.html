@@ -149,10 +149,6 @@
 <p class="note" id="cache-exp"></p>
 </div>
 <p>Fijate dos cosas: las primeras referencias siempre fallan porque la cache arranca vacía (fallos <i>obligatorios</i>), y la referencia a la dirección 18 <b>reemplaza</b> a la 26 porque ambas caen en el índice 2. Esa es la limitación de la correspondencia directa: no hay elección, cada bloque tiene un solo lugar.</p>
-<p>La misma secuencia, como la presenta el libro: primero la tabla con cada referencia, y después el estado de la cache tras cada fallo.</p>
-<div style="margin:22px 0 8px"><img src="img/cache-secuencia.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:380px;margin:0 auto;border:0;background:transparent" alt="Tabla de la secuencia de referencias 22, 26, 22, 26, 16, 3, 16, 18, 16: dirección binaria, acierto o fallo y bloque de cache asignado."><p class="cap">Las nueve referencias: dirección en decimal y en binario, acierto o fallo, y el bloque asignado (dirección mód 8).</p></div>
-<div style="margin:22px 0 8px"><img src="img/cache-estados-ab.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:360px;margin:0 auto;border:0;background:transparent" alt="Estado de la cache: a) inicial tras el encendido, b) tras el fallo de la dirección 10110."><p class="cap">a) La cache al encenderse, con todos los bits de validez en N. b) Después del fallo de 10110: se ocupa el índice 110.</p></div>
-<div style="margin:22px 0 8px"><img src="img/cache-estados-cf.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:620px;margin:0 auto;border:0;background:transparent" alt="Estado de la cache tras los fallos de 11010, 10000, 00011 y 10010; la última reemplaza el contenido del índice 010."><p class="cap">c) a f) Después de los fallos de 11010, 10000, 00011 y 10010. En f) la dirección 10010 reemplaza a 11010 en el índice 010.</p></div>
 </article>
 
 <article class="sub" id="tamano">
