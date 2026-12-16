@@ -1,0 +1,46 @@
+/* Componentes propios de la clase 06 (artículo) */
+.fx{display:block;width:100%;object-fit:contain;height:auto;margin:0 auto;border:0;background:transparent}
+.figx{margin:22px 0 8px}
+.side{display:flex;flex-wrap:wrap;gap:28px;align-items:center;margin:0 0 12px}
+.side>.txt{flex:1 1 320px}
+.side>.pic{flex:1.3 1 360px}
+.side>.pic.narrow{flex:0 1 300px}
+.pair{display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin:22px 0 8px}
+.pair>div{flex:1 1 260px}
+.steps.one{grid-template-columns:1fr}
+.cards.c4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+/* Formato de una entrada: 32 bits */
+.entry{display:grid;grid-template-columns:20fr 3fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;margin:10px 0 14px}
+.entry>span{text-align:center;padding:8px 2px;font-weight:700;font-size:13px;border-right:1px solid var(--ink);min-width:0;overflow:hidden}
+.entry>span:last-child{border-right:0}
+.entry small{display:block;font-size:10px;font-weight:400;color:var(--mute)}
+.entry .ix{background:#93C572}.entry .av{background:#E4ECD9}.entry .at{background:#B9D7F0}.entry .at.k{background:#F2F23A}
+/* Widgets */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+.dgrid .f{border:2px solid var(--ink);background:var(--card);padding:8px 10px}
+.dgrid .f .k{font:12px 'Silkscreen',monospace;color:var(--dgreen);margin:0 0 4px}
+.dgrid .f .v{font:700 17px 'JetBrains Mono',monospace;color:var(--ink);margin:0}
+.dgrid .f .d{font-size:13px;color:var(--soft);margin:2px 0 0;line-height:1.35}
+.dgrid .f.on{background:var(--green)}
+.linbits{display:flex;border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;margin:0 0 12px}
+.linbits>span{text-align:center;padding:6px 2px;border-right:2px solid var(--ink);min-width:0;overflow:hidden}
+.linbits>span:last-child{border-right:0}
+.linbits b{display:block;font-size:13px;letter-spacing:.5px;word-break:break-all}
+.linbits small{display:block;font-size:10px;color:var(--soft)}
+.linbits .ix{background:#93C572}.linbits .tb{background:#F2F23A}.linbits .pd{background:#F5C99B}.linbits .pt{background:#D9C5EC}.linbits .of{background:#B9D7F0}
+.linbits.w48 b{font-size:11px}
+.selbits{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;margin:0 0 12px}
+.selbits>span{text-align:center;padding:4px 0;font-weight:700;font-size:12px;border-right:1px solid var(--ink)}
+.selbits>span:last-child{border-right:0}
+.selbits .ix{background:#93C572}.selbits .av{background:#E4ECD9}.selbits .at{background:#B9D7F0}
+.selbits small{display:block;font-size:7px;font-weight:400;color:var(--mute);overflow:hidden}
+.widget .ctrl{flex-wrap:wrap}
+.widget .ctrl input{flex:0 0 auto}
+.widget button.sel{background:var(--yellow)}
+.widget label.cr3{font:13px 'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px}
+.dl{display:inline-block;font:700 15px 'JetBrains Mono',monospace;background:var(--green);color:var(--ink)!important;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px 16px;text-decoration:none}
+.dl:hover{background:var(--yellow)}
+@media (max-width:600px){.entry>span{font-size:10px}.entry small{font-size:8px}.selbits>span{font-size:9px}}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 06 · Paginación</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 06 · Autoevaluación</p>
+    <h1>El mecanismo de paginación</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "¿Qué hay que hacer para activar la paginación en el Pentium?", "o": ["Ejecutar MOV CR0, FFFFh", "Cargar CR3 con la base del directorio y después poner en 1 el bit PG (bit 31) de CR0, en modo protegido", "Poner en 1 el bit PSE de CR4", "Nada: la paginación siempre está activa"], "a": 1, "e": "Primero se arman las tablas y se carga CR3; después se lee CR0, se hace OR con 80000000h y se vuelve a escribir. PG solo se puede activar con PE = 1. PSE solo habilita las páginas de 4 MB."},
+ {"q": "Con páginas de 4 KB y dos niveles, ¿cómo se divide la dirección lineal de 32 bits?", "o": ["10 bits de directorio, 10 de tabla y 12 de desplazamiento", "20 bits de directorio y 12 de desplazamiento", "12 bits de directorio, 10 de tabla y 10 de desplazamiento", "16 bits de tabla y 16 de desplazamiento"], "a": 0, "e": "Bits 31-22: entrada del directorio (1024). Bits 21-12: entrada de la tabla (1024). Bits 11-0: byte dentro de la página de 4 KB."},
+ {"q": "¿Por qué una tabla de páginas de un solo nivel era inviable en los primeros procesadores de 32 bits?", "o": ["Porque las páginas eran de tamaño variable", "Porque necesitaba un límite por página", "Porque ocupaba 4 MB por tarea (2^20 entradas de 4 bytes)", "Porque no cabía en la TLB"], "a": 2, "e": "4 GB / 4 KB = 2^20 páginas, y cada entrada mide 4 bytes: 4 MB de tabla por cada tarea, cuando una PC tenía pocos MB de RAM."},
+ {"q": "Una tarea usa solo una zona de código abajo y una de pila arriba del espacio lineal. Con dos niveles y páginas de 4 KB, ¿cuánta memoria ocupan sus tablas como mínimo?", "o": ["4 MB", "8 KB", "4 KB", "12 KB: el directorio y dos tablas"], "a": 3, "e": "Hace falta el directorio (4 KB) y una tabla de 4 KB por cada zona de 4 MB usada. Las demás entradas del directorio tienen P = 0 y no necesitan tabla."},
+ {"q": "¿Qué cambia con las páginas de 4 MB?", "o": ["La entrada del directorio con PS = 1 apunta directo a la página, y hay 22 bits de desplazamiento", "Se agrega un tercer nivel de tablas", "Las tablas pasan a tener entradas de 64 bits", "CR3 apunta directo a la página"], "a": 0, "e": "Con CR4.PSE = 1 y PS = 1 en la PDE, la traducción tiene un solo nivel: 10 bits eligen la entrada del directorio y los 22 bits bajos son el desplazamiento."},
+ {"q": "¿Cuál es la idea de la tabla de páginas inversa?", "o": ["Una tabla por proceso, ordenada al revés", "Una sola tabla para todo el sistema, con una entrada por marco físico, que se busca con una función hash", "Guardar las tablas en el disco", "Usar la TLB como tabla de páginas"], "a": 1, "e": "Su tamaño depende de la RAM y no del espacio virtual. A cambio, hay que buscar con un hash y encadenar colisiones, y compartir páginas es difícil."},
+ {"q": "Una entrada de tabla de páginas vale 00123065h. ¿Qué se puede decir de la página?", "o": ["No está presente", "Es de solo lectura y solo para el supervisor", "Está en el marco 00123000h, presente, de solo lectura y accesible al usuario", "Es una página de 4 MB"], "a": 2, "e": "65h = 0110 0101b: P = 1, R/W = 0 (solo lectura), U/S = 1 (usuario), A = 1 y D = 1. La base son los 20 bits altos: 00123000h."},
+ {"q": "La PDE de una zona tiene U/S = 1 y R/W = 1, y la PTE de una página tiene U/S = 1 y R/W = 0. ¿Qué puede hacer un programa de usuario en esa página?", "o": ["Leer y escribir", "Solo leer", "Nada", "Solo ejecutar"], "a": 1, "e": "Entre la PDE y la PTE vale lo más restrictivo: las dos permiten al usuario, pero la PTE es de solo lectura."},
+ {"q": "Cuando ocurre un fallo de página, ¿dónde deja el procesador la dirección lineal que lo provocó?", "o": ["En CR3", "En EIP", "En la TLB", "En CR2"], "a": 3, "e": "La excepción 14 guarda la dirección lineal en CR2 y apila un código de error. La rutina del SO la usa para saber qué página traer."},
+ {"q": "¿Cuál es la diferencia entre un fallo de TLB y un fallo de página en el Pentium?", "o": ["Son lo mismo", "En un fallo de TLB el hardware recorre las tablas; en un fallo de página la página no está en memoria y la atiende el SO", "El fallo de TLB lo atiende siempre el SO con una interrupción", "El fallo de página se resuelve sin salir de la CPU"], "a": 1, "e": "En x86, si la traducción no está en la TLB, el hardware lee el directorio y la tabla y la carga. Solo si la entrada tiene P = 0 (o hay una violación de protección) se produce la excepción 14 que atiende el SO."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

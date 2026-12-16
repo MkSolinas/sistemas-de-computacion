@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 06 · Paginación · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas de la clase sobre el mecanismo de paginación del Pentium: activación con CR0, CR3 y CR4, tabla de páginas, directorio y traducción en dos niveles, páginas de 4 KB y 4 MB, tabla de páginas inversa, formato y atributos de las entradas, protección, fallos de página, TLB del 386 y del Pentium, x86-64 y práctica en Linux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+.cards .card .big{font-size:64px}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.side{display:flex;gap:48px;align-items:center}
+.figr{position:absolute;top:44px;right:110px;width:auto;object-fit:contain;border:0;background:transparent}
+.entry{display:grid;grid-template-columns:20fr 3fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 28px}
+.entry>span{text-align:center;padding:14px 2px;font-weight:700;font-size:26px;border-right:2px solid #0F1A0F;min-width:0}
+.entry>span:last-child{border-right:0}
+.entry small{display:block;font-size:18px;font-weight:400;color:#5A665A}
+.entry .ix{background:#93C572}.entry .av{background:#E4ECD9}.entry .at{background:#B9D7F0}.entry .at.k{background:#F2F23A}
+.dgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 16px}
+.dgrid .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px}
+.dgrid .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.dgrid .f .v{font:700 30px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.dgrid .f .d{font-size:20px;color:#3E4A3E;margin:4px 0 0;line-height:1.3}
+.dgrid .f.on{background:#93C572}
+.linbits{display:flex;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 20px}
+.linbits>span{text-align:center;padding:10px 4px;border-right:3px solid #0F1A0F;min-width:0;overflow:hidden}
+.linbits>span:last-child{border-right:0}
+.linbits b{display:block;font-size:28px;letter-spacing:1px}
+.linbits small{display:block;font-size:18px;color:#3E4A3E}
+.linbits.w48 b{font-size:21px}
+.linbits .ix{background:#93C572}.linbits .tb{background:#F2F23A}.linbits .pd{background:#F5C99B}.linbits .pt{background:#D9C5EC}.linbits .of{background:#B9D7F0}
+.selbits{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 20px}
+.selbits>span{text-align:center;padding:8px 0;font-weight:700;font-size:24px;border-right:2px solid #0F1A0F}
+.selbits>span:last-child{border-right:0}
+.selbits .ix{background:#93C572}.selbits .av{background:#E4ECD9}.selbits .at{background:#B9D7F0}
+.selbits small{display:block;font-size:12px;font-weight:400;color:#5A665A;overflow:hidden}
+.widget .ctrl{flex-wrap:wrap;align-items:center}
+.widget button.sel{background:#F2F23A}
+.widget label.cr3{font:26px 'JetBrains Mono',monospace;display:flex;align-items:center;gap:10px}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px}
+</style>
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer la clase como artículo">Artículo</a>
+  <span class="vtitle">Clase 06 · Paginación</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 42</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat clase_06_paginacion.md</p>
+<p class="eyebrow">Sistemas de Computación · Clase 06</p>
+<h1 style="margin-top:24px">El mecanismo de <span class="hl">paginación</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Objetivos de la clase</p>
+<h2>Objetivos de la clase</h2>
+<div class="fitbox">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar qué es la <b>paginación</b>, sus ventajas y cómo se <b>activa</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Traducir una dirección lineal con el <b>directorio</b> y las <b>tablas de páginas</b>, en 4 KB y 4 MB.</p></div>
+<div class="step"><p class="n">3</p><p>Calcular cuánto ocupan las tablas y explicar la <b>tabla inversa</b>.</p></div>
+<div class="step"><p class="n">4</p><p>Leer una <b>entrada</b> y aplicar la <b>protección</b> usuario y supervisor.</p></div>
+<div class="step"><p class="n">5</p><p>Explicar la <b>TLB</b>: fallo de TLB y fallo de página.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 42</p></div>
+</section>
+<section id="parte-intro" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>¿Qué es la paginación?</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Bloques de tamaño fijo, una unidad de hardware y unos pocos registros de control.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 42</p></div>
+</section>
+<section id="s-concepto">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Qué es la paginación?</p>
+<h2>Páginas: trozos de tamaño fijo</h2>
+<div class="fitbox">
+<ul class="list">
+<li>Divide programas y datos en <b>páginas</b> de tamaño fijo, sin relación con la estructura lógica del software.</li>
+<li>El Pentium trabaja <b>siempre</b> con segmentación y, <b>opcionalmente</b>, con paginación.</li>
+<li>La <b>unidad de paginación</b> es hardware dentro del procesador.</li>
+<li>Solo funciona en <b>modo protegido</b>. La administra el programador de sistemas: el SO arma las tablas y atiende los fallos.</li>
+</ul>
+<p class="note">Segmentos y páginas, lado a lado: tabla de la Clase 05, Parte I.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 42</p></div>
+</section>
+<section id="s-ventajas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Qué es la paginación?</p>
+<h2>Ventajas e inconvenientes</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Ventajas</th><th>Inconvenientes</th></tr>
+<tr><td>Páginas iguales: cualquier marco libre sirve, y moverlas entre RAM y disco es simple.</td><td>El tamaño no se adapta al software: un objeto chico deja su página casi vacía (<b>fragmentación interna</b>).</td></tr>
+<tr><td>Algoritmos de reemplazo simples: siempre mueven bloques iguales.</td><td>Las tablas de traducción ocupan memoria.</td></tr>
+<tr><td>Por la <b>localidad</b>, alcanza con pocas páginas de cada tarea en memoria.</td><td>Cada traducción consulta tablas: sin ayuda, es lento.</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 42</p></div>
+</section>
+<section id="s-mecanismo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Qué es la paginación?</p>
+<h2>De la dirección lineal a la física</h2>
+<div class="fitbox">
+<p>El espacio lineal se divide en páginas de 4 KB (o 4 MB), que la unidad de paginación ubica <b>en cualquier orden</b> en la memoria física. Sin paginación, lineal = física.</p>
+<img class="fx" src="img/mecanismo.png" style="max-height:560px;margin-top:16px" alt="La unidad de segmentación produce una dirección lineal de 32 bits; la unidad de paginación la convierte en física de 32 bits sobre una memoria de 4 GB con un millón de páginas de 4 KB. Si la paginación no está habilitada, la lineal se usa como física.">
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 42</p></div>
+</section>
+<section id="s-activar">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Qué es la paginación?</p>
+<h2>Cómo se activa</h2>
+<div class="fitbox">
+<div style="display:flex;gap:48px;align-items:flex-start">
+<div style="flex:6 1 0">
+<div class="scroll"><table class="t tb">
+<tr><th>Registro</th><th>Bit</th><th>Para qué</th></tr>
+<tr><td>CR0</td><td>PG (31)</td><td>Activa la paginación. Exige PE = 1.</td></tr>
+<tr><td>CR0</td><td>WP (16)</td><td>El supervisor respeta el solo lectura (486).</td></tr>
+<tr><td>CR3</td><td>31–12</td><td>Base del directorio de la tarea.</td></tr>
+<tr><td>CR4</td><td>PSE (4)</td><td>Habilita páginas de 4 MB (Pentium).</td></tr>
+<tr><td>CR2</td><td>—</td><td>Dirección que causó un fallo de página.</td></tr>
+</table></div>
+</div>
+<div style="flex:5 1 0">
+<pre class="code" data-lang="NASM" style="margin:0">mov eax, directorio
+mov cr3, eax         <span class="c">; 1º CR3</span>
+mov eax, cr0
+or  eax, 80000000h   <span class="c">; PG</span>
+mov cr0, eax         <span class="c">; 2º PG = 1</span></pre>
+<p class="note">Corrección: el original decía <code>MOV CR0, FFFF</code>. No hay MOV de un inmediato a CR0, y FFFFh no toca el bit 31.</p>
+</div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 42</p></div>
+</section>
+<section id="parte-tablas" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>Directorio y tablas de páginas</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Encontrar el marco de cada página sin gastar demasiada memoria.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 42</p></div>
+</section>
+<section id="s-un-nivel">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>Una tabla de un millón de entradas</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:4 1 0">
+<ul class="list xs">
+<li>4 GB / 4 KB = 2<sup>20</sup> páginas: una entrada por página.</li>
+<li>Sin <b>límite</b>: todas miden lo mismo.</li>
+<li>Base múltiplo de 4 KB: <b>20 bits</b> de base y 12 de atributos.</li>
+</ul>
+<div class="calc" style="display:block;margin:24px 0"><div class="eq" style="font-size:32px">2<sup>20</sup> × 4 B = 4 MB por tarea</div></div>
+<p>Con un 386 y 4 MB de RAM, inviable. Solución de Intel: <b>dos niveles</b>.</p>
+</div>
+<div style="flex:6 1 0"><img class="fx" src="img/tabla-un-nivel.png" style="max-height:520px" alt="Los 20 bits altos de la dirección lineal eligen un descriptor en una tabla de un millón de entradas (4 MB); la base de 20 bits más el desplazamiento de 12 forman la dirección física dentro de una página de 4 KB."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 42</p></div>
+</section>
+<section id="s-dos-niveles">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>Dos niveles: directorio y tablas</h2>
+<div class="fitbox">
+<div class="side" style="align-items:flex-start">
+<div style="flex:4 1 0">
+<p><b>CR3</b> apunta al <b>directorio</b> de la tarea: 1024 entradas de 4 bytes, una página. Cada entrada apunta a una <b>tabla</b> de 1024 entradas.</p>
+<div class="scroll"><table class="t">
+<tr><th>Bits</th><th>Elige</th></tr>
+<tr><td>31–22</td><td>Entrada del directorio</td></tr>
+<tr><td>21–12</td><td>Entrada de la tabla</td></tr>
+<tr><td>11–0</td><td>Byte de la página</td></tr>
+</table></div>
+</div>
+<div style="flex:7 1 0"><img class="fx" src="img/dos-niveles.png" style="max-height:640px" alt="Traducción en dos niveles: CR3 da la base del directorio; los 10 bits altos eligen una entrada del directorio que apunta a una tabla de páginas; los 10 siguientes eligen una entrada de la tabla que apunta a una página de 4 KB; los 12 bajos son el desplazamiento."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 42</p></div>
+</section>
+<section id="s-paso-a-paso">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2 style="max-width:760px">Paso a paso, con páginas de 4 KB</h2>
+<div class="fitbox" style="max-width:760px">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>CR3 + índice dir. <b>× 4</b> → entrada del directorio (PDE).</p></div>
+<div class="step"><p class="n">2</p><p>Base de la PDE → dirección de la <b>tabla</b>.</p></div>
+<div class="step"><p class="n">3</p><p>Tabla + índice tabla × 4 → entrada de la tabla (PTE).</p></div>
+<div class="step"><p class="n">4</p><p>Base de la PTE = <b>marco físico</b>, + desplazamiento.</p></div>
+</div>
+<p class="note">Corrección: el índice se multiplica por 4 antes de sumarlo a CR3 (los bloques ×4).</p>
+</div>
+<img class="figr" src="img/dos-etapas-4k.png" style="top:120px;height:800px;max-width:880px" alt="Traducción en dos etapas: índice del directorio por 4 más CR3, índice de la tabla por 4 más la base de la tabla, y base de la página más el desplazamiento de 12 bits.">
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 42</p></div>
+</section>
+<section id="s-traductor">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>Probalo: traductor de direcciones</h2>
+<div class="fitbox">
+<div class="widget" id="w-lin">
+<div class="ctrl"><input id="lin-in" value="00403123" maxlength="12" spellcheck="false" aria-label="Dirección lineal en hexadecimal" style="width:10em"><button type="button" class="sel" data-m="4k" data-v="00403123">IA-32 · 4 KB</button><button type="button" data-m="4m" data-v="C0801ABC">IA-32 · 4 MB</button><button type="button" data-m="64" data-v="7F20F66F0123">x86-64</button><label class="cr3">CR3 = <input id="cr3-in" value="00100000" maxlength="8" spellcheck="false" aria-label="Valor de CR3" style="width:7em"></label></div>
+<div class="linbits" id="lin-bits"></div>
+<div class="dgrid" id="lin-out"></div>
+<p class="note" id="lin-exp"></p>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 42</p></div>
+</section>
+<section id="s-4m">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2 style="max-width:980px">Páginas de 4 MB</h2>
+<div class="fitbox" style="max-width:980px">
+<ul class="list xs">
+<li>Con <b>CR4.PSE = 1</b>, una PDE con <b>PS = 1</b> (bit 7) apunta directo a una página de 4 MB.</li>
+<li>10 bits de índice × 4 + CR3 → PDE. <b>22 bits</b> de desplazamiento.</li>
+<li><b>Un solo nivel</b>: 1024 × 4 MB = 4 GB. Ideal para el núcleo y el video.</li>
+</ul>
+<p class="note">Corrección: la base de una página de 4 MB tiene 10 bits (31–22), no 20. Y PSE no obliga: habilita, y cada PDE elige con PS.</p>
+</div>
+<img class="figr" src="img/pagina-4m.png" style="height:880px;max-width:700px" alt="Traducción con páginas de 4 MB: índice del directorio por 4 más CR3 elige una entrada que apunta a la página de 4 MB; los 22 bits bajos son el desplazamiento.">
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 42</p></div>
+</section>
+<section id="s-tamano">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>¿Cuánta memoria ocupan las tablas?</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Esquema</th><th>Tarea chica</th><th>4 GB mapeados</th><th>Accesos a tablas</th></tr>
+<tr><td>Una tabla, 4 KB</td><td>4 MB</td><td>4 MB</td><td>1</td></tr>
+<tr><td>Dos niveles, 4 KB</td><td><b>12 KB</b>: directorio + 2 tablas</td><td>4 MB + 4 KB</td><td>2</td></tr>
+<tr><td>Un nivel, 4 MB</td><td>4 KB</td><td>4 KB</td><td>1</td></tr>
+<tr><td>x86-64, cuatro niveles</td><td>≈ 28 KB</td><td>—</td><td>4</td></tr>
+</table></div>
+<p class="note">Corrección: "8 KB alcanzan" vale para mapear 4 MB. Los 4 GB completos piden 4 MB + 4 KB. Las PDE con P = 0 ahorran tablas enteras.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 42</p></div>
+</section>
+<section id="s-ventaja-dos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>Dos niveles: lo bueno y lo malo</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Ventaja</p><p><b>Poca memoria</b>: solo existen las tablas de las zonas que la tarea usa.</p></div>
+<div class="card"><p class="tag">Desventaja</p><p><b>Lentitud</b>: directorio, tabla y recién después el dato. Tres accesos en vez de uno.</p></div>
+<div class="card"><p class="tag">Solución de Intel · 386</p><p>La <b>TLB</b>: una cache de traducciones dentro del chip (Parte IV).</p></div>
+<div class="card"><p class="tag">Otra idea</p><p>La <b>tabla de páginas inversa</b>: una tabla para todo el sistema.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 42</p></div>
+</section>
+<section id="s-inversa">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>Tabla de páginas inversa</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:4 1 0">
+<p><b>Una sola tabla global</b>, con una entrada por <b>marco físico</b>: qué proceso y qué página virtual lo ocupan.</p>
+<p>El número de página virtual pasa por un <b>hash</b>; las colisiones se encadenan.</p>
+<div class="grid2" style="gap:24px">
+<div class="card sm"><p class="tag">Ventaja</p><p>Tamaño fijo, según la RAM.</p></div>
+<div class="card sm"><p class="tag">Contra</p><p>Hash, cadenas y páginas compartidas difíciles.</p></div>
+</div>
+</div>
+<div style="flex:6 1 0"><img class="fx" src="img/tabla-inversa.png" style="max-height:620px" alt="El número de página virtual pasa por una función de dispersión que elige una entrada de la tabla de dispersión; ésta apunta a la fila de la tabla de páginas con NPV, NPF y un enlace para las colisiones; el NPF más el desplazamiento forman la dirección física."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 42</p></div>
+</section>
+<section id="s-inversa-tabla">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Directorio y tablas</p>
+<h2>Tradicional o inversa</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>Tabla tradicional</th><th>Tabla inversa</th></tr>
+<tr><td>Cuántas</td><td>Una por proceso</td><td>Una para todo el sistema</td></tr>
+<tr><td>Una entrada por</td><td>Página virtual</td><td>Marco físico</td></tr>
+<tr><td>Tamaño</td><td>Crece con el espacio virtual</td><td>Fijo, proporcional a la RAM</td></tr>
+<tr><td>Búsqueda</td><td>Indexada, directa</td><td>Hash y, a veces, una cadena</td></tr>
+<tr><td>Compartir</td><td>Simple</td><td>Difícil</td></tr>
+<tr><td>Dónde</td><td>x86, ARM</td><td>PowerPC, System/38, IA-64</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 42</p></div>
+</section>
+<section id="parte-entradas" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>Entradas, atributos y protección</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Treinta y dos bits por página: dónde está y qué se puede hacer con ella.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 42</p></div>
+</section>
+<section id="s-formato">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>El formato de una entrada</h2>
+<div class="fitbox">
+<p>PDE y PTE: 20 bits de <b>base</b> (de la tabla o del marco) y 12 de <b>atributos</b>, donde la base tendría ceros.</p>
+<div class="entry">
+<span class="ix">Base (20)<small>31–12</small></span><span class="av">AVL<small>11–9</small></span><span class="at">G<small>8</small></span><span class="at k">PS<small>7</small></span><span class="at">D<small>6</small></span><span class="at">A<small>5</small></span><span class="at">PCD<small>4</small></span><span class="at">PWT<small>3</small></span><span class="at k">U/S<small>2</small></span><span class="at k">R/W<small>1</small></span><span class="at k">P<small>0</small></span>
+</div>
+<div class="grid2">
+<div class="card sm"><p class="tag">En el 386</p><p>Los bits 7 y 8 valían 0. PCD y PWT llegaron con el 486.</p></div>
+<div class="card sm"><p class="tag">Después</p><p>PS (Pentium, en la PDE), G (Pentium Pro) y PAT (Pentium III, en la PTE).</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 42</p></div>
+</section>
+<section id="s-atributos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>Los atributos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Campo</th><th>Significado</th></tr>
+<tr><td>0 · P</td><td>Presente</td><td>1: en memoria. 0: fallo de página al usarla.</td></tr>
+<tr><td>1 · R/W</td><td>Lectura o escritura</td><td>1: lectura y escritura. 0: solo lectura.</td></tr>
+<tr><td>2 · U/S</td><td>Usuario o supervisor</td><td>1: el usuario (PL 3) puede entrar. 0: solo supervisor.</td></tr>
+<tr><td>3 · PWT · 4 · PCD</td><td>Cache</td><td>Write-through y cache deshabilitada para esta página.</td></tr>
+<tr><td>5 · A</td><td>Accedida</td><td>1 al leer o escribir. El SO la borra para aproximar <b>LRU</b>.</td></tr>
+<tr><td>6 · D</td><td>Sucia</td><td>1 al escribir: copiar al disco antes de desalojar.</td></tr>
+<tr><td>7 · PS</td><td>Tamaño</td><td>En la PDE: 1 = página de 4 MB, 0 = tabla.</td></tr>
+<tr><td>8 · G</td><td>Global</td><td>No se borra de la TLB al cargar CR3.</td></tr>
+<tr><td>11–9 · AVL</td><td>Disponibles</td><td>Libres para el SO.</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 42</p></div>
+</section>
+<section id="s-correcciones-atrib" class="green">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>Dos correcciones al original</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">U/S</p><p>Decía U/S = 1 supervisor y U/S = 0 usuario. Es al revés: <b>U/S = 1 deja entrar al usuario</b>, como muestra la propia tabla de protección.</p></div>
+<div class="card"><p class="tag">Bit 7</p><p>No "vale solo en CR4". <b>PSE</b> (CR4) habilita las páginas grandes y <b>PS</b> (bit 7 de cada PDE) elige si esa entrada es de 4 MB.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 42</p></div>
+</section>
+<section id="s-decodificador">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>Probalo: decodificador de entradas</h2>
+<div class="fitbox">
+<div class="widget" id="w-pte">
+<div class="ctrl"><input id="pte-in" value="00123067" maxlength="8" spellcheck="false" aria-label="Entrada en hexadecimal" style="width:8em"><button type="button" class="sel" data-t="pte" data-e="00123067">PTE usuario</button><button type="button" data-t="pte" data-e="00456063">PTE núcleo</button><button type="button" data-t="pte" data-e="00789025">PTE solo lectura</button><button type="button" data-t="pte" data-e="0002A000">PTE ausente</button><button type="button" data-t="pde" data-e="00101007">PDE tabla</button><button type="button" data-t="pde" data-e="00C000E3">PDE 4 MB</button></div>
+<div class="selbits" id="pte-bits"></div>
+<div class="dgrid" id="pte-out"></div>
+<p class="note" id="pte-exp"></p>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 42</p></div>
+</section>
+<section id="s-proteccion">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>Protección a nivel de página</h2>
+<div class="fitbox">
+<p>Dos niveles: <b>usuario</b> (PL 3) y <b>supervisor</b> (PL 0, 1 y 2). Deciden U/S, R/W y el bit WP de CR0:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>U/S</th><th>R/W</th><th>Usuario</th><th>Supervisor, WP = 0</th><th>Supervisor, WP = 1</th></tr>
+<tr><td>0</td><td>0</td><td>Sin acceso</td><td>Lectura y escritura</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>1</td><td>Sin acceso</td><td>Lectura y escritura</td><td>Lectura y escritura</td></tr>
+<tr><td>1</td><td>0</td><td>Solo lectura</td><td>Lectura y escritura</td><td>Solo lectura</td></tr>
+<tr><td>1</td><td>1</td><td>Lectura y escritura</td><td>Lectura y escritura</td><td>Lectura y escritura</td></tr>
+</table></div>
+<p class="note">Entre la PDE y la PTE gana lo <b>más restrictivo</b>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 42</p></div>
+</section>
+<section id="s-tres-controles">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>Tres controles en cada acceso</h2>
+<div class="fitbox">
+<div class="steps">
+<div class="step"><p class="n">1</p><p><b>Descriptor de segmento</b>: límite, tipo y DPL (Clase 05).</p></div>
+<div class="step"><p class="n">2</p><p><b>Entrada del directorio</b>: U/S y R/W de la PDE.</p></div>
+<div class="step"><p class="n">3</p><p><b>Entrada de la tabla</b>: U/S y R/W de la PTE.</p></div>
+</div>
+<p style="margin-top:36px">Cualquier violación provoca una excepción. Si es de la paginación, la dirección lineal culpable queda en <b>CR2</b>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 42</p></div>
+</section>
+<section id="s-fallo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Entradas y protección</p>
+<h2>El fallo de página</h2>
+<div class="fitbox">
+<p>P = 0, o una violación de protección: <b>excepción 14</b>.</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El procesador deja la dirección en <b>CR2</b> y apila un <b>código de error</b>: ausencia o protección, lectura o escritura, usuario o supervisor.</p></div>
+<div class="step"><p class="n">2</p><p>El SO busca un marco (desalojando otro si hace falta) y trae la página del disco.</p></div>
+<div class="step"><p class="n">3</p><p>Actualiza la entrada (base, P = 1) y el procesador <b>reintenta</b> la instrucción.</p></div>
+</div>
+<p class="note">Si la dirección no es de ninguna región del proceso, Linux envía <code>SIGSEGV</code>: el <i>segmentation fault</i>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 42</p></div>
+</section>
+<section id="parte-tlb" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>La TLB</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una cache de traducciones que evita recorrer las tablas en casi todos los accesos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 42</p></div>
+</section>
+<section id="s-tlb">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2>¿Qué es la TLB?</h2>
+<div class="fitbox">
+<p><i>Translation Lookaside Buffer</i>: cache asociativa dentro del chip. <b>Etiqueta</b>: página lineal. <b>Dato</b>: marco físico y atributos.</p>
+<div class="grid2" style="margin-bottom:36px">
+<div class="card"><p class="tag">Acierto</p><p>Dirección física en pocos ns: marco a las líneas 31–12, desplazamiento a las 11–0.</p></div>
+<div class="card"><p class="tag">Ausencia</p><p>Se recorren directorio y tabla, se carga la TLB y se repite la búsqueda.</p></div>
+</div>
+<div class="cards">
+<div class="card"><p class="big">32</p><p>entradas en el 386</p></div>
+<div class="card"><p class="big">128 KB</p><p>cubiertos: 32 × 4 KB</p></div>
+<div class="card"><p class="big">97 %</p><p>de aciertos o más</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 42</p></div>
+</section>
+<section id="s-fallo-tlb">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2>Fallo de TLB y fallo de página</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>Fallo de TLB</th><th>Fallo de página</th></tr>
+<tr><td>Qué pasó</td><td>La traducción no está en la TLB</td><td>La página no está en memoria (P = 0)</td></tr>
+<tr><td>Lo resuelve</td><td>En x86, el <b>hardware</b></td><td>El <b>SO</b>, con la excepción 14</td></tr>
+<tr><td>Cuesta</td><td>Decenas de ciclos</td><td>Millones de ciclos, si va al disco</td></tr>
+<tr><td>Se actualiza</td><td>La TLB</td><td>La tabla de páginas, y después la TLB</td></tr>
+</table></div>
+<p class="note">Si al recorrer las tablas la entrada tiene P = 0, ya no es un fallo de TLB: es un fallo de página.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 42</p></div>
+</section>
+<section id="s-tlb-386">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2 style="max-width:620px">La TLB del 386</h2>
+<div class="fitbox" style="max-width:620px">
+<ul class="list xs">
+<li>32 entradas en <b>4 vías de 8</b>: asociativa por conjuntos.</li>
+<li>Bits <b>14–12</b>: eligen el conjunto en las 4 vías a la vez.</li>
+<li>Etiqueta: bits <b>31–15</b> (17), validez, D, U/S y R/W.</li>
+<li><b>4 comparadores</b> en paralelo: presencia o ausencia.</li>
+</ul>
+<p class="note">Corrección: la etiqueta tiene 17 bits de dirección, no 16. Con los 3 del índice suman los 20 del número de página.</p>
+</div>
+<img class="figr" src="img/tlb-386.png" style="height:900px;max-width:1060px" alt="TLB del 386: índice de bits 14 a 12 que elige una entrada en cada uno de los 4 grupos, etiquetas con los bits 31 a 15 más V, D, U y W, 4 comparadores, y en presencia los bits 31 a 12 de la página física al bus de direcciones.">
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 42</p></div>
+</section>
+<section id="s-tlb-pentium">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2>La TLB del Pentium</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>386</th><th>Pentium</th></tr>
+<tr><td>TLB</td><td>Una, de 32 entradas</td><td>Dos: datos e instrucciones</td></tr>
+<tr><td>Entradas</td><td>32 de 4 KB</td><td>Datos: 64 de 4 KB y 8 de 4 MB. Instrucciones: 32</td></tr>
+<tr><td>Invalidar una</td><td>No: se vacía entera</td><td><code>INVLPG</code> (desde el 486)</td></tr>
+<tr><td>Depurar</td><td>TR6 y TR7 (también el 486)</td><td>Registros MSR</td></tr>
+</table></div>
+<p>Invisible para los programas: solo el SO, con PL 0, la gestiona.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 42</p></div>
+</section>
+<section id="s-tlb-cr3">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2>¿Quién mantiene la TLB?</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Cambio de tarea</p><p>Cargar CR3 <b>vacía la TLB automáticamente</b>, salvo las entradas globales (G = 1). Muchos cambios de contexto bajan los aciertos.</p></div>
+<div class="card"><p class="tag">Cambio de una entrada</p><p>Si el SO modifica una tabla sin cambiar CR3, tiene que invalidar la traducción vieja con <code>INVLPG</code>. Eso no lo hace el hardware.</p></div>
+</div>
+<p class="note">Corrección: el original decía que el Pentium no borra la TLB al conmutar de tarea. Sí la borra al cargar CR3.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 42</p></div>
+</section>
+<section id="s-flujo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2>TLB y cache, juntas</h2>
+<div class="fitbox">
+<img class="fx" src="img/flujo-tlb.png" style="max-height:680px" alt="Diagrama de flujo de lectura y escritura con TLB y cache: acceso a la TLB, fallo de TLB por interrupción, lectura de la cache con acierto o fallo, y escritura en la cache con actualización de etiqueta y buffer de escritura.">
+<p class="note">Este diagrama es de un MIPS (Patterson y Hennessy), donde el fallo de TLB lo atiende el software. En el Pentium recorre las tablas el hardware.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 42</p></div>
+</section>
+<section id="s-hoy" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB</p>
+<h2>¿Y hoy?</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">PAE</p><p>Entradas de 64 bits y tres niveles: más de 4 GB físicos en 32 bits.</p></div>
+<div class="card"><p class="tag">x86-64</p><p>48 bits = 9 + 9 + 9 + 9 + 12: cuatro niveles de 512 entradas. Ya hay un quinto (57 bits).</p></div>
+<div class="card"><p class="tag">Páginas enormes</p><p>De 4 MB a <b>2 MB</b> y <b>1 GB</b>. En Linux, <i>transparent huge pages</i>.</p></div>
+<div class="card"><p class="tag">PCID y NX</p><p>La TLB sabe de qué proceso es cada entrada, y el bit 63 prohíbe ejecutar.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 42</p></div>
+</section>
+<section id="parte-practica" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>Manos a la obra en Linux</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Después de matriz.c (Clase 05), miramos las páginas una por una.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 42</p></div>
+</section>
+<section id="s-lab-prog">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Manos a la obra en Linux</p>
+<h2>El programa de prueba</h2>
+<div class="fitbox">
+<div style="display:flex;gap:56px;align-items:flex-start">
+<div style="flex:5 1 0">
+<p><b>paginas.c</b> reserva 8 páginas, parte una dirección en los <b>4 índices</b> de x86-64 y lee <code>/proc/self/pagemap</code> para ver el marco de cada página.</p>
+<p>Con <code>chicas</code> y <code>grandes</code> compara páginas de 4 KB y de 2 MB.</p>
+<p><a class="dl" href="ejercicios/paginas.c" download>⬇ Descargar paginas.c</a></p>
+</div>
+<pre class="code" data-lang="bash" style="flex:6 1 0;margin:0;font-size:22px">wget https://raw.githubusercontent.com/\
+MkSolinas/sistemas-de-computacion/main/\
+clases/06-paginacion/ejercicios/paginas.c
+gcc -O0 -g -o paginas paginas.c
+sudo ./paginas      <span class="c"># sin sudo no hay marcos</span>
+./paginas chicas    <span class="c"># 64 MB en 4 KB</span>
+./paginas grandes   <span class="c"># 64 MB en 2 MB</span></pre>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 42</p></div>
+</section>
+<section id="s-lab-indices">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Manos a la obra en Linux</p>
+<h2>Paso 1 · Los cuatro índices</h2>
+<div class="fitbox">
+<p><code>getconf PAGESIZE</code> → <b>4096</b>. El programa parte una dirección como la MMU de x86-64:</p>
+<pre class="code" data-lang="sudo ./paginas">Dirección virtual de ejemplo: 0x7f20f66f0123
+  PML4 (bits 47-39): 254
+  PDPT (bits 38-30): 131
+  PD   (bits 29-21): 435
+  PT   (bits 20-12): 240
+  desplazamiento (bits 11-0): 0x123</pre>
+<p class="note">Probala en el traductor (botón x86-64): dan los mismos números.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 42</p></div>
+</section>
+<section id="s-lab-pagemap">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Manos a la obra en Linux</p>
+<h2>Paso 2 · pagemap: el bit P en vivo</h2>
+<div class="fitbox">
+<div style="display:flex;gap:48px;align-items:flex-start">
+<div style="flex:6 1 0">
+<div class="scroll"><table class="t tc">
+<tr><th>Pág.</th><th>Reservada</th><th>Pares tocadas</th><th>Todas</th></tr>
+<tr><td>0</td><td>P = 0</td><td>1169DEh</td><td>1169DEh</td></tr>
+<tr><td>1</td><td>P = 0</td><td>P = 0</td><td>117654h</td></tr>
+<tr><td>2</td><td>P = 0</td><td>11764Ch</td><td>11764Ch</td></tr>
+<tr><td>3</td><td>P = 0</td><td>P = 0</td><td>117651h</td></tr>
+<tr><td>4</td><td>P = 0</td><td>1183C9h</td><td>1183C9h</td></tr>
+<tr><td>5</td><td>P = 0</td><td>P = 0</td><td>117655h</td></tr>
+</table></div>
+</div>
+<div style="flex:4 1 0">
+<ul class="list xs">
+<li><b>Por demanda</b>: sin marco hasta que se escribe.</li>
+<li>Contiguas en lo virtual, <b>desordenadas</b> en lo físico.</li>
+<li>Física = PFN × 4096 + desplazamiento.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 42</p></div>
+</section>
+<section id="s-lab-huge">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Manos a la obra en Linux</p>
+<h2>Paso 3 · Páginas chicas y grandes</h2>
+<div class="fitbox">
+<pre class="code" data-lang="bash" style="font-size:24px">$ ./paginas chicas
+64 MB con páginas de 4 KB: 16384 fallos de página
+$ ./paginas grandes            <span class="c"># madvise(MADV_HUGEPAGE)</span>
+64 MB con páginas de 2 MB: 32 fallos de página
+AnonHugePages:     65536 kB</pre>
+<div class="cards">
+<div class="card"><p class="big">16 384</p><p>fallos: 64 MB / 4 KB</p></div>
+<div class="card"><p class="big">32</p><p>fallos: 64 MB / 2 MB</p></div>
+<div class="card"><p class="big">512×</p><p>menos fallos y menos entradas de TLB</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 42</p></div>
+</section>
+<section id="s-lab-tablas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Manos a la obra en Linux</p>
+<h2>Paso 4 · Tablas y TLB de verdad</h2>
+<div class="fitbox">
+<p><code>grep PageTables /proc/meminfo</code>: todas las tablas de todos los procesos. Con 16 GB de RAM, <b>2328 KB</b>, menos del 0,02 %.</p>
+<pre class="code" data-lang="bash" style="font-size:24px">perf stat -e dTLB-loads,dTLB-load-misses ./matriz f
+perf stat -e dTLB-loads,dTLB-load-misses ./matriz c</pre>
+<div class="grid2">
+<div class="card sm"><p class="tag">Por filas</p><p>Cada página se usa 1024 veces seguidas: casi todo acierto.</p></div>
+<div class="card sm"><p class="tag">Por columnas</p><p>Cada acceso salta 16 KB a otra página: los fallos de TLB se disparan.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 42</p></div>
+</section>
+<section id="s-cierre" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Paginación</p><p>Bloques fijos, optativa, solo en modo protegido. CR3 primero, CR0.PG después.</p></div>
+<div class="card"><p class="tag">Dos niveles</p><p>10 + 10 + 12 bits. Solo existen las tablas de las zonas usadas.</p></div>
+<div class="card"><p class="tag">4 MB</p><p>CR4.PSE y PS = 1 en la PDE: un nivel y 22 bits de desplazamiento.</p></div>
+<div class="card"><p class="tag">Entrada</p><p>20 bits de base y 12 de atributos: P, R/W, U/S, A, D, PS, G…</p></div>
+<div class="card"><p class="tag">Protección</p><p>Usuario o supervisor; gana lo más restrictivo. El fallo deja la dirección en CR2.</p></div>
+<div class="card"><p class="tag">TLB</p><p>Cache de traducciones, más del 97 % de aciertos. Se vacía al cargar CR3.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 42</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 9, sobre el mecanismo de paginación.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 42</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 42</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="clase06.js"></script>
+</body>
+</html>

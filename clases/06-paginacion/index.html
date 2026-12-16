@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 06 · Paginación · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: el mecanismo de paginación del Pentium (IA-32). Unidad de paginación, registros CR0, CR2, CR3 y CR4, tabla de páginas de un nivel, directorio y tablas de dos niveles, páginas de 4 KB y 4 MB, tabla de páginas inversa, formato y atributos de las entradas (P, R/W, U/S, PWT, PCD, A, D, PS, G), protección usuario y supervisor, fallos de página, TLB del 386 y del Pentium, x86-64 de cuatro niveles y práctica en Linux con pagemap y huge pages. Incluye un traductor de direcciones lineales y un decodificador de entradas interactivos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="clase06.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_06_paginacion.md</p>
+    <p class="eyebrow">Clase 06</p>
+    <h1>El mecanismo de <span class="hl">paginación</span></h1>
+    <p class="lead">Cómo el Pentium parte la memoria en bloques de tamaño fijo, traduce cada dirección lineal a física con un directorio y tablas de páginas, protege cada página y acelera todo con la TLB.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 20 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+    <li><a href="#obj">Objetivos de la clase</a></li>
+    <li><a href="#intro">I. ¿Qué es la paginación?</a></li>
+    <li><a href="#tablas">II. Directorio y tablas de páginas</a></li>
+    <li><a href="#entradas">III. Entradas, atributos y protección</a></li>
+    <li><a href="#tlb">IV. La TLB</a></li>
+    <li><a href="#practica">V. Manos a la obra en Linux</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar qué es la <b>paginación</b>, qué ventajas tiene frente a la segmentación y cómo se <b>activa</b> en el Pentium.</p></div>
+<div class="step"><p class="n">2</p><p>Traducir una dirección lineal a física con el <b>directorio</b> y las <b>tablas de páginas</b>, con páginas de 4 KB y de 4 MB.</p></div>
+<div class="step"><p class="n">3</p><p>Calcular cuánta memoria ocupan las tablas y explicar la <b>tabla de páginas inversa</b>.</p></div>
+<div class="step"><p class="n">4</p><p>Leer una <b>entrada</b> de directorio o de tabla y aplicar las reglas de <b>protección</b> usuario y supervisor.</p></div>
+<div class="step"><p class="n">5</p><p>Explicar cómo la <b>TLB</b> evita recorrer las tablas en cada acceso, y qué pasa en un fallo de TLB y en un fallo de página.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="intro">
+<header class="chap-head"><p class="roman">Parte I</p><h2>¿Qué es la paginación?</h2><p class="chap-desc">Bloques de tamaño fijo, una unidad de hardware y unos pocos registros de control.</p></header>
+
+<article class="sub" id="concepto">
+<h3>Páginas: trozos de tamaño fijo</h3>
+<p>La paginación es un procedimiento de gestión de memoria muy eficaz en los sistemas operativos multitarea que manejan <b>memoria virtual</b>. Divide los programas y los datos en trozos de <b>tamaño fijo</b>, las <b>páginas</b>, que no guardan relación con la estructura lógica del software: una página puede tener la mitad de una función y el comienzo de un arreglo.</p>
+<ul class="list">
+<li>El Pentium trabaja <b>siempre</b> con segmentación y, <b>opcionalmente</b>, con paginación (en la <a href="../05-memoria-segmentada/index.html#seg-pag">Clase 05</a> está la comparación entre segmentos y páginas).</li>
+<li>La <b>unidad de paginación</b> está implementada en hardware dentro del procesador.</li>
+<li>Solo funciona en <b>modo protegido</b>, y la administra el programador de sistemas: el sistema operativo arma las tablas y atiende los fallos.</li>
+</ul>
+<div class="scroll"><table class="t">
+<tr><th>Ventajas</th><th>Inconvenientes</th></tr>
+<tr><td>Todas las páginas miden lo mismo: es fácil ubicarlas en memoria y moverlas entre la RAM y el disco, porque cualquier marco libre sirve.</td><td>El tamaño de la página no se adapta al software. Un objeto de código grande necesita varias páginas, y uno de datos chico deja casi vacía la suya: es la <b>fragmentación interna</b>.</td></tr>
+<tr><td>Los algoritmos de reemplazo son simples, porque siempre mueven bloques iguales.</td><td>Hay que guardar tablas de traducción en memoria, que ocupan espacio (Parte II).</td></tr>
+<tr><td>Por el <b>principio de localidad</b>, alcanza con tener en memoria unas pocas páginas de cada tarea.</td><td>Cada traducción consulta tablas en memoria: sin ayuda sería lento (Parte IV).</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="mecanismo">
+<h3>De la dirección lineal a la física</h3>
+<p>La unidad de segmentación produce una dirección <b>lineal</b> de 32 bits. Con la paginación activa, ese espacio lineal se divide en páginas sucesivas de 4 KB (o de 4 MB), y la unidad de paginación las ubica, <b>en cualquier orden</b>, en los marcos de la memoria física. Si la paginación está desactivada, la dirección lineal es directamente la física.</p>
+<div class="figx"><img class="fx" src="img/mecanismo.png" style="max-height:300px" alt="El espacio virtual de 64 TB entra con una dirección de 46 bits a la unidad de segmentación, que produce una dirección lineal de 32 bits dentro del espacio lineal, dividido en segmentos. La unidad de paginación convierte la dirección lineal en física de 32 bits, sobre una memoria física de 4 GB dividida en un millón de páginas de 4 KB. Si la paginación no está habilitada, la dirección lineal se usa como física."><p class="cap">Segmentación y paginación en serie. Con 4 GB de memoria física hay un millón de páginas de 4 KB.</p></div>
+</article>
+
+<article class="sub" id="activar">
+<h3>Cómo se activa</h3>
+<p>La paginación se controla con cuatro registros de control, todos accesibles solo con privilegio 0:</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Registro</th><th>Bit o campo</th><th>Para qué</th></tr>
+<tr><td>CR0</td><td>PG (bit 31)</td><td>En 1 activa la paginación. Solo se puede poner en 1 si también PE = 1, es decir, en modo protegido.</td></tr>
+<tr><td>CR0</td><td>WP (bit 16, desde el 486)</td><td>En 1, ni el supervisor puede escribir en páginas de solo lectura.</td></tr>
+<tr><td>CR3</td><td>Base del directorio (bits 31–12)</td><td>Dirección física del directorio de páginas de la tarea en curso. También se llama PDBR.</td></tr>
+<tr><td>CR4</td><td>PSE (bit 4, desde el Pentium)</td><td>En 1 permite páginas de 4 MB, que conviven con las de 4 KB.</td></tr>
+<tr><td>CR2</td><td>Dirección lineal</td><td>Cuando hay un fallo de página, el procesador deja acá la dirección que lo provocó.</td></tr>
+</table></div>
+<p>El orden importa: primero se arman el directorio y las tablas en memoria, después se carga CR3 y recién al final se pone PG en 1.</p>
+<pre class="code" data-lang="NASM">mov eax, directorio      <span class="c">; dirección física, múltiplo de 4 KB</span>
+mov cr3, eax             <span class="c">; base del directorio</span>
+mov eax, cr0
+or  eax, 80000000h       <span class="c">; PG = bit 31</span>
+mov cr0, eax             <span class="c">; desde acá, todas las direcciones se paginan</span></pre>
+<p class="note">Corrección al original: la diapositiva decía <code>MOV CR0, FFFF</code>. No existe <code>MOV</code> de un inmediato a CR0, y FFFFh no toca el bit 31. Se lee CR0 en un registro general, se hace un OR con 80000000h y se vuelve a escribir.</p>
+</article>
+</section>
+
+<section class="chap" id="tablas">
+<header class="chap-head"><p class="roman">Parte II</p><h2>Directorio y tablas de páginas</h2><p class="chap-desc">Cómo se encuentra el marco físico de cada página sin gastar demasiada memoria.</p></header>
+
+<article class="sub" id="un-nivel">
+<h3>Una tabla de un millón de entradas</h3>
+<div class="side">
+<div class="txt">
+<p>La idea más directa es una <b>tabla de páginas</b> con una entrada por cada página del espacio lineal: 4 GB / 4 KB = 2<sup>20</sup>, un millón de entradas.</p>
+<p>Una página queda definida por su <b>base</b> y sus <b>atributos</b>. El <b>límite</b> no hace falta, porque todas miden lo mismo. Y como las bases son múltiplos de 4 KB, sus 12 bits bajos valen siempre 0: alcanza con guardar <b>20 bits</b> de base y usar los otros 12 para los atributos.</p>
+<div class="calc"><div class="eq">2<sup>20</sup> entradas × 4 bytes = 4 MB por tarea</div></div>
+</div>
+<div class="pic"><img class="fx" src="img/tabla-un-nivel.png" style="max-height:360px" alt="Los 20 bits altos de la dirección lineal eligen un descriptor de página en una tabla de un millón de entradas (4 MB). El descriptor tiene el número de página (20 bits) y los derechos de acceso; la base de 20 bits más el desplazamiento de 12 bits forman la dirección física de 32 bits dentro de una página de 4 KB de la memoria principal."></div>
+</div>
+<p>Para los primeros procesadores de 32 bits, 4 MB de tabla por cada tarea era inviable: una PC con un 386 solía tener entre 2 y 8 MB de RAM. Intel lo resolvió con una traducción en <b>dos niveles</b>.</p>
+</article>
+
+<article class="sub" id="dos-niveles">
+<h3>Dos niveles: directorio y tablas</h3>
+<p>Cada tarea tiene un <b>directorio de páginas</b> de 1024 entradas de 32 bits (exactamente 4 KB, una página), cuya base está en <b>CR3</b>. Cada entrada del directorio apunta a una <b>tabla de páginas</b>, también de 1024 entradas, y cada entrada de la tabla apunta a una página física. La dirección lineal se parte en tres:</p>
+<div class="scroll"><table class="t">
+<tr><th>Bits</th><th>Campo</th><th>Elige</th></tr>
+<tr><td>31–22 (10)</td><td>Índice del directorio</td><td>Una de las 1024 entradas del directorio: cuál tabla de páginas</td></tr>
+<tr><td>21–12 (10)</td><td>Índice de la tabla</td><td>Una de las 1024 entradas de esa tabla: cuál página física</td></tr>
+<tr><td>11–0 (12)</td><td>Desplazamiento</td><td>Uno de los 4096 bytes de la página</td></tr>
+</table></div>
+<div class="figx"><img class="fx" src="img/dos-niveles.png" style="max-height:470px" alt="Esquema de traducción en dos niveles: CR3 da la base del directorio; los 10 bits altos de la dirección lineal eligen una entrada del directorio, cuya base apunta a una tabla de páginas; los 10 bits siguientes eligen una entrada de la tabla, cuya base de 20 bits apunta a una página de 4 KB; los 12 bits bajos son el desplazamiento dentro de la página."><p class="cap">CR3 → entrada del directorio → entrada de la tabla → página de 4 KB. Entre los dos niveles se pueden manejar 1024 × 1024 = 1 M páginas.</p></div>
+</article>
+
+<article class="sub" id="paso-a-paso">
+<h3>Paso a paso, con páginas de 4 KB</h3>
+<div class="side">
+<div class="txt">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El índice del directorio se multiplica por <b>4</b> (cada entrada mide 4 bytes) y se suma a <b>CR3</b>: así se lee la entrada del directorio (PDE).</p></div>
+<div class="step"><p class="n">2</p><p>Los 20 bits de base de la PDE, con 12 ceros agregados, dan la dirección de la <b>tabla de páginas</b>.</p></div>
+<div class="step"><p class="n">3</p><p>El índice de la tabla × 4, sumado a esa base, da la entrada de la tabla (PTE).</p></div>
+<div class="step"><p class="n">4</p><p>Los 20 bits de base de la PTE son el <b>marco físico</b>. Se le agrega el desplazamiento de 12 bits y sale la dirección física.</p></div>
+</div>
+</div>
+<div class="pic"><img class="fx" src="img/dos-etapas-4k.png" style="max-height:520px" alt="Traducción en dos etapas: el índice del directorio se multiplica por 4 y se suma a CR3 para leer la base de la tabla de páginas; el índice de la tabla se multiplica por 4 y se suma a esa base para leer la base de la página; la base de 20 bits más el desplazamiento de 12 bits apuntan al byte dentro de la página de 4 KB."></div>
+</div>
+<p class="note">Corrección al original: el texto decía que se suman CR3 y los 10 bits del índice. En realidad el índice se multiplica por 4 antes de sumar, como muestra la figura con los bloques ×4.</p>
+</article>
+
+<article class="sub" id="traductor">
+<h3>Probalo: traductor de direcciones lineales</h3>
+<p>Escribí una dirección lineal en hexadecimal y elegí el esquema. Podés cambiar CR3 para ver dónde cae la entrada del directorio. El ejemplo de x86-64 es una dirección real que imprimió el programa de la <a href="#practica">Parte V</a>.</p>
+<div class="widget" id="w-lin">
+<div class="ctrl"><input id="lin-in" value="00403123" maxlength="12" spellcheck="false" aria-label="Dirección lineal en hexadecimal" style="width:10em"><button type="button" class="sel" data-m="4k" data-v="00403123">IA-32 · 4 KB</button><button type="button" data-m="4m" data-v="C0801ABC">IA-32 · 4 MB</button><button type="button" data-m="64" data-v="7F20F66F0123">x86-64 · 4 niveles</button><label class="cr3">CR3 = <input id="cr3-in" value="00100000" maxlength="8" spellcheck="false" aria-label="Valor de CR3" style="width:7em"></label></div>
+<div class="linbits" id="lin-bits"></div>
+<div class="dgrid" id="lin-out"></div>
+<p class="note" id="lin-exp"></p>
+</div>
+</article>
+
+<article class="sub" id="pag-4m">
+<h3>Páginas de 4 MB</h3>
+<div class="side">
+<div class="txt">
+<p>Desde el Pentium, con <b>CR4.PSE = 1</b>, una entrada del directorio puede apuntar directamente a una <b>página de 4 MB</b>. La marca el bit <b>PS</b> (bit 7) de esa entrada: si vale 1, no hay tabla de páginas en el medio.</p>
+<ul class="list">
+<li>Los 10 bits altos de la dirección lineal, × 4, más CR3, eligen la entrada del directorio.</li>
+<li>Los <b>22 bits</b> bajos son el desplazamiento dentro de la página.</li>
+<li>La traducción tiene <b>un solo nivel</b>: 1024 páginas de 4 MB cubren los 4 GB.</li>
+</ul>
+<p>Las páginas grandes convienen para el núcleo y para la memoria de video: menos tablas y menos entradas de TLB.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/pagina-4m.png" style="max-height:440px" alt="Traducción con páginas de 4 MB: el índice del directorio por 4 más CR3 elige una entrada del directorio, cuya base apunta a una página de 4 MB en memoria principal; los 22 bits bajos de la dirección lineal son el desplazamiento."></div>
+</div>
+<p class="note">Corrección al original: la entrada de una página de 4 MB guarda solo 10 bits de base (31–22), porque esas páginas tienen que empezar en múltiplos de 4 MB. La figura muestra 20 bits, como en las páginas de 4 KB. Además, PSE = 1 no obliga a usar páginas de 4 MB: las habilita, y cada entrada del directorio elige con su bit PS.</p>
+</article>
+
+<article class="sub" id="tamano">
+<h3>¿Cuánta memoria ocupan las tablas?</h3>
+<p>La gracia de los dos niveles es que solo hacen falta las tablas de las zonas que la tarea usa. Una entrada del directorio con P = 0 dice "acá no hay nada" y ahorra una tabla entera.</p>
+<div class="scroll"><table class="t">
+<tr><th>Esquema</th><th>Tarea chica*</th><th>4 GB mapeados</th><th>Accesos</th></tr>
+<tr><td>Una tabla, páginas de 4 KB</td><td>4 MB (la tabla es fija)</td><td>4 MB</td><td>1</td></tr>
+<tr><td>Dos niveles, páginas de 4 KB</td><td><b>12 KB</b>: directorio + 2 tablas</td><td>4 MB + 4 KB</td><td>2</td></tr>
+<tr><td>Un nivel, páginas de 4 MB</td><td>4 KB: solo el directorio</td><td>4 KB</td><td>1</td></tr>
+<tr><td>x86-64, cuatro niveles</td><td>≈ 28 KB: una PML4 + 3 tablas por zona</td><td>—</td><td>4</td></tr>
+</table></div>
+<p class="cap">* Una tarea con una zona de código abajo y una de pila arriba del espacio lineal. "Accesos" son las lecturas de tablas por cada traducción, sin contar el dato.</p>
+<p class="note">Corrección al original: decía que "solo se precisan 8 KB para mantener operativa la paginación". 8 KB (el directorio y una tabla) es el <b>mínimo</b>, y alcanza para mapear 4 MB. Para mapear los 4 GB completos con páginas de 4 KB hacen falta el directorio y las 1024 tablas: 4 MB + 4 KB, un poco más que con una sola tabla.</p>
+<div class="grid2">
+<div class="card"><p class="tag">Ventaja</p><p>Se usa <b>poca memoria</b> para las tablas, porque solo existen las de las zonas ocupadas.</p></div>
+<div class="card"><p class="tag">Desventaja</p><p>La <b>lentitud</b>: para leer un dato hay que acceder al directorio, a la tabla y recién después a la página. Tres accesos en vez de uno. Intel lo resolvió con la <a href="#tlb">TLB</a>.</p></div>
+</div>
+</article>
+
+<article class="sub" id="inversa">
+<h3>La tabla de páginas inversa</h3>
+<p>Otra forma de achicar las tablas: en lugar de una tabla <b>por proceso</b>, con una entrada por página <b>virtual</b>, se usa <b>una única tabla global</b> con una entrada por <b>marco físico</b>. Cada entrada dice qué proceso y qué página virtual ocupan ese marco. Para no recorrerla entera, el número de página virtual pasa por una <b>función de dispersión</b> (<i>hash</i>), y las colisiones se encadenan.</p>
+<div class="pair"><div><img class="fx" src="img/tabla-inversa.png" style="max-height:360px" alt="El número de página virtual pasa por una función de dispersión que elige una entrada de la tabla de dispersión; esa entrada apunta a una fila de la tabla de páginas con el número de página virtual (NPV), el número de página física (NPF) y un enlace a la siguiente fila si hay colisión; el NPF más el desplazamiento forman la dirección física."></div><div><img class="fx" src="img/tpi-hash.png" style="max-height:280px" alt="La parte F de la dirección virtual entra a la tabla hash, que apunta a la tabla de páginas inversa con columnas marco y puntero; el marco M encontrado más el desplazamiento forman la dirección real."></div></div>
+<p class="cap">Dos dibujos del mismo esquema: dispersión, búsqueda en la tabla inversa y encadenamiento de las colisiones.</p>
+<div class="scroll"><table class="t">
+<tr><th></th><th>Tabla tradicional</th><th>Tabla inversa</th></tr>
+<tr><td>Cuántas hay</td><td>Una por proceso</td><td>Una para todo el sistema</td></tr>
+<tr><td>Una entrada por cada</td><td>Página virtual</td><td>Marco de memoria física</td></tr>
+<tr><td>Tamaño</td><td>Crece con el espacio virtual del proceso</td><td>Fijo: proporcional a la RAM</td></tr>
+<tr><td>Búsqueda</td><td>Indexada, directa</td><td>Con <i>hash</i>, y a veces hay que seguir una cadena</td></tr>
+<tr><td>Compartir páginas</td><td>Simple: dos entradas apuntan al mismo marco</td><td>Difícil: cada marco tiene un solo dueño en la tabla</td></tr>
+<tr><td>Dónde se usó</td><td>x86, ARM</td><td>PowerPC, IBM System/38, UltraSPARC, IA-64</td></tr>
+</table></div>
+</article>
+</section>
+
+<section class="chap" id="entradas">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Entradas, atributos y protección</h2><p class="chap-desc">Treinta y dos bits por página: dónde está y qué se puede hacer con ella.</p></header>
+
+<article class="sub" id="formato">
+<h3>El formato de una entrada</h3>
+<p>Las entradas del directorio (PDE) y de las tablas de páginas (PTE) tienen casi el mismo formato. Los 20 bits altos son la base de lo que apuntan (una tabla o un marco), y los 12 bits bajos, que en la base serían ceros, se aprovechan para los <b>atributos</b>.</p>
+<div class="entry">
+<span class="ix">Base (20)<small>31–12</small></span><span class="av">AVL<small>11–9</small></span><span class="at">G<small>8</small></span><span class="at k">PS<small>7</small></span><span class="at">D<small>6</small></span><span class="at">A<small>5</small></span><span class="at">PCD<small>4</small></span><span class="at">PWT<small>3</small></span><span class="at k">U/S<small>2</small></span><span class="at k">R/W<small>1</small></span><span class="at k">P<small>0</small></span>
+</div>
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Campo</th><th>Significado</th></tr>
+<tr><td>0</td><td>P · presente</td><td>1: la página (o la tabla) está en memoria física y el resto de los bits vale. 0: no está, y usarla provoca un <b>fallo de página</b>.</td></tr>
+<tr><td>1</td><td>R/W · lectura o escritura</td><td>1: lectura y escritura. 0: solo lectura.</td></tr>
+<tr><td>2</td><td>U/S · usuario o supervisor</td><td>1: accesible desde el nivel usuario (PL 3). 0: solo supervisor (PL 0, 1 y 2).</td></tr>
+<tr><td>3</td><td>PWT · <i>write-through</i></td><td>1: las escrituras en esta página van en <i>write-through</i>. 0: <i>write-back</i>. Ver la <a href="../04-memoria/index.html">Clase 04</a>.</td></tr>
+<tr><td>4</td><td>PCD · <i>cache disable</i></td><td>1: esta página no pasa por la cache. Se usa, por ejemplo, para los registros de los dispositivos.</td></tr>
+<tr><td>5</td><td>A · accedida</td><td>El procesador lo pone en 1 al leer o escribir la página. El SO lo lee y lo borra periódicamente para estimar cuáles se usan poco y aproximar el algoritmo <b>LRU</b>.</td></tr>
+<tr><td>6</td><td>D · sucia</td><td>Solo en la PTE (o en una PDE de 4 MB). El procesador lo pone en 1 al escribir. Si vale 1, antes de desalojar la página hay que copiarla al disco; si vale 0, se puede pisar sin más.</td></tr>
+<tr><td>7</td><td>PS · tamaño de página</td><td>En la PDE, con CR4.PSE = 1: 1 apunta a una página de 4 MB, 0 a una tabla. En la PTE vale 0 (desde el Pentium III es el bit PAT).</td></tr>
+<tr><td>8</td><td>G · global</td><td>Desde el Pentium Pro, con CR4.PGE = 1: la traducción no se borra de la TLB al cambiar CR3. Sirve para las páginas del núcleo, que son iguales en todas las tareas.</td></tr>
+<tr><td>11–9</td><td>AVL · disponibles</td><td>Tres bits libres para el sistema operativo, que los usa para su propia información sobre la página.</td></tr>
+</table></div>
+<p class="note">Corrección al original: el bit 7 no "es válido solo en CR4". PSE (en CR4) habilita las páginas grandes, y el bit 7 de cada entrada del directorio (PS) decide si esa entrada es una página de 4 MB. También se aclara que el 386 tenía los bits 7 y 8 en 0, y que G, PS y PAT llegaron con procesadores posteriores.</p>
+</article>
+
+<article class="sub" id="decodificador">
+<h3>Probalo: decodificador de entradas</h3>
+<p>Escribí una entrada de 32 bits en hexadecimal, o elegí un ejemplo. El primer botón de cada par la interpreta como entrada de tabla (PTE), y los marcados como PDE la leen como entrada de directorio.</p>
+<div class="widget" id="w-pte">
+<div class="ctrl"><input id="pte-in" value="00123067" maxlength="8" spellcheck="false" aria-label="Entrada en hexadecimal" style="width:8em"><button type="button" class="sel" data-t="pte" data-e="00123067">PTE · usuario</button><button type="button" data-t="pte" data-e="00456063">PTE · núcleo</button><button type="button" data-t="pte" data-e="00789025">PTE · solo lectura</button><button type="button" data-t="pte" data-e="0002A000">PTE · ausente</button><button type="button" data-t="pde" data-e="00101007">PDE · tabla</button><button type="button" data-t="pde" data-e="00C000E3">PDE · 4 MB</button></div>
+<div class="selbits" id="pte-bits"></div>
+<div class="dgrid" id="pte-out"></div>
+<p class="note" id="pte-exp"></p>
+</div>
+</article>
+
+<article class="sub" id="proteccion">
+<h3>Protección a nivel de página</h3>
+<p>La paginación tiene solo <b>dos niveles</b> de privilegio: <b>usuario</b> (PL 3) y <b>supervisor</b> (PL 0, 1 y 2). Los bits U/S y R/W de cada entrada, junto con el bit WP de CR0, deciden qué puede hacer cada uno:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>U/S</th><th>R/W</th><th>Usuario (PL 3)</th><th>Supervisor, WP = 0</th><th>Supervisor, WP = 1</th></tr>
+<tr><td>0</td><td>0</td><td>Sin acceso</td><td>Lectura y escritura</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>1</td><td>Sin acceso</td><td>Lectura y escritura</td><td>Lectura y escritura</td></tr>
+<tr><td>1</td><td>0</td><td>Solo lectura</td><td>Lectura y escritura</td><td>Solo lectura</td></tr>
+<tr><td>1</td><td>1</td><td>Lectura y escritura</td><td>Lectura y escritura</td><td>Lectura y escritura</td></tr>
+</table></div>
+<p>Con la paginación activa, cada acceso a memoria pasa por <b>tres controles</b>:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>El del <b>descriptor de segmento</b>: límite, tipo y DPL (<a href="../05-memoria-segmentada/index.html#descriptores">Clase 05</a>).</p></div>
+<div class="step"><p class="n">2</p><p>El de la <b>entrada del directorio</b>: U/S y R/W de la PDE.</p></div>
+<div class="step"><p class="n">3</p><p>El de la <b>entrada de la tabla</b>: U/S y R/W de la PTE.</p></div>
+</div>
+<p>Entre la PDE y la PTE vale la combinación <b>más restrictiva</b>: si cualquiera de las dos dice supervisor, la página es de supervisor; si cualquiera dice solo lectura, es de solo lectura.</p>
+<p class="note">Corrección al original: la diapositiva de atributos decía que U/S = 1 es supervisor y U/S = 0 es usuario. Es al revés, como muestra la tabla de protección de la misma clase: U/S = 1 deja entrar al usuario. La tabla original además tenía una celda "SR/W" que debía decir R/W.</p>
+</article>
+
+<article class="sub" id="fallo">
+<h3>El fallo de página</h3>
+<p>Cuando la unidad de paginación encuentra P = 0, o un acceso que viola la protección, genera la <b>excepción 14</b> (<i>page fault</i>):</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El procesador guarda en <b>CR2</b> la dirección lineal que provocó el fallo y apila un <b>código de error</b> que dice si fue por ausencia o por protección, si era lectura o escritura y si venía del usuario o del supervisor.</p></div>
+<div class="step"><p class="n">2</p><p>La rutina del SO decide. Si es una página válida que está en el disco (o que nunca se tocó), busca un marco libre, desalojando otro si hace falta, y la trae.</p></div>
+<div class="step"><p class="n">3</p><p>Actualiza la entrada de la tabla (base y P = 1) y vuelve. El procesador <b>reintenta</b> la instrucción que falló, que ahora sí encuentra la página.</p></div>
+</div>
+<p>Si en cambio la dirección no pertenece a ninguna región del proceso, o viola la protección, el SO no puede arreglarlo: en Linux, el proceso recibe la señal <code>SIGSEGV</code>, el famoso <i>segmentation fault</i>.</p>
+</article>
+</section>
+
+<section class="chap" id="tlb">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>La TLB</h2><p class="chap-desc">Una pequeña cache de traducciones que evita recorrer las tablas en casi todos los accesos.</p></header>
+
+<article class="sub" id="que-es-tlb">
+<h3>¿Qué es la TLB?</h3>
+<p>Para acelerar la traducción, Intel puso dentro del chip una pequeña cache especial y muy rápida: la <b>TLB</b> (<i>Translation Lookaside Buffer</i>). Es una memoria asociativa donde cada <b>etiqueta</b> es un número de página lineal y el <b>dato</b> asociado es el marco físico correspondiente, con sus atributos.</p>
+<div class="grid2">
+<div class="card"><p class="tag">Acierto (hit)</p><p>La traducción está en la TLB: la dirección física sale en pocos nanosegundos, sin leer las tablas. Los 20 bits del marco van a las líneas 31–12 del bus de direcciones, y los 12 del desplazamiento a las líneas 11–0.</p></div>
+<div class="card"><p class="tag">Ausencia (miss)</p><p>No está: el hardware recorre el directorio y la tabla, carga la traducción en la TLB y repite la búsqueda.</p></div>
+</div>
+<div class="cards">
+<div class="card"><p class="big">32</p><p>entradas en la TLB del 386</p></div>
+<div class="card"><p class="big">128 KB</p><p>cubiertos: 32 × 4 KB, suele alcanzar para el área de trabajo de un proceso</p></div>
+<div class="card"><p class="big">97 %</p><p>de aciertos, o más, en programas de propósito general</p></div>
+</div>
+</article>
+
+<article class="sub" id="fallo-tlb">
+<h3>Fallo de TLB y fallo de página</h3>
+<p>No son lo mismo, y conviene no confundirlos:</p>
+<div class="scroll"><table class="t">
+<tr><th></th><th>Fallo de TLB</th><th>Fallo de página</th></tr>
+<tr><td>Qué pasó</td><td>La traducción no está en la TLB</td><td>La página no está en memoria física (P = 0)</td></tr>
+<tr><td>Quién lo resuelve</td><td>En x86, el <b>hardware</b>: recorre las tablas solo</td><td>El <b>sistema operativo</b>, con la excepción 14</td></tr>
+<tr><td>Cuánto cuesta</td><td>Decenas de ciclos: dos lecturas de tablas, que a veces están en la cache</td><td>Millones de ciclos si hay que ir al disco</td></tr>
+<tr><td>Qué se actualiza</td><td>La TLB</td><td>La tabla de páginas (y después la TLB)</td></tr>
+</table></div>
+<p>Un fallo de TLB puede terminar en fallo de página: si al recorrer las tablas la entrada tiene P = 0, ya no es un problema de la TLB sino de la memoria.</p>
+</article>
+
+<article class="sub" id="tlb-386">
+<h3>La TLB del 386</h3>
+<div class="side">
+<div class="txt">
+<ul class="list">
+<li>Las 32 entradas se organizan en <b>4 vías de 8 entradas</b>: es una cache asociativa por conjuntos de 4 vías.</li>
+<li>Los bits <b>14–12</b> de la dirección lineal eligen uno de los 8 conjuntos, en las 4 vías a la vez.</li>
+<li>Cada etiqueta tiene los bits <b>31–15</b> de la dirección lineal (17 bits), un bit de validez y tres atributos: D, U/S y R/W.</li>
+<li><b>4 comparadores</b> en paralelo comparan las etiquetas del conjunto con los bits 31–15. Si alguno coincide, hay presencia.</li>
+</ul>
+</div>
+<div class="pic"><img class="fx" src="img/tlb-386.png" style="max-height:500px" alt="TLB del 386: los bits 14 a 12 de la dirección lineal son el índice que elige una de 8 entradas en cada uno de los 4 grupos; las etiquetas guardan los bits 31 a 15 más V, D, U y W; 4 comparadores las comparan con la dirección. En presencia, los bits 31 a 12 de la página física van al bus de direcciones, y el desplazamiento a las líneas 11 a 0. En ausencia se reemplaza la entrada."></div>
+</div>
+<p class="note">Corrección al original: la etiqueta tiene 17 bits de dirección (31 a 15), no 16. Con los 3 del índice suman los 20 bits del número de página. La figura también rotula con 16 la línea de la etiqueta.</p>
+</article>
+
+<article class="sub" id="tlb-pentium">
+<h3>La TLB del Pentium y quién la mantiene</h3>
+<div class="scroll"><table class="t">
+<tr><th></th><th>386</th><th>Pentium</th></tr>
+<tr><td>TLB</td><td>Una sola, de 32 entradas</td><td>Dos independientes: una para la cache de datos y otra para la de instrucciones</td></tr>
+<tr><td>Entradas</td><td>32, páginas de 4 KB</td><td>Datos: 64 para páginas de 4 KB y 8 para páginas de 4 MB. Instrucciones: 32</td></tr>
+<tr><td>Invalidar una entrada</td><td>No se puede: hay que vaciarla entera</td><td><code>INVLPG</code> (desde el 486) invalida la entrada de una dirección</td></tr>
+<tr><td>Leerla para depurar</td><td>Registros de prueba TR6 y TR7 (también en el 486)</td><td>Registros específicos del modelo (MSR)</td></tr>
+</table></div>
+<p>La TLB es invisible para los programas. Solo el SO, con privilegio 0, la gestiona. Hay dos reglas de oro:</p>
+<ul class="list">
+<li><b>Al cambiar de tarea</b> se carga un CR3 nuevo, y escribir en CR3 <b>vacía la TLB automáticamente</b>, salvo las entradas globales (G = 1). Por eso los cambios de contexto muy frecuentes bajan la tasa de aciertos.</li>
+<li><b>Al modificar una entrada</b> de una tabla de páginas, el SO tiene que invalidar la traducción vieja con <code>INVLPG</code> o recargando CR3. Eso el hardware no lo hace.</li>
+</ul>
+<p class="note">Corrección al original: decía que al conmutar de tarea "el Pentium no borra la TLB automáticamente". Sí lo hace: cargar CR3 invalida las entradas de la TLB. Lo que el SO debe hacer a mano es invalidar las entradas cuando cambia una tabla sin cambiar CR3. Y TR6 y TR7 son del 386 y del 486: el Pentium los reemplazó por MSR.</p>
+</article>
+
+<article class="sub" id="flujo">
+<h3>TLB y cache, juntas</h3>
+<p>La TLB y la cache trabajan una detrás de la otra: primero se traduce y después, con la dirección física, se busca el dato en la cache. Este diagrama es el ejemplo clásico de Patterson y Hennessy:</p>
+<div class="figx"><img class="fx" src="img/flujo-tlb.png" style="max-height:470px" alt="Diagrama de flujo: con la dirección virtual se accede a la TLB; si no hay acierto se genera una interrupción por fallo de TLB. Si hay acierto y es una lectura, se intenta leer el dato de la cache; si hay acierto se entrega el dato a la CPU y si no se detecta un fallo de cache y se reintenta. Si es una escritura, se pone en la TLB y se escribe el dato en la cache, actualizando la etiqueta y el buffer de escritura."><p class="cap">Lectura y escritura con TLB y cache.</p></div>
+<p class="note">Ojo: el diagrama viene de un procesador MIPS, donde el fallo de TLB lo atiende el software con una interrupción. En el Pentium el recorrido de las tablas lo hace el hardware, y solo hay excepción si la página no está presente o se viola la protección.</p>
+</article>
+
+<article class="sub dark" id="hoy">
+<h3>¿Y hoy?</h3>
+<p>Las ideas son las mismas, pero las tablas crecieron con el espacio de direcciones:</p>
+<div class="grid2">
+<div class="card"><p class="tag">PAE · Pentium Pro</p><p>Entradas de 64 bits y tres niveles para direccionar más de 4 GB de RAM física (36 bits) desde un procesador de 32 bits.</p></div>
+<div class="card"><p class="tag">x86-64 · cuatro niveles</p><p>Direcciones de 48 bits partidas en 9 + 9 + 9 + 9 + 12: PML4, PDPT, PD y PT, cada tabla de 512 entradas de 8 bytes. Los procesadores recientes agregan un quinto nivel (57 bits).</p></div>
+<div class="card"><p class="tag">Páginas enormes</p><p>Las páginas de 4 MB se volvieron de <b>2 MB</b> y <b>1 GB</b>. Linux las usa solo con <i>transparent huge pages</i>.</p></div>
+<div class="card"><p class="tag">PCID y NX</p><p>Las entradas de la TLB llevan el identificador del proceso (PCID), así que cambiar CR3 ya no obliga a vaciarla. Y el bit NX (63) marca páginas que no se pueden ejecutar.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte V</p><h2>Manos a la obra: las páginas de un proceso en Linux</h2><p class="chap-desc">Complementa la práctica de la Clase 05: ahora miramos las páginas una por una.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p>En la <a href="../05-memoria-segmentada/index.html#practica">Parte VI de la Clase 05</a> seguimos a <code>matriz.c</code> con htop, pmap, gdb, time, perf y vmstat. Acá sumamos <a href="ejercicios/paginas.c">paginas.c</a>, que mira la paginación desde adentro: reserva 8 páginas, descompone una de sus direcciones en los cuatro índices de x86-64 y le pregunta al núcleo, con <code>/proc/self/pagemap</code>, qué marco físico tiene cada una.</p>
+<p><a class="dl" href="ejercicios/paginas.c" download>⬇ Descargar paginas.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/06-paginacion/ejercicios/paginas.c
+gcc -O0 -g -o paginas paginas.c
+sudo ./paginas             <span class="c"># sin sudo, Linux oculta el marco físico</span>
+./paginas chicas           <span class="c"># 64 MB con páginas de 4 KB</span>
+./paginas grandes          <span class="c"># 64 MB con páginas de 2 MB</span></pre>
+<p class="note">Todas las salidas de esta parte son de una corrida real en Linux 6 sobre x86-64. Las direcciones y los marcos cambian en cada ejecución.</p>
+</article>
+
+<article class="sub" id="lab-pagesize">
+<h3>Paso 1 · El tamaño de página y los cuatro índices</h3>
+<p><code>getconf PAGESIZE</code> responde <b>4096</b>. El programa toma una dirección de su buffer y la parte como lo hace la MMU de x86-64:</p>
+<pre class="code" data-lang="sudo ./paginas">Dirección virtual de ejemplo: 0x7f20f66f0123 (página 3, byte 0x123)
+  PML4 (bits 47-39): 254
+  PDPT (bits 38-30): 131
+  PD   (bits 29-21): 435
+  PT   (bits 20-12): 240
+  desplazamiento (bits 11-0): 0x123</pre>
+<p>Probá la misma dirección en el <a href="#traductor">traductor</a> con el botón x86-64: tienen que salir los mismos números.</p>
+</article>
+
+<article class="sub" id="lab-pagemap">
+<h3>Paso 2 · pagemap: el bit P en vivo</h3>
+<p>Para cada página virtual, <code>/proc/PID/pagemap</code> tiene 8 bytes: el bit 63 dice si está presente y los bits 54–0 dan el número de marco físico (PFN). El programa la consulta tres veces:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>Página</th><th>Recién reservada</th><th>Después de tocar las pares</th><th>Después de tocar todas</th></tr>
+<tr><td>0</td><td>P = 0</td><td>1169DEh</td><td>1169DEh</td></tr>
+<tr><td>1</td><td>P = 0</td><td>P = 0</td><td>117654h</td></tr>
+<tr><td>2</td><td>P = 0</td><td>11764Ch</td><td>11764Ch</td></tr>
+<tr><td>3</td><td>P = 0</td><td>P = 0</td><td>117651h</td></tr>
+<tr><td>4</td><td>P = 0</td><td>1183C9h</td><td>1183C9h</td></tr>
+<tr><td>5</td><td>P = 0</td><td>P = 0</td><td>117655h</td></tr>
+<tr><td>6</td><td>P = 0</td><td>117653h</td><td>117653h</td></tr>
+<tr><td>7</td><td>P = 0</td><td>P = 0</td><td>1176B9h</td></tr>
+</table></div>
+<ul class="list">
+<li><b>Paginación por demanda</b>: después del <code>mmap</code> ninguna página tiene marco. Cada una aparece recién cuando se escribe en ella, con un fallo de página que el núcleo resuelve.</li>
+<li>Las 8 páginas son <b>contiguas en el espacio virtual</b>, pero sus marcos físicos están <b>desordenados</b>: es justamente lo que permite la paginación.</li>
+<li>Dirección física = PFN × 4096 + desplazamiento. Por ejemplo, la página 0 está en 1169DE000h.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-huge">
+<h3>Paso 3 · Páginas chicas y páginas grandes</h3>
+<p>Con <code>chicas</code> y <code>grandes</code>, el programa recorre 64 MB y cuenta los fallos de página con <code>getrusage</code>. En el modo <code>grandes</code> le pide al núcleo páginas de 2 MB con <code>madvise(MADV_HUGEPAGE)</code>:</p>
+<pre class="code" data-lang="bash">$ ./paginas chicas
+64 MB con páginas de 4 KB: 16384 fallos de página
+AnonHugePages:         0 kB
+$ ./paginas grandes
+64 MB con páginas de 2 MB: 32 fallos de página
+AnonHugePages:     65536 kB</pre>
+<div class="cards">
+<div class="card"><p class="big">16 384</p><p>fallos con páginas de 4 KB: 64 MB / 4 KB</p></div>
+<div class="card"><p class="big">32</p><p>fallos con páginas de 2 MB: 64 MB / 2 MB</p></div>
+<div class="card"><p class="big">512×</p><p>menos fallos, y también 512 veces menos entradas de TLB</p></div>
+</div>
+<p class="note">Si <code>grandes</code> da los mismos fallos que <code>chicas</code>, revisá <code>cat /sys/kernel/mm/transparent_hugepage/enabled</code>: tiene que decir <code>[madvise]</code> o <code>[always]</code>.</p>
+</article>
+
+<article class="sub" id="lab-tablas">
+<h3>Paso 4 · ¿Cuánto ocupan las tablas de verdad?</h3>
+<p><code>grep PageTables /proc/meminfo</code> muestra la memoria que el núcleo usa para todas las tablas de páginas de todos los procesos. En la máquina de la prueba, con 16 GB de RAM, eran <b>2328 KB</b>: menos del 0,02 %. Los niveles y las entradas no presentes hacen su trabajo.</p>
+<p>Para ver la TLB en acción, volvé a <code>matriz.c</code> de la Clase 05 y medí los fallos de TLB de datos:</p>
+<pre class="code" data-lang="bash">perf stat -e dTLB-loads,dTLB-load-misses ./matriz f
+perf stat -e dTLB-loads,dTLB-load-misses ./matriz c</pre>
+<p>Por filas, cada página de 4 KB se usa 1024 veces seguidas: casi todo es acierto. Por columnas, cada acceso salta 16 KB y cae en otra página, así que los fallos de TLB se disparan. Es el mismo principio de localidad de la <a href="../04-memoria/index.html">Clase 04</a>.</p>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">Paginación</p><p>Bloques de tamaño fijo, optativa, solo en modo protegido. Se activa con CR0.PG después de cargar CR3.</p></div>
+<div class="card"><p class="tag">Dos niveles</p><p>10 bits para el directorio, 10 para la tabla y 12 de desplazamiento. Solo existen las tablas de las zonas usadas.</p></div>
+<div class="card"><p class="tag">4 MB</p><p>Con CR4.PSE y PS = 1 en la PDE, un solo nivel y 22 bits de desplazamiento.</p></div>
+<div class="card"><p class="tag">Entrada</p><p>20 bits de base y 12 de atributos: P, R/W, U/S, PWT, PCD, A, D, PS, G y AVL.</p></div>
+<div class="card"><p class="tag">Protección</p><p>Usuario o supervisor. Entre PDE y PTE gana lo más restrictivo. Un fallo deja la dirección en CR2.</p></div>
+<div class="card"><p class="tag">TLB</p><p>Cache de traducciones: evita leer las tablas en más del 97 % de los accesos. Se vacía al cargar CR3.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 9, sobre el mecanismo de paginación.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../05-memoria-segmentada/index.html"><p class="tag">← Clase 05</p><h4>Memoria segmentada</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
+  <div class="card soon"><p class="tag">Clase 07 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="clase06.js"></script>
+</body>
+</html>
