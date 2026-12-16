@@ -40,3 +40,5 @@ table.tc th:nth-child(-n+3){text-align:center}
 .side .calc .eq{font-size:18px}
 table.tb td:first-child{white-space:nowrap}
 @media (max-width:600px){.memrow{grid-template-columns:4.6em minmax(0,1fr) 2.4em;gap:6px}.memrow .lbl{font-size:11px}.bytes>span{font-size:11px;padding:4px 0}.memrow.axis .bytes>span{font-size:9px}}
+.dl{display:inline-block;font:700 15px 'JetBrains Mono',monospace;background:var(--green);color:var(--ink)!important;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px 16px;text-decoration:none}
+.dl:hover{background:var(--yellow)}

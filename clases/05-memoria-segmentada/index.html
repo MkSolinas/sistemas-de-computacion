@@ -392,7 +392,9 @@
 <article class="sub" id="lab-programa">
 <h3>El programa de prueba</h3>
 <p>Vamos a seguir a un proceso de usuario desde que arranca hasta que termina. Usamos <a href="ejercicios/matriz.c">matriz.c</a>: reserva una matriz de 4096 × 4096 enteros (<b>64 MB</b>) y la recorre cuatro veces, por filas o por columnas. Con el argumento <code>pausa</code> se detiene dos veces para que podamos mirarlo: después del <code>malloc</code> y después del recorrido.</p>
-<pre class="code" data-lang="bash">gcc -O0 -g -o matriz matriz.c
+<p><a class="dl" href="ejercicios/matriz.c" download>⬇ Descargar matriz.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/05-memoria-segmentada/ejercicios/matriz.c
+gcc -O0 -g -o matriz matriz.c
 ./matriz f pausa          <span class="c"># por filas, con pausas</span>
 ./matriz c                <span class="c"># por columnas, sin pausas</span></pre>
 <p>El programa imprime su <b>PID</b>, el tamaño de página (4096 bytes) y la dirección donde quedó la matriz. Herramientas: <code>htop</code>, <code>pmap</code>, <code>gdb</code>, <code>/usr/bin/time</code>, <code>perf</code> y <code>vmstat</code>. En Ubuntu o Debian: <code>sudo apt install htop gdb time linux-tools-common linux-tools-$(uname -r)</code>.</p>

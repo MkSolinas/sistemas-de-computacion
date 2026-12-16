@@ -41,6 +41,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 .selbits .ix{background:#93C572}.selbits .ti{background:#F2F23A}.selbits .rp{background:#B9D7F0}
 .selbits small{display:block;font-size:16px;font-weight:400;color:#5A665A}
 .widget .ctrl{flex-wrap:wrap}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px}
 </style>
 </head>
 <body>
@@ -600,9 +601,13 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div style="flex:5 1 0">
 <p><b>matriz.c</b> reserva una matriz de 4096 × 4096 enteros (<b>64 MB</b>) y la recorre cuatro veces, por <b>filas</b> o por <b>columnas</b>.</p>
 <p>Con <code>pausa</code> se detiene después del <code>malloc</code> y después del recorrido, para mirarlo.</p>
+<p><a class="dl" href="ejercicios/matriz.c" download>⬇ Descargar matriz.c</a></p>
 <div class="chips" style="margin-top:24px"><span class="chip">htop</span><span class="chip">pmap · /proc</span><span class="chip">gdb</span><span class="chip">time -v</span><span class="chip">perf</span><span class="chip">vmstat</span></div>
 </div>
-<pre class="code" data-lang="bash" style="flex:6 1 0;margin:0">gcc -O0 -g -o matriz matriz.c
+<pre class="code" data-lang="bash" style="flex:6 1 0;margin:0;font-size:22px">wget https://raw.githubusercontent.com/\
+MkSolinas/sistemas-de-computacion/main/\
+clases/05-memoria-segmentada/ejercicios/matriz.c
+gcc -O0 -g -o matriz matriz.c
 ./matriz f pausa   <span class="c"># filas, con pausas</span>
 ./matriz c         <span class="c"># columnas</span>
 
