@@ -116,7 +116,6 @@ static void i_sgdt(void)
 static void instrucciones(void)
 {
     puts("Privilegiadas (exigen CPL = 0):");
-    probar("CLI (con IOPL = 0 es protegida)", i_cli);
     probar("HLT", i_hlt);
     probar("MOV RAX, CR0", i_cr0);
     probar("MOV RAX, CR3", i_cr3);
@@ -124,6 +123,7 @@ static void instrucciones(void)
     probar("WRMSR", i_wrmsr);
     puts("Protegidas por IOPL (CPL <= IOPL):");
     probar("IN AL, 80h", i_in);
+    probar("CLI", i_cli);
     puts("No privilegiadas, pero sensibles:");
     probar("POPF con IOPL = 3 e IF = 0", i_popf);
     probar("SGDT (lee el GDTR)", i_sgdt);

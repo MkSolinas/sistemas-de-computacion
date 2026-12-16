@@ -83,10 +83,11 @@
 <tr><th>Propiedad</th><th>Pregunta</th><th>Qué aporta el procesador</th></tr>
 <tr><td>Integridad</td><td>¿Alguien puede modificar lo que no es suyo?</td><td>Segmentos y páginas de solo lectura, niveles de privilegio, instrucciones privilegiadas.</td></tr>
 <tr><td>Confidencialidad</td><td>¿Alguien puede leer lo que no es suyo?</td><td>Cada tarea solo ve sus tablas (LDT, directorio de páginas). Páginas de supervisor invisibles para el usuario.</td></tr>
-<tr><td>Disponibilidad</td><td>¿Alguien puede acaparar el sistema?</td><td>CLI y HLT reservadas: una aplicación no puede apagar las interrupciones, así que el temporizador siempre le devuelve la CPU al SO.</td></tr>
+<tr><td>Disponibilidad</td><td>¿Alguien puede acaparar el sistema?</td><td>CLI protegida: una aplicación no puede apagar las interrupciones, así que el temporizador siempre le devuelve la CPU al SO.</td></tr>
 <tr><td>Detección de intrusiones</td><td>¿Alguien intentó lo prohibido?</td><td>Cada violación es una excepción que el SO ve y puede registrar.</td></tr>
 </table></div>
-<p class="note">Aclaración: la protección del hardware vale lo que valga su implementación. En 2018, <b>Meltdown</b> mostró que muchos procesadores leían por adelantado (ejecución especulativa) datos de páginas de supervisor antes de revisar el bit U/S, y que esos datos se podían deducir midiendo tiempos de la cache. La regla de protección estaba bien; el atajo del hardware la salteaba. Linux lo resolvió sacando el núcleo de las tablas de páginas del usuario (KPTI). Lo vas a ver en la <a href="#lab-paginas">práctica</a>.</p>
+<p class="note">Aclaración: la primera versión de esta tabla nombraba también a HLT. Una aplicación que ejecutara HLT solo se dormiría hasta la próxima interrupción, que la despertaría, así que no le quitaría la CPU a nadie. HLT es privilegiada por otro motivo: decidir cuándo se detiene el procesador (por ejemplo, para ahorrar energía cuando no hay tareas listas) es tarea del SO.</p>
+<p class="note">Aclaración: la protección del hardware vale lo que valga su implementación. En 2018, <b>Meltdown</b> mostró un problema en muchos procesadores, sobre todo de Intel. El bit U/S se revisaba, pero la excepción recién se producía cuando la instrucción terminaba. Mientras tanto, por la <b>ejecución especulativa</b>, las instrucciones siguientes ya habían usado el dato prohibido y habían dejado rastros en la cache, que se podían medir por tiempos. El procesador después descartaba esos resultados, pero el rastro en la cache quedaba. La regla de protección estaba bien; lo que falló fue el momento en que se aplicaba. Linux lo resolvió sacando el núcleo de las tablas de páginas del usuario (KPTI). Lo vas a ver en la <a href="#lab-paginas">práctica</a>.</p>
 </article>
 
 <article class="sub" id="confianza">
@@ -98,6 +99,7 @@
 <tr><td>Servicios del sistema, controladores</td><td>Intermedia</td><td>Intermedio</td></tr>
 <tr><td>Aplicaciones, programas en desarrollo o en depuración</td><td>Baja</td><td>Mínimo (PL 3)</td></tr>
 </table></div>
+<p class="note">Aclaración: la fila del medio es la propuesta de Intel. En Linux y Windows los controladores corren en el <b>nivel 0</b>, junto con el núcleo, porque esos sistemas no usan los niveles 1 y 2 (ver más abajo). Por eso un controlador con errores puede tirar el sistema entero, y los controladores son una de las fuentes más comunes de fallas y vulnerabilidades del núcleo. Los micronúcleos, como MINIX 3, hacen lo contrario: llevan los controladores al nivel de usuario.</p>
 <p>Es el <b>principio de mínimo privilegio</b>: cada programa debería tener el privilegio justo para hacer su trabajo, y nada más. Así, un error o un programa malicioso causa el menor daño posible.</p>
 <p>Un <b>ataque de escalada de privilegios</b> es justamente lo contrario: un programa que corre con poco privilegio aprovecha un error del sistema para ejecutar código con más. Un ejemplo real en Linux fue <i>Dirty COW</i> (2016): una condición de carrera en el <i>copy-on-write</i> de la <a href="../06-paginacion/index.html#fallo">Clase 06</a> permitía a un usuario común escribir archivos que solo podía leer, como los del administrador.</p>
 </article>
@@ -178,7 +180,7 @@
 <tr><td>D/B</td><td>Límite</td><td>En los segmentos con expansión hacia abajo, hasta dónde llegan (FFFFh o FFFFFFFFh).</td></tr>
 <tr><td>S + Tipo</td><td>Tipo</td><td>Que el segmento se use para lo que es: no escribir código, no ejecutar datos, no cargar una LDT en DS.</td></tr>
 <tr><td>DPL</td><td>Privilegio</td><td>Que quien accede tenga privilegio suficiente.</td></tr>
-<tr><td>P</td><td>Presencia</td><td>Que el segmento esté en memoria: si P = 0, excepción de segmento no presente.</td></tr>
+<tr><td>P</td><td>Presencia</td><td>Que el segmento esté en memoria: si P = 0, excepción de segmento no presente (#NP). Si el segmento se carga en SS, la excepción es la de la pila (#SS).</td></tr>
 </table></div>
 <p>Cuando se carga un selector en un registro de segmento, el procesador lee el descriptor y lo guarda en el <a href="../05-memoria-segmentada/index.html#registros-cache">registro caché oculto</a>: base, límite y atributos. Desde ahí hace los controles en cada acceso, sin volver a leer la tabla.</p>
 <p class="note">Aclaración: el original dice que el registro caché guarda un límite de 20 bits. En el descriptor son 20 bits, pero al cargarlo el procesador ya aplica G y guarda el límite efectivo de 32 bits, para no tener que calcularlo en cada acceso.</p>
@@ -261,6 +263,7 @@
 <p>Los selectores 0000h a 0003h (índice 0 de la GDT) son el <b>selector nulo</b>. La entrada 0 de la GDT nunca se usa, justamente para eso.</p>
 <ul class="list">
 <li>Cargarlo en <b>CS</b> o en <b>SS</b> provoca #GP: no se puede ejecutar ni apilar sin segmento.</li>
+<li>Excepción en x86-64: en modo de 64 bits, el código con CPL 0, 1 o 2 sí puede tener SS nulo, porque la base y el límite de SS no se usan. Con CPL 3 sigue siendo #GP.</li>
 <li>Se <b>puede</b> cargar en DS, ES, FS o GS. Pero cualquier acceso a memoria a través de ese registro provoca #GP.</li>
 </ul>
 <p>Sirve para marcar los registros de segmento que no se usan: si un programa los usa por error, el error salta enseguida en lugar de leer cualquier cosa. Además, el propio procesador carga el nulo en los registros que apuntan a segmentos más privilegiados cuando el código vuelve a un nivel menos privilegiado (ver <a href="#regla-codigo">la regla 3</a>).</p>
@@ -299,6 +302,7 @@
 </div>
 <div class="pic"><img class="fx" src="img/acceso-datos.png" style="max-height:420px" alt="Dos conos con los niveles 0 a 3. A la izquierda, accesos permitidos: el código C11 del nivel 1 accede a los datos D11 del mismo nivel y a los datos D31 del nivel 3. A la derecha, acceso prohibido: el código C21 del nivel 2 intenta acceder a los datos D11 del nivel 1."></div>
 </div>
+<p class="note">Aclaración: hay un caso sin control de privilegio. Un segmento de código <b>ajustable y legible</b> (C = 1, R = 1) se puede cargar en DS, ES, FS o GS desde cualquier nivel: como ese código ya se puede ejecutar desde niveles menos privilegiados, leerlo no revela nada nuevo. Probalo en el <a href="#verificador">verificador</a>.</p>
 <p class="note">Corrección al original: en la figura de accesos prohibidos, el código del nivel 2 estaba rotulado C<sub>11</sub>, como si fuera del nivel 1. Es C<sub>21</sub>; ya está corregido. Y la regla del texto ("CPL ≤ DPL") estaba incompleta: también cuenta el RPL.</p>
 </article>
 
@@ -367,9 +371,9 @@
 <tr><td>Puertas de interrupción y de trampa</td><td>386</td><td>En la IDT. <code>INT n</code> desde una aplicación exige CPL ≤ DPL de la puerta. Las interrupciones del hardware y las excepciones no revisan ese DPL.</td></tr>
 <tr><td>Puerta de tarea</td><td>386</td><td>Cambia de tarea entera (TSS). Casi no se usó; x86-64 la eliminó.</td></tr>
 <tr><td><code>SYSENTER</code> / <code>SYSEXIT</code></td><td>Pentium II</td><td>Entrada rápida al nivel 0. El destino está en registros MSR que solo el SO puede escribir.</td></tr>
-<tr><td><code>SYSCALL</code> / <code>SYSRET</code></td><td>AMD K6, x86-64</td><td>Lo mismo en 64 bits. Es lo que usa hoy Linux para las llamadas al sistema.</td></tr>
+<tr><td><code>SYSCALL</code> / <code>SYSRET</code></td><td>AMD K6 (1997), x86-64</td><td>Lo mismo en 64 bits. Es lo que usa hoy Linux para las llamadas al sistema.</td></tr>
 </table></div>
-<p class="note">Aclaración: en Linux de 32 bits, las llamadas al sistema clásicas usaban <code>INT 80h</code>, que es una puerta de trampa de la IDT con <b>DPL 3</b>: por eso una aplicación puede usarla. Casi todas las demás entradas de la IDT (fallo de página, temporizador, etc.) tienen DPL 0, y un <code>INT</code> a ellas desde el nivel 3 da #GP. Lo vas a ver en la <a href="#lab-puertas">práctica</a>.</p>
+<p class="note">Aclaración: en Linux de 32 bits, las llamadas al sistema clásicas usaban <code>INT 80h</code>, que es una puerta de la IDT con <b>DPL 3</b>: por eso una aplicación puede usarla. Durante años fue una puerta de trampa; desde 2016 Linux la define como puerta de interrupción, que además apaga las interrupciones al entrar. Casi todas las demás entradas de la IDT (fallo de página, temporizador, etc.) tienen DPL 0, y un <code>INT</code> a ellas desde el nivel 3 da #GP. Lo vas a ver en la <a href="#lab-puertas">práctica</a>.</p>
 </article>
 
 <article class="sub" id="verificador">
@@ -393,6 +397,7 @@
 <div class="txt">
 <p>La paginación tiene dos niveles: <b>usuario</b> y <b>supervisor</b>. Sus reglas se aplican <b>después</b> de las de la segmentación, sobre la dirección lineal ya calculada.</p>
 <p>El nivel con que se accede lo da el <b>CPL</b>: con CPL 3 el acceso es de usuario, y con CPL 0, 1 o 2, de supervisor.</p>
+<p class="note">Aclaración: hay una excepción. Cuando el propio procesador lee la GDT, la LDT, la IDT o el TSS (por ejemplo, al cargar un selector o al atender una interrupción), el acceso cuenta como de <b>supervisor</b> aunque el código tenga CPL 3. Así, esas tablas pueden estar en páginas con U/S = 0, protegidas de la aplicación, y el procesador igual las puede usar.</p>
 <ul class="list">
 <li>Con CPL 3 solo se llega a las páginas con <b>U/S = 1</b>, y solo se escribe si además <b>R/W = 1</b>.</li>
 <li>Con CPL 0, 1 o 2 se llega a todas. Si <b>WP = 1</b>, se respeta también el solo lectura.</li>
@@ -463,7 +468,7 @@
 <tr><td>Caches y TLB</td><td><code>INVD</code>, <code>WBINVD</code>, <code>INVLPG</code></td><td><code>INVD</code> descarta la cache sin escribirla: se perderían datos de todos.</td></tr>
 <tr><td>Registros del modelo</td><td><code>RDMSR</code>, <code>WRMSR</code></td><td>Configuran el procesador: por ejemplo, el destino de <code>SYSENTER</code>.</td></tr>
 <tr><td>Parada</td><td><code>HLT</code></td><td>Detiene el procesador hasta la próxima interrupción.</td></tr>
-<tr><td>Según CR4</td><td><code>RDPMC</code>, <code>RDTSC</code></td><td>Privilegiadas solo si el SO lo configura (bits PCE y TSD de CR4), para no dar relojes precisos a un atacante.</td></tr>
+<tr><td>Según CR4</td><td><code>RDPMC</code>, <code>RDTSC</code></td><td><code>RDPMC</code> (contadores de rendimiento) es privilegiada <b>por defecto</b>, y deja de serlo si el SO pone CR4.PCE = 1. <code>RDTSC</code> (contador de ciclos) es al revés: libre por defecto, y privilegiada si el SO pone CR4.TSD = 1, por ejemplo para no darle un reloj preciso a un atacante.</td></tr>
 </table></div>
 <p class="note">Corrección al original: el primer grupo decía que <code>POPF</code> y "<code>RET</code>, retorno de interrupción" son privilegiadas porque pueden modificar el IOPL. Ninguna de las dos es privilegiada: se pueden ejecutar en cualquier nivel, y simplemente no cambian el IOPL si CPL &gt; 0 (ver arriba). El retorno de interrupción es <code>IRET</code>, no <code>RET</code>. Y la "palabra de estado" del tercer grupo no es EFLAGS sino la MSW de CR0.</p>
 </article>
@@ -476,7 +481,7 @@
 <li>Permiten detectar si el programa corre en una máquina virtual, porque el hipervisor mueve esas tablas. Fue la técnica <i>Red Pill</i> (2004).</li>
 <li>Rompen la virtualización clásica: un SO invitado, corriendo sin privilegio, lee los valores reales del anfitrión en lugar de los suyos.</li>
 </ul>
-<p>Los procesadores recientes agregaron <b>UMIP</b> (<i>User-Mode Instruction Prevention</i>, bit 11 de CR4): con UMIP activo, esas instrucciones dan #GP si CPL &gt; 0. Linux lo activa desde la versión 4.15 y, para no romper programas viejos, <b>emula</b> SGDT, SIDT y SMSW devolviendo valores falsos.</p>
+<p>Los procesadores recientes agregaron <b>UMIP</b> (<i>User-Mode Instruction Prevention</i>, bit 11 de CR4): con UMIP activo, esas instrucciones dan #GP si CPL &gt; 0. Linux lo activa desde la versión 4.15 (2018) y, para no romper programas viejos, <b>emula</b> SGDT, SIDT y SMSW devolviendo valores falsos. Al principio las emulaba solo para programas de 32 bits; para los de 64 bits, desde la versión 5.4 (2019), a pedido de Wine, que corre programas de Windows que las usan. SLDT y STR no se emulan: dan <code>SIGSEGV</code>.</p>
 </article>
 
 <article class="sub" id="verificador-instr">
@@ -533,7 +538,6 @@ EFLAGS = 0x00000202  IOPL (bits 13-12) = 0  IF (bit 9) = 1</pre>
 <article class="sub" id="lab-instr">
 <h3>Paso 2 · Instrucciones privilegiadas y protegidas</h3>
 <pre class="code" data-lang="./proteccion instrucciones">Privilegiadas (exigen CPL = 0):
-  CLI (con IOPL = 0 es protegida)      SIGSEGV → excepción 13 (#GP), código de error 0
   HLT                                  SIGSEGV → excepción 13 (#GP), código de error 0
   MOV RAX, CR0                         SIGSEGV → excepción 13 (#GP), código de error 0
   MOV RAX, CR3                         SIGSEGV → excepción 13 (#GP), código de error 0
@@ -541,13 +545,14 @@ EFLAGS = 0x00000202  IOPL (bits 13-12) = 0  IF (bit 9) = 1</pre>
   WRMSR                                SIGSEGV → excepción 13 (#GP), código de error 0
 Protegidas por IOPL (CPL &lt;= IOPL):
   IN AL, 80h                           SIGSEGV → excepción 13 (#GP), código de error 0
+  CLI                                  SIGSEGV → excepción 13 (#GP), código de error 0
 No privilegiadas, pero sensibles:
   POPF con IOPL = 3 e IF = 0           IOPL 0→0, IF 1→1 ... se ejecutó
   SGDT (lee el GDTR)                   GDTR base 0xfffffffffffe0000 límite 0 ... se ejecutó</pre>
 <div class="scroll"><table class="t">
 <tr><th>Resultado</th><th>Qué pasó</th></tr>
 <tr><td>#GP en todas las privilegiadas</td><td>El procesador genera la excepción 13; el núcleo la atiende y, como vino del nivel 3, le manda <code>SIGSEGV</code> al proceso. Por eso un "segmentation fault" no siempre es un problema de memoria. El código de error 0 dice que la falla no se debe a un selector.</td></tr>
-<tr><td>#GP en IN</td><td>CPL 3 &gt; IOPL 0, y el mapa de bits de E/S del proceso no habilita el puerto 80h.</td></tr>
+<tr><td>#GP en IN y CLI</td><td>No son privilegiadas sino <b>protegidas</b>: fallan porque CPL 3 &gt; IOPL 0. A IN, además, el mapa de bits de E/S del proceso no le habilita el puerto 80h. Con IOPL = 3 (que Linux ya no permite dar) se podrían ejecutar desde el nivel 3, y las privilegiadas no.</td></tr>
 <tr><td>POPF sin efecto</td><td>Ni el IOPL ni IF cambiaron, y no hubo excepción: el procesador ignora en silencio los cambios que el CPL no permite.</td></tr>
 <tr><td>SGDT "funciona"</td><td>Con UMIP, SGDT dio #GP, pero Linux la emuló y devolvió una base falsa y límite 0. El núcleo lo registra: <code>sudo dmesg | grep umip</code> muestra "SGDT instruction cannot be used by applications".</td></tr>
 </table></div>

@@ -124,10 +124,10 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <tr><th>Propiedad</th><th>Qué aporta el procesador</th></tr>
 <tr><td>Integridad</td><td>Solo lectura, niveles de privilegio, instrucciones privilegiadas</td></tr>
 <tr><td>Confidencialidad</td><td>Cada tarea ve solo sus tablas; páginas de supervisor invisibles</td></tr>
-<tr><td>Disponibilidad</td><td>CLI y HLT reservadas: el temporizador siempre devuelve la CPU al SO</td></tr>
+<tr><td>Disponibilidad</td><td>CLI protegida: el temporizador siempre devuelve la CPU al SO</td></tr>
 <tr><td>Intrusiones</td><td>Cada intento prohibido es una excepción que el SO ve</td></tr>
 </table></div>
-<p class="note">Meltdown (2018): el hardware leía especulativamente páginas de supervisor antes de revisar U/S. La regla estaba bien; el atajo la salteaba. Solución en Linux: KPTI.</p>
+<p class="note">Meltdown (2018): U/S se revisaba, pero la excepción llegaba tarde; mientras, la ejecución especulativa usaba el dato y dejaba rastros medibles en la cache. Solución en Linux: KPTI.</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 47</p></div>
 </section>
@@ -139,9 +139,10 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <div class="scroll"><table class="t">
 <tr><th>Programa</th><th>Confianza</th><th>Privilegio</th></tr>
 <tr><td>Núcleo del SO, probado durante años</td><td>Alta</td><td>PL 0</td></tr>
-<tr><td>Servicios, controladores</td><td>Intermedia</td><td>Intermedio</td></tr>
+<tr><td>Servicios, controladores*</td><td>Intermedia</td><td>Intermedio</td></tr>
 <tr><td>Aplicaciones, programas en depuración</td><td>Baja</td><td>PL 3</td></tr>
 </table></div>
+<p class="note">* Propuesta de Intel. En Linux y Windows los controladores corren en el nivel 0: uno con errores tira todo el sistema.</p>
 <div class="grid2">
 <div class="card sm"><p class="tag">Mínimo privilegio</p><p>Cada programa, solo el privilegio justo para su trabajo.</p></div>
 <div class="card sm"><p class="tag">Escalada de privilegios</p><p>Un programa aprovecha un error para correr con más. Ej.: <i>Dirty COW</i> (2016), en el copy-on-write de Linux.</p></div>
@@ -238,7 +239,7 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <tr><td>Límite + G, D/B</td><td>Que el desplazamiento no se salga del segmento</td></tr>
 <tr><td>S + Tipo</td><td>Que el segmento se use para lo que es</td></tr>
 <tr><td>DPL</td><td>Que quien accede tenga privilegio suficiente</td></tr>
-<tr><td>P</td><td>Que el segmento esté en memoria</td></tr>
+<tr><td>P</td><td>Que el segmento esté en memoria (#NP, o #SS si es la pila)</td></tr>
 </table></div>
 <p class="note">El registro caché oculto guarda el límite ya escalado por G: 32 bits, no 20.</p>
 </div>
@@ -333,7 +334,7 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <div class="fitbox">
 <ul class="list">
 <li>Selectores <b>0000h a 0003h</b>: la entrada 0 de la GDT no se usa.</li>
-<li>Cargarlo en <b>CS</b> o <b>SS</b>: #GP.</li>
+<li>Cargarlo en <b>CS</b> o <b>SS</b>: #GP (en 64 bits, SS nulo se permite con CPL 0 a 2).</li>
 <li>En DS, ES, FS o GS se puede cargar, pero <b>usarlo</b> da #GP.</li>
 <li>Marca los registros que no se usan: un error salta enseguida.</li>
 <li>Al volver a un nivel menos privilegiado, el procesador carga el nulo en los registros que apuntaban a segmentos más privilegiados.</li>
@@ -383,6 +384,7 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <li>Datos del <b>mismo nivel</b> o de uno <b>menos privilegiado</b>.</li>
 <li>Escribir datos más privilegiados los <b>degradaría</b>.</li>
 <li>C<sub>11</sub> → D<sub>11</sub> y D<sub>31</sub>: sí. C<sub>21</sub> → D<sub>11</sub>: no.</li>
+<li>Excepción: código ajustable y legible, sin control.</li>
 </ul>
 <p class="note">Corrección: la figura rotulaba C<sub>11</sub> al código del nivel 2 (es C<sub>21</sub>). Y "CPL ≤ DPL" estaba incompleta: cuenta el RPL.</p>
 </div>
@@ -483,9 +485,9 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <tr><td>Interrupción / trampa</td><td>386</td><td>INT n exige CPL ≤ DPL de la puerta de la IDT</td></tr>
 <tr><td>Puerta de tarea</td><td>386</td><td>Cambia de TSS; eliminada en x86-64</td></tr>
 <tr><td>SYSENTER / SYSEXIT</td><td>Pentium II</td><td>Destino fijo en MSR</td></tr>
-<tr><td>SYSCALL / SYSRET</td><td>AMD K6, x86-64</td><td>Lo que usa hoy Linux</td></tr>
+<tr><td>SYSCALL / SYSRET</td><td>AMD K6 (1997), x86-64</td><td>Lo que usa hoy Linux</td></tr>
 </table></div>
-<p class="note">INT 80h (Linux de 32 bits) tiene DPL 3. Casi todas las demás entradas de la IDT tienen DPL 0: INT a ellas desde el nivel 3 da #GP.</p>
+<p class="note">INT 80h (Linux de 32 bits) es una puerta con DPL 3 (de trampa hasta 2016, hoy de interrupción). Casi todas las demás entradas de la IDT tienen DPL 0: INT a ellas desde el nivel 3 da #GP.</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 47</p></div>
 </section>
@@ -524,7 +526,7 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <li>Se aplica <b>después</b> de la segmentación.</li>
 <li>Lo decide el <b>CPL</b>: 3 es usuario; 0, 1 y 2, supervisor.</li>
 <li>CPL 3: solo páginas con <b>U/S = 1</b>; escribir si <b>R/W = 1</b>.</li>
-<li>Supervisor: todas; con <b>WP = 1</b> respeta el solo lectura.</li>
+<li>Supervisor: todas; con <b>WP = 1</b> respeta el solo lectura. Las lecturas que hace el procesador de GDT, IDT y TSS cuentan como supervisor.</li>
 <li>Entre PDE y PTE gana la <b>más restrictiva</b>. Si no: #PF.</li>
 </ul>
 <p class="note">Corrección: no importa en qué página está el código, sino el <b>CPL</b>. Y el bit es R/W, no "W/R".</p>
@@ -606,6 +608,7 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <tr><td>Caches y TLB</td><td><code>INVD</code> <code>WBINVD</code> <code>INVLPG</code></td></tr>
 <tr><td>Registros del modelo</td><td><code>RDMSR</code> <code>WRMSR</code></td></tr>
 <tr><td>Parada</td><td><code>HLT</code></td></tr>
+<tr><td>Contadores</td><td><code>RDPMC</code> (salvo CR4.PCE = 1), <code>RDTSC</code> (si CR4.TSD = 1)</td></tr>
 </table></div>
 <p class="note">Corrección: <code>POPF</code> y <code>IRET</code> no son privilegiadas (el original además decía <code>RET</code>). La "palabra de estado" es la MSW de CR0, no EFLAGS.</p>
 </div>
@@ -622,7 +625,7 @@ table.ins tr.ig td:nth-child(2){background:#F2F2A8}
 <li>Delatan una máquina virtual (<i>Red Pill</i>, 2004).</li>
 <li>Rompen la virtualización clásica.</li>
 </ul>
-<div class="card sm" style="margin-top:12px"><p class="tag">UMIP · CR4 bit 11</p><p>Con UMIP, dan #GP si CPL &gt; 0. Linux lo activa desde la 4.15 y emula SGDT, SIDT y SMSW con valores falsos.</p></div>
+<div class="card sm" style="margin-top:12px"><p class="tag">UMIP · CR4 bit 11</p><p>Con UMIP, dan #GP si CPL &gt; 0. Linux lo activa desde la 4.15 y emula SGDT, SIDT y SMSW con valores falsos (para 64 bits, desde la 5.4).</p></div>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 47</p></div>
 </section>
@@ -686,9 +689,10 @@ EFLAGS = 0x00000202  IOPL (bits 13-12) = 0  IF (bit 9) = 1</pre>
 <pre class="code" data-lang="./proteccion instrucciones" style="font-size:22px">  HLT                                  SIGSEGV → excepción 13 (#GP), código de error 0
   MOV RAX, CR0                         SIGSEGV → excepción 13 (#GP), código de error 0
   IN AL, 80h                           SIGSEGV → excepción 13 (#GP), código de error 0
+  CLI                                  SIGSEGV → excepción 13 (#GP), código de error 0
   POPF con IOPL = 3 e IF = 0           IOPL 0→0, IF 1→1 ... se ejecutó
   SGDT (lee el GDTR)                   GDTR base 0xfffffffffffe0000 límite 0 ... se ejecutó</pre>
-<p>#GP → <code>SIGSEGV</code>. POPF se ignora en silencio. SGDT da #GP por UMIP y Linux la emula (<code>dmesg | grep umip</code>).</p>
+<p>#GP → <code>SIGSEGV</code>. IN y CLI fallan por IOPL, no por ser privilegiadas. POPF se ignora en silencio. SGDT da #GP por UMIP y Linux la emula (<code>dmesg | grep umip</code>).</p>
 </div>
 <div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 47</p></div>
 </section>

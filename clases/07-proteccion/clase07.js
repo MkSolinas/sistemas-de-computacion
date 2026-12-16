@@ -19,11 +19,11 @@
   if (wp) {
     const lv = document.getElementById('priv-lv'), out = document.getElementById('priv-out'), exp = document.getElementById('priv-exp');
     const st = { op: 'datos', cpl: 3, rpl: 3, dpl: 3, gate: 3, c: false };
-    const EJ = { datos: { cpl: 1, rpl: 1, dpl: 3 }, pila: { cpl: 3, rpl: 3, dpl: 0 }, codigo: { cpl: 3, rpl: 3, dpl: 0, c: false }, puerta: { cpl: 3, rpl: 3, gate: 3, dpl: 0, c: false }, ret: { cpl: 0, rpl: 3, dpl: 3, c: false } };
+    const EJ = { datos: { cpl: 1, rpl: 1, dpl: 3, c: false }, pila: { cpl: 3, rpl: 3, dpl: 0 }, codigo: { cpl: 3, rpl: 3, dpl: 0, c: false }, puerta: { cpl: 3, rpl: 3, gate: 3, dpl: 0, c: false }, ret: { cpl: 0, rpl: 3, dpl: 3, c: false } };
     const run = () => {
       const { op, cpl, rpl, dpl, gate, c } = st;
       let h = grupo('cpl', 'CPL', st);
-      if (op === 'datos') h += grupo('rpl', 'RPL selector', st) + grupo('dpl', 'DPL datos', st);
+      if (op === 'datos') h += grupo('rpl', 'RPL selector', st) + grupo('dpl', 'DPL segmento', st) + grupo('c', 'Código ajustable legible', st, SINO);
       if (op === 'pila') h += grupo('rpl', 'RPL de SS', st) + grupo('dpl', 'DPL de SS', st);
       if (op === 'codigo') h += grupo('rpl', 'RPL selector', st) + grupo('dpl', 'DPL destino', st) + grupo('c', 'C ajustable', st, SINO);
       if (op === 'puerta') h += grupo('rpl', 'RPL selector', st) + grupo('gate', 'DPL puerta', st) + grupo('dpl', 'DPL destino', st) + grupo('c', 'C ajustable', st, SINO);
@@ -31,7 +31,10 @@
       lv.innerHTML = h; enganchar(lv, st, run);
       let ok, regla, cuenta, nuevo = cpl, pila = 'la misma', por;
       const epl = Math.max(cpl, rpl);
-      if (op === 'datos') {
+      if (op === 'datos' && c) {
+        regla = 'Sin control de privilegio'; cuenta = 'C = 1 y R = 1'; ok = true;
+        por = 'Caso especial: cargar en DS, ES, FS o GS un segmento de código ajustable y legible no revisa el privilegio. Tiene sentido: ese código ya se puede ejecutar desde cualquier nivel menos privilegiado, así que leerlo (por ejemplo, sus tablas de constantes) no revela nada nuevo.';
+      } else if (op === 'datos') {
         regla = 'máx(CPL, RPL) ≤ DPL'; cuenta = 'máx(' + cpl + ', ' + rpl + ') = ' + epl + (epl <= dpl ? ' ≤ ' : ' > ') + dpl; ok = epl <= dpl;
         por = ok ? 'El nivel efectivo (' + epl + ') es igual o más privilegiado que el de los datos (' + dpl + '). Se carga el registro de segmento y los accesos siguientes solo revisan límite y tipo.'
           : (cpl <= dpl ? 'El CPL alcanzaría, pero el RPL del selector (' + rpl + ') rebaja el privilegio: es lo que hace ARPL para que el núcleo no use punteros de la aplicación contra sí mismo.' : 'Código de nivel ' + cpl + ' intentando usar datos de nivel ' + dpl + ', más privilegiados: degradaría su seguridad.');
