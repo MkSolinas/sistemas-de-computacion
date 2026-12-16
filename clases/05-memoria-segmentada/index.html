@@ -40,6 +40,7 @@
     <li><a href="#protegido">III. Modo protegido</a></li>
     <li><a href="#descriptores">IV. Descriptores de segmento</a></li>
     <li><a href="#tablas">V. Tablas, selectores y modo plano</a></li>
+    <li><a href="#practica">VI. Manos a la obra en Linux</a></li>
     <li><a href="#cierre">Para llevarse</a></li>
     <li><a href="#biblio">Bibliografía</a></li>
   </ol>
@@ -382,6 +383,98 @@
 <div class="card"><p class="tag">32 bits</p><p>Linux y Windows cargan descriptores planos en la GDT: código y datos de núcleo con DPL 0, y de usuario con DPL 3. La segmentación solo sirve para separar los dos niveles de privilegio.</p></div>
 <div class="card"><p class="tag">64 bits (x86-64)</p><p>En modo largo el procesador <b>ignora</b> la base y el límite de CS, DS, ES y SS. Solo FS y GS conservan una base, que se usa para los datos propios de cada hilo.</p></div>
 </div>
+</article>
+</section>
+
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte VI</p><h2>Manos a la obra: la memoria de un proceso en Linux</h2><p class="chap-desc">Un procedimiento guiado para ver selectores, regiones y fallos de página en una máquina real.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p>Vamos a seguir a un proceso de usuario desde que arranca hasta que termina. Usamos <a href="ejercicios/matriz.c">matriz.c</a>: reserva una matriz de 4096 × 4096 enteros (<b>64 MB</b>) y la recorre cuatro veces, por filas o por columnas. Con el argumento <code>pausa</code> se detiene dos veces para que podamos mirarlo: después del <code>malloc</code> y después del recorrido.</p>
+<pre class="code" data-lang="bash">gcc -O0 -g -o matriz matriz.c
+./matriz f pausa          <span class="c"># por filas, con pausas</span>
+./matriz c                <span class="c"># por columnas, sin pausas</span></pre>
+<p>El programa imprime su <b>PID</b>, el tamaño de página (4096 bytes) y la dirección donde quedó la matriz. Herramientas: <code>htop</code>, <code>pmap</code>, <code>gdb</code>, <code>/usr/bin/time</code>, <code>perf</code> y <code>vmstat</code>. En Ubuntu o Debian: <code>sudo apt install htop gdb time linux-tools-common linux-tools-$(uname -r)</code>.</p>
+</article>
+
+<article class="sub" id="lab-htop">
+<h3>Paso 1 · htop: encontrar el proceso</h3>
+<ul class="list">
+<li>Abrí <code>htop</code> en otra terminal y apretá <b>F4</b> para filtrar por <code>matriz</code>. Ahí está el PID.</li>
+<li>En <b>F2 → Columns</b> agregá <b>MINFLT</b> y <b>MAJFLT</b> (fallos de página menores y mayores). Ya vienen <b>VIRT</b> (memoria virtual reservada) y <b>RES</b> (memoria física que realmente usa).</li>
+</ul>
+<div class="scroll"><table class="t">
+<tr><th>Momento</th><th>VIRT</th><th>RES</th><th>MINFLT</th></tr>
+<tr><td>Pausa 1: después del malloc</td><td>68 MB</td><td>1,7 MB</td><td>67</td></tr>
+<tr><td>Pausa 2: después del recorrido</td><td>68 MB</td><td>67 MB</td><td>32 835</td></tr>
+</table></div>
+<p class="note">El <code>malloc</code> agrandó el espacio <b>virtual</b> en 64 MB, pero no ocupó memoria física. Las páginas recién aparecen cuando el programa las toca, cada una con un fallo de página: es la <b>paginación por demanda</b>.</p>
+</article>
+
+<article class="sub" id="lab-maps">
+<h3>Paso 2 · pmap y /proc: el mapa virtual</h3>
+<p>Con el PID, <code>pmap -x PID</code> o <code>cat /proc/PID/maps</code> muestran las regiones del espacio virtual del proceso, con sus permisos. Un extracto real:</p>
+<pre class="code" data-lang="cat /proc/PID/maps (extracto)">555555555000-555555556000 r-xp  matriz      <span class="c">; código: leer y ejecutar</span>
+555555558000-555555559000 rw-p  matriz      <span class="c">; datos globales</span>
+555555559000-55555557a000 rw-p  [heap]      <span class="c">; malloc chicos</span>
+7ffff3bff000-7ffff7c00000 rw-p              <span class="c">; ¡la matriz! 64 MB anónimos</span>
+7ffff7c28000-7ffff7db1000 r-xp  libc.so.6   <span class="c">; código de la biblioteca C</span>
+7ffffffdb000-7ffffffff000 rw-p  [stack]     <span class="c">; la pila</span></pre>
+<ul class="list">
+<li>Código, datos, heap y pila aparecen como <b>regiones</b> separadas, con permisos distintos: es la misma idea de los segmentos, pero el SO la implementa con <b>páginas</b>.</li>
+<li>Todas las regiones empiezan y terminan en múltiplos de 1000h = <b>4 KB</b>: el tamaño de página.</li>
+<li>La matriz no está en <code>[heap]</code>: para bloques grandes, <code>malloc</code> pide una región nueva al SO con <code>mmap</code>.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-gdb">
+<h3>Paso 3 · gdb: los selectores de verdad</h3>
+<p>Con <code>gdb -p PID</code> (o corriendo el programa dentro de gdb) y <code>info registers cs ss ds es fs gs</code> vemos los registros de segmento de un proceso de usuario en Linux de 64 bits:</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Registro</th><th>Valor</th><th>Índice · TI · RPL</th><th>Qué es</th></tr>
+<tr><td>CS</td><td>0033h</td><td>6 · GDT · 3</td><td>Código de usuario, privilegio 3</td></tr>
+<tr><td>SS</td><td>002Bh</td><td>5 · GDT · 3</td><td>Datos y pila de usuario, privilegio 3</td></tr>
+<tr><td>DS, ES, GS</td><td>0000h</td><td>selector nulo</td><td>En modo de 64 bits no se usan para direccionar</td></tr>
+<tr><td>FS</td><td>base propia</td><td>—</td><td>Apunta a los datos de cada hilo (<code>fs_base</code>)</td></tr>
+</table></div>
+<p class="note">Probá 0033h y 002Bh en el decodificador de selectores de arriba. Todos los segmentos son planos: es el <b>modo plano</b> funcionando, con TI = 0 (no hay LDT) y RPL 3.</p>
+</article>
+
+<article class="sub" id="lab-time">
+<h3>Paso 4 · time -v: contar los fallos de página</h3>
+<p><code>/usr/bin/time -v ./matriz f</code> (el programa, no el <code>time</code> del shell) informa al terminar los fallos de página. Comparamos los dos recorridos:</p>
+<div class="scroll"><table class="t">
+<tr><th>Recorrido</th><th>Fallos menores</th><th>Fallos mayores</th><th>Tiempo</th></tr>
+<tr><td>Por filas</td><td>32 837</td><td>0 a 1</td><td>0,19 s</td></tr>
+<tr><td>Por columnas</td><td>32 836</td><td>0</td><td>1,0 s</td></tr>
+</table></div>
+<ul class="list">
+<li>64 MB son 16 384 páginas, pero hay el <b>doble</b> de fallos: la primera lectura de cada página mapea una página de ceros compartida, y la primera escritura provoca otro fallo para darle una página propia (<i>copy-on-write</i>).</li>
+<li>Los fallos son <b>menores</b>: se resuelven sin ir al disco. Uno <b>mayor</b> aparece cuando hay que leer del disco (un ejecutable, una biblioteca o el swap).</li>
+<li>Los dos recorridos tocan las mismas páginas, así que tienen los mismos fallos. Pero por columnas tarda <b>cinco veces más</b>. ¿Por qué? Lo responde el paso siguiente.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-perf">
+<h3>Paso 5 · perf: la TLB y la cache</h3>
+<pre class="code" data-lang="bash">perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz f
+perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz c</pre>
+<p>Los <code>page-faults</code> dan casi igual, pero por columnas se disparan los <b>fallos de TLB</b> y de <b>cache</b>: cada acceso salta 16 KB (una fila entera), cae en otra página y necesita otra traducción. Por filas, 1024 enteros seguidos comparten la misma página y la misma entrada de la TLB. Es el principio de localidad de la <a href="../04-memoria/index.html">Clase 04</a>, medido.</p>
+<p class="cap">perf necesita el paquete linux-tools del kernel y, a veces, permisos: <code>sudo sysctl kernel.perf_event_paranoid=1</code>. En una máquina virtual puede no tener acceso a los contadores de la TLB.</p>
+</article>
+
+<article class="sub" id="lab-vmstat">
+<h3>Paso 6 · vmstat: cuando la memoria no alcanza</h3>
+<p><code>vmstat 1</code> muestra una línea por segundo con el estado de todo el sistema. Las columnas que importan acá:</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Columna</th><th>Qué mide</th></tr>
+<tr><td>free</td><td>Memoria física libre</td></tr>
+<tr><td>swpd</td><td>Memoria que ya está en el área de intercambio (swap)</td></tr>
+<tr><td>si · so</td><td>Páginas que entran desde el swap (<i>swap in</i>) y salen hacia él (<i>swap out</i>) por segundo</td></tr>
+</table></div>
+<p>Si se agranda N hasta que la matriz no entre en la memoria física, <code>free</code> cae, <code>so</code> y <code>si</code> dejan de ser 0 y en htop crece <b>MAJFLT</b>: ahora sí hay fallos de página mayores, que van al disco y frenan todo.</p>
+<p class="note">Cuidado: forzar el swap puede dejar la máquina muy lenta un rato. Hacelo en una máquina virtual o con un límite: <code>systemd-run --user --scope -p MemoryMax=256M -p MemorySwapMax=1G ./matriz f</code>.</p>
 </article>
 </section>
 
