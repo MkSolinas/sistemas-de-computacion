@@ -52,7 +52,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
   <span class="vspacer"></span>
   <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
   <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
-  <span class="vcount" id="count">1 / 45</span>
+  <span class="vcount" id="count">1 / 46</span>
   <button class="vbtn" id="next" title="Siguiente (→)">›</button>
   <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
   <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
@@ -89,7 +89,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 46</p></div>
 </section>
 <section id="parte-organizacion" class="dark">
 <div class="topbar"></div>
@@ -99,7 +99,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h1>Organización de la memoria</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Antes de segmentar, hay que saber cómo se guardan y se leen los datos.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 46</p></div>
 </section>
 <section id="s-alineacion">
 <div class="topbar"></div>
@@ -107,10 +107,10 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h2>Bytes, palabras y alineación</h2>
 <div class="fitbox">
 <p>La memoria se organiza en <b>bytes</b>, <b>palabras</b> (2 bytes), <b>dobles palabras</b> (4) y <b>cuádruples palabras</b> (8). Además, el Pentium maneja dos estructuras mucho más grandes: <b>segmentos</b> y <b>páginas</b>.</p>
-<img class="fx" src="img/alineacion.png" style="max-height:600px;margin-top:20px" alt="Memoria de 32 bits dividida en cuatro grupos de 8 líneas, con un byte, una palabra, una doble palabra y una cuádruple palabra a partir de la dirección n. Si la doble palabra no empieza en una dirección múltiplo de 4, la transferencia se hace en dos ciclos.">
+<img class="fx" src="img/alineacion.png" style="max-height:560px;margin-top:20px" alt="Memoria de 32 bits dividida en cuatro grupos de 8 líneas, con un byte, una palabra, una doble palabra y una cuádruple palabra a partir de la dirección n. Si la doble palabra no empieza en una dirección múltiplo de 4, la transferencia se hace en dos ciclos."><p class="cap">Memoria de 32 bits, como en el 386 y el 486. El Pentium ya lee 8 bytes por ciclo.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 46</p></div>
 </section>
 <section id="s-struct">
 <div class="topbar"></div>
@@ -124,7 +124,8 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
   short s;  <span class="c">// 2 bytes</span>
 };</pre>
 <div style="flex:1"><p>Un dato está <b>alineado</b> si su dirección es múltiplo de su tamaño. El compilador agrega <b>relleno</b> (<i>padding</i>) para lograrlo.</p>
-<p class="note">Sin alinear ocupa 7 bytes, pero el <code>int</code> cruza una doble palabra: <b>dos accesos</b>. Reordenada, 8 bytes y todo alineado.</p></div>
+<p class="note">Sin alinear ocupa 7 bytes, pero el <code>int</code> cruza una doble palabra: con bus de 32 bits, <b>dos accesos</b>. Reordenada, 8 bytes y todo alineado.</p>
+<p style="font-size:24px">x86 no prohíbe el desalineado: lo hace más lento. En el Pentium (8 bytes por ciclo) la penalidad aparece al cruzar un límite de 8 bytes.</p></div>
 </div>
 <div class="mem">
 <div class="memrow"><span class="lbl">alineada</span><div class="bytes"><span class="c">c</span><span class="p">·</span><span class="p">·</span><span class="p">·</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="i">i</span><span class="s">s</span><span class="s">s</span><span class="p">·</span><span class="p">·</span></div><span class="sz">12 B</span></div>
@@ -134,7 +135,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 46</p></div>
 </section>
 <section id="s-seg-pag">
 <div class="topbar"></div>
@@ -143,16 +144,16 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div class="fitbox">
 <div class="scroll"><table class="t">
 <tr><th></th><th>Segmento</th><th>Página</th></tr>
-<tr><td>Tamaño</td><td>Variable, de 1 byte a 4 GB</td><td>Fijo: 4 KB o 4 MB</td></tr>
+<tr><td>Tamaño</td><td>Variable, de 1 byte a 4 GB</td><td>Fijo: 4 KB o 4 MB (con PAE: 4 KB o 2 MB)</td></tr>
 <tr><td>Qué contiene</td><td>Información de una misma clase: código, datos o pila</td><td>Un trozo cualquiera del espacio</td></tr>
 <tr><td>¿Está activo?</td><td><b>Siempre</b>: Intel basa el control de la memoria en la segmentación</td><td>Es <b>optativa</b>: la activa el programador de sistemas</td></tr>
 <tr><td>Para qué sirve</td><td>Protección y modularidad</td><td>Memoria virtual: bloques iguales entre disco y memoria</td></tr>
-<tr><td>Ejemplo clásico</td><td>DOS</td><td>UNIX</td></tr>
+<tr><td>Ejemplo clásico</td><td>Multics, OS/2 1.x (80286)</td><td>UNIX, Linux, Windows</td></tr>
 </table></div>
-<p class="note">No compiten: son <b>técnicas complementarias</b> de la gestión de la memoria virtual.</p>
+<p class="note">No compiten: son <b>técnicas complementarias</b>. DOS usa segmentos, pero los del modo real, que no protegen nada.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 46</p></div>
 </section>
 <section id="parte-real" class="dark">
 <div class="topbar"></div>
@@ -162,7 +163,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h1>Modo real</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Así arranca el procesador: como un 8086 muy rápido.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 46</p></div>
 </section>
 <section id="s-modo-real">
 <div class="topbar"></div>
@@ -171,14 +172,14 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div class="fitbox">
 <p>Al encenderse o tras un RESET, el Pentium arranca en <b>modo real</b>, por compatibilidad con el 8086.</p>
 <ul class="list">
-<li>Solo se usan las <b>20 líneas</b> bajas del bus de direcciones: <b>1 MB</b> direccionable.</li>
+<li>Solo se usan las <b>20 líneas</b> bajas del bus de direcciones (A0 a A19): <b>1 MB</b> direccionable… casi (ver A20).</li>
 <li>Solo hay <b>segmentación</b>, sin protección ni paginación. Segmentos de hasta <b>64 KB</b>.</li>
 <li>De <b>00000h a 003FFh</b> (el primer KB) está la <b>tabla de vectores de interrupción</b>: 256 vectores de 4 bytes.</li>
 </ul>
 <div class="chips" style="margin-top:28px"><span class="chip">AX BX CX DX SP BP SI DI · 16 bits</span><span class="chip">EAX … EDI · 32 bits</span><span class="chip">CS DS SS ES FS GS · segmento</span></div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 46</p></div>
 </section>
 <section id="s-base16">
 <div class="topbar"></div>
@@ -191,14 +192,31 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <li><b>Base</b>: el registro de segmento × 16 (en hexadecimal, un 0 a la derecha).</li>
 <li><b>Desplazamiento</b>: 16 bits.</li>
 </ul>
-<div class="calc" style="display:block;margin:28px 0"><div class="eq" style="font-size:34px">dir = RS × 16 + desplaz.</div></div>
+<div class="calc" style="display:block;margin:28px 0"><div class="eq" style="font-size:34px">física = RS × 16 + desplaz.</div></div>
 <p>CS:IP → próxima instrucción. DS → dato en curso. SS:SP → cima de la pila.</p>
+<p class="note" style="font-size:22px">Para Intel, la <b>dirección efectiva</b> es el <b>desplazamiento</b> (ej. BX + SI + 4), no el resultado de esta cuenta.</p>
 </div>
 <div style="flex:7 1 0"><img class="fx" src="img/modo-real.png" style="max-height:640px" alt="Mapa de 1 MB de memoria con tres segmentos de hasta 64 KB: código (CS × 16 + IP), datos (DS × 16 + desplazamiento) y pila (SS × 16 + SP)."></div>
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 46</p></div>
+</section>
+<section id="s-a20">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>¿Exactamente 1 MB? La línea A20</h2>
+<div class="fitbox">
+<div class="calc" style="display:block;margin:0 0 32px"><div class="eq" style="font-size:40px">FFFF:FFFF → FFFF0h + FFFFh = 10FFEFh</div></div>
+<ul class="list">
+<li>Casi <b>64 KB por encima de 1 MB</b>: hace falta una línea 21, <b>A20</b>.</li>
+<li>En el 8086 (20 líneas) la cuenta "daba la vuelta" a 0FFEFh, y había programas que dependían de eso.</li>
+<li>Desde la PC AT, una compuerta mantiene A20 en 0 al arrancar. Habilitada, de 100000h a 10FFEFh queda la <b>HMA</b>, usable desde modo real.</li>
+</ul>
+<p class="note">Antes de pasar a modo protegido, el cargador de arranque tiene que <b>habilitar A20</b>; si no, la memoria por encima de 1 MB queda con agujeros.</p>
+</div>
+
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 46</p></div>
 </section>
 <section id="parte-protegido" class="dark">
 <div class="topbar"></div>
@@ -208,7 +226,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h1>Modo protegido</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Tres espacios de direcciones y una unidad que traduce entre ellos.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 46</p></div>
 </section>
 <section id="s-real-vs-prot">
 <div class="topbar"></div>
@@ -227,7 +245,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <p class="note">El modo protegido nació en el 80286, para que varias tareas convivan en memoria sin pisarse.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 46</p></div>
 </section>
 <section id="s-espacios">
 <div class="topbar"></div>
@@ -241,9 +259,10 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <tr><td>Físico</td><td>32 bits</td><td>2<sup>32</sup> = 4 GB</td><td>La unidad de paginación, o igual a la lineal si está desactivada</td></tr>
 </table></div>
 <p class="note">Se llama <b>lineal</b> porque los segmentos ubicados en memoria tienen todas sus posiciones en orden consecutivo.</p>
+<p class="note">¿64 TB de verdad? 16 K segmentos de 4 GB, pero todos dentro de los <b>mismos 4 GB lineales</b>: solo se llega a 64 TB sacando y trayendo segmentos enteros del disco. Es un límite teórico.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 46</p></div>
 </section>
 <section id="s-log-lin-fis">
 <div class="topbar"></div>
@@ -254,18 +273,18 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <img class="fx" src="img/logica-lineal-fisica.png" style="margin-top:40px" alt="La dirección virtual de 46 bits entra a la unidad de segmentación, que produce una dirección lineal de 32 bits; la unidad de paginación la convierte en física de 32 bits. Si la paginación no está activada, la lineal va directo a memoria.">
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 46</p></div>
 </section>
 <section id="s-mmu">
 <div class="topbar"></div>
 <p class="eyebrow">Parte III · Modo protegido</p>
 <h2>La MMU</h2>
 <div class="fitbox">
-<p>La <b>MMU</b> traduce la dirección virtual a física. Si lo buscado no está en memoria física, genera una <b>excepción</b> que atiende el sistema operativo.</p>
+<p>La <b>MMU</b> traduce la dirección virtual a física. Si lo buscado no está en memoria física, el <b>procesador</b> genera una <b>excepción</b> y el sistema operativo la atiende.</p>
 <div style="display:flex;gap:64px;align-items:center;margin-top:24px"><div style="flex:1 1 0"><img class="fx" src="img/mmu.png" style="max-height:520px" alt="La dirección virtual de 46 bits entra a la MMU, que entrega una dirección física de 32 bits a la memoria física; ante una ausencia avisa al sistema operativo."></div><div style="flex:1 1 0"><img class="fx" src="img/mmu-tlb.png" style="max-height:560px" alt="Dentro del encapsulado de la CPU, la CPU entrega una dirección virtual a la MMU, que con la TLB produce la dirección física que viaja por el bus a la memoria."></div></div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 46</p></div>
 </section>
 <section id="s-dir-logica">
 <div class="topbar"></div>
@@ -276,7 +295,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <img class="fx" src="img/selector-desplazamiento.png" style="margin-top:28px;max-height:560px" alt="El registro de segmento aporta el selector (índice, TI y RPL) y un registro general el desplazamiento de 32 bits; 14 bits más 32 forman la dirección virtual de 46 bits.">
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 46</p></div>
 </section>
 <section id="s-unidades">
 <div class="topbar"></div>
@@ -289,7 +308,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </div>
 </div>
 <img src="img/unidades-mmu.png" style="position:absolute;top:44px;right:110px;height:916px;width:auto;max-width:900px;object-fit:contain;border:0;background:transparent" alt="La MMU contiene la unidad de segmentación, con la tabla de segmentos, y la unidad de paginación, con la tabla de páginas; ante un fallo, el sistema operativo transfiere desde el disco.">
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 46</p></div>
 </section>
 <section id="s-sin-pag">
 <div class="topbar"></div>
@@ -307,7 +326,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <p class="note">Segmentos de tamaño variable: difíciles de mover y de acomodar. Eso lo resuelve la paginación.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 46</p></div>
 </section>
 <section id="parte-descriptores" class="dark">
 <div class="topbar"></div>
@@ -317,7 +336,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h1>Descriptores de segmento</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Ocho bytes que dicen dónde está un segmento, cuánto mide y quién puede usarlo.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 46</p></div>
 </section>
 <section id="s-que-es-desc">
 <div class="topbar"></div>
@@ -334,7 +353,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div class="chips" style="margin-top:56px"><span class="chip">base · 32 bits</span><span class="chip">límite · 20 bits</span><span class="chip">atributos · 12 bits</span><span class="chip">= 64 bits = 8 bytes</span></div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 46</p></div>
 </section>
 <section id="s-formato">
 <div class="topbar"></div>
@@ -350,7 +369,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </table></div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 46</p></div>
 </section>
 <section id="s-granularidad">
 <div class="topbar"></div>
@@ -366,7 +385,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <p class="note">Límite FFFFFh con G = 1 → límite efectivo FFFFFFFFh: un segmento de <b>4 GB</b>. Es lo que usa el modo plano.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 46</p></div>
 </section>
 <section id="s-atributos">
 <div class="topbar"></div>
@@ -379,7 +398,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <tr><td>22</td><td>D/B</td><td>1: direcciones y operandos de 32 bits. 0: de 16 bits (80286)</td></tr>
 <tr><td>21</td><td>0</td><td>Reservado en IA-32. En x86-64 es L, código de 64 bits</td></tr>
 <tr><td>20</td><td>AVL</td><td>Disponible, libre para el sistema operativo</td></tr>
-<tr><td>15</td><td>P</td><td>Presente: 1 en memoria, 0 ausente (fallo de segmento)</td></tr>
+<tr><td>15</td><td>P</td><td>Presente: 1 en memoria, 0 ausente (excepción #NP al cargar el selector)</td></tr>
 <tr><td>14–13</td><td>DPL</td><td>Nivel de privilegio: 0 el núcleo (más alto) a 3 las aplicaciones</td></tr>
 <tr><td>12</td><td>S</td><td>1: normal (código, datos o pila). 0: de sistema (TSS, puertas, LDT)</td></tr>
 <tr><td>11–9</td><td>Tipo</td><td>Código, datos o pila, y qué accesos permite</td></tr>
@@ -387,7 +406,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </table></div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 46</p></div>
 </section>
 <section id="s-tipo">
 <div class="topbar"></div>
@@ -399,7 +418,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <p>Con S = 1, el bit <b>E</b> (ejecutable) decide qué significan los otros dos:</p>
 <ul class="list xs">
 <li><b>E = 1</b>, código: <b>C</b> ajustable (toma el privilegio de quien llama) y <b>R</b> legible. Nunca se escribe.</li>
-<li><b>E = 0</b>, datos: <b>ED</b> expansión decreciente (pila) y <b>W</b> escribible. Nunca se ejecuta.</li>
+<li><b>E = 0</b>, datos: <b>ED</b> expansión hacia abajo y <b>W</b> escribible. Nunca se ejecuta.</li>
 </ul>
 <img class="fx" src="img/campo-tipo.png" style="max-height:260px;margin-top:20px" alt="El campo TIPO: con E = 1 los otros dos bits son C y R; con E = 0 son ED y W.">
 </div>
@@ -408,18 +427,19 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <tr><th>E</th><th>C/ED</th><th>R/W</th><th>Segmento</th><th>Permite</th></tr>
 <tr><td>0</td><td>0</td><td>0</td><td>Datos</td><td>Solo lectura</td></tr>
 <tr><td>0</td><td>0</td><td>1</td><td>Datos</td><td>Lectura y escritura</td></tr>
-<tr><td>0</td><td>1</td><td>0</td><td>Pila</td><td>Solo lectura</td></tr>
-<tr><td>0</td><td>1</td><td>1</td><td>Pila</td><td>Lectura y escritura</td></tr>
+<tr><td>0</td><td>1</td><td>0</td><td>Datos ↓</td><td>Solo lectura</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>Datos ↓</td><td>Lectura y escritura</td></tr>
 <tr><td>1</td><td>0</td><td>0</td><td>Código</td><td>Solo ejecución</td></tr>
 <tr><td>1</td><td>0</td><td>1</td><td>Código</td><td>Ejecución y lectura</td></tr>
 <tr><td>1</td><td>1</td><td>0</td><td>Ajustable</td><td>Solo ejecución</td></tr>
 <tr><td>1</td><td>1</td><td>1</td><td>Ajustable</td><td>Ejecución y lectura</td></tr>
 </table></div>
+<p class="note" style="font-size:22px">↓ ED = 1 no es "la pila": cambia el control del límite (válido de límite + 1 al máximo). En modo plano, la pila es un segmento de datos normal.</p>
 </div>
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 46</p></div>
 </section>
 <section id="s-decodificador">
 <div class="topbar"></div>
@@ -433,7 +453,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 46</p></div>
 </section>
 <section id="parte-tablas" class="dark">
 <div class="topbar"></div>
@@ -443,7 +463,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h1>Tablas, selectores y modo plano</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Dónde viven los descriptores y cómo los encuentra el procesador.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 46</p></div>
 </section>
 <section id="s-reg-cache">
 <div class="topbar"></div>
@@ -463,7 +483,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 46</p></div>
 </section>
 <section id="s-gdt-ldt">
 <div class="topbar"></div>
@@ -472,23 +492,23 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div class="fitbox">
 <div class="grid2">
 <div class="card"><p class="tag">Área global · GDT</p><p>Segmentos comunes a todas las tareas. Hay <b>una sola</b>, apuntada por <b>GDTR</b>.</p></div>
-<div class="card"><p class="tag">Área local · LDT</p><p>Segmentos propios de cada tarea. <b>Una por tarea</b>; <b>LDTR</b> apunta a la activa.</p></div>
+<div class="card"><p class="tag">Área local · LDT</p><p>Segmentos propios de cada tarea. <b>Una por tarea</b>. La LDT es un segmento descrito <b>en la GDT</b>: <b>LDTR</b> guarda un <b>selector</b> a ese descriptor.</p></div>
 </div>
 <img class="fx" src="img/gdt-ldt.png" style="max-height:420px;margin-top:36px" alt="Cinco LDT, una por tarea; el LDTR apunta a la LDT de la tarea en curso y el GDTR a la GDT. Juntas forman el espacio virtual referenciado.">
 <p class="cap" style="text-align:center">Las tablas tienen que estar en memoria antes de pasar a modo protegido.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 46</p></div>
 </section>
 <section id="s-multitarea">
 <div class="topbar"></div>
 <p class="eyebrow">Parte V · Tablas, selectores y modo plano</p>
 <h2>Un ambiente multitarea</h2>
 <div class="fitbox">
-<p>Cada tarea tiene su LDT y todas comparten la GDT. Una <b>conmutación de tarea</b> cambia la LDT activa modificando el LDTR.</p>
+<p>Cada tarea tiene su LDT y todas comparten la GDT. Una <b>conmutación de tarea por hardware</b> (vía TSS) cambia la LDT activa recargando el LDTR. Linux y Windows no la usan: cambian de tarea por software.</p>
 </div>
 <img src="img/multitarea.png" style="position:absolute;left:128px;top:410px;width:1664px;height:560px;object-fit:contain;border:0;background:transparent" alt="Tres tareas y el área global, con anillos de privilegio de PL=0 en el centro a PL=3 en el borde; cada tarea tiene sus segmentos en su LDT y la GDT tiene los globales. El primer descriptor de la GDT es nulo.">
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 46</p></div>
 </section>
 <section id="s-estructura">
 <div class="topbar"></div>
@@ -503,11 +523,11 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div class="card"><p class="big">16 K</p><p>descriptores a la vez, entre GDT y LDT activa</p></div>
 </div>
 </div>
-<div style="flex:5 1 0"><img class="fx" src="img/tabla-descriptores.png" style="max-height:640px" alt="Una GDT o LDT de hasta 64 KB con descriptores de 64 bits; el GDTR o LDTR apunta al descriptor 0."></div>
+<div style="flex:5 1 0"><img class="fx" src="img/tabla-descriptores.png" style="max-height:640px" alt="Una GDT o LDT de hasta 64 KB con descriptores de 64 bits; el GDTR (o la base oculta del LDTR) da el comienzo, el descriptor 0."></div>
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 46</p></div>
 </section>
 <section id="s-selector">
 <div class="topbar"></div>
@@ -523,7 +543,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <p class="note">× 8 = agregar 3 ceros a la derecha: los 13 bits del índice se vuelven una posición de 16 bits.</p>
 </div>
 <img src="img/selector-ti.png" style="position:absolute;top:200px;right:110px;height:740px;width:auto;max-width:860px;object-fit:contain;border:0;background:transparent" alt="El índice del selector se multiplica por 8 y apunta a un descriptor; con TI = 1 en la LDTn y con TI = 0 en la GDT, apuntadas por LDTR y GDTR; el RPL es el privilegio del peticionario.">
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 46</p></div>
 </section>
 <section id="s-sel-widget">
 <div class="topbar"></div>
@@ -538,7 +558,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <p class="note">La entrada 0 de la GDT es el <b>selector nulo</b>: se puede cargar en DS, ES, FS o GS sin error, pero usarlo provoca una excepción.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 46</p></div>
 </section>
 <section id="s-dir-lineal">
 <div class="topbar"></div>
@@ -549,7 +569,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <img class="fx" src="img/direccion-lineal.png" style="max-height:620px;margin-top:20px" alt="El índice del selector elige un descriptor en la GDT o LDT; su base de 32 bits se suma al desplazamiento de 32 bits y da la posición accedida dentro del segmento, que no puede superar el límite.">
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 46</p></div>
 </section>
 <section id="s-modo-plano">
 <div class="topbar"></div>
@@ -559,14 +579,15 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <div style="display:flex;gap:48px;align-items:center">
 <div style="flex:3 1 0">
 <p>La segmentación <b>no se puede desactivar</b>, pero se la puede neutralizar: todos los registros de segmento apuntan a descriptores de <b>base 0</b> y <b>límite FFFFFFFFh</b>.</p>
-<p>Queda un único segmento de 4 GB: el desplazamiento ya es la dirección lineal. Encima se activa la <b>paginación</b>.</p>
+<p>Todo se superpone en 4 GB: el desplazamiento ya es la dirección lineal. Encima se activa la <b>paginación</b>.</p>
+<p style="font-size:24px">La figura simplifica: CS necesita un descriptor de <b>código</b> y SS/DS uno de <b>datos</b>. Linux usa cuatro: código y datos, de núcleo y de usuario.</p>
 </div>
 <div style="flex:7 1 0"><img class="fx" src="img/modo-plano.png" style="max-height:560px" alt="Modo plano: los seis registros de segmento tienen base 0000 0000h y límite FFFFFh en sus registros caché ocultos, y todos cubren el espacio lineal de 4 GB."></div>
 </div>
 <p class="note">No confundir con el <b>modo irreal</b>: pasar a modo protegido, cargar un límite de 4 GB y volver a modo real. El registro caché oculto conserva el límite y se direcciona más allá de 1 MB.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 46</p></div>
 </section>
 <section id="s-hoy" class="dark">
 <div class="topbar"></div>
@@ -580,7 +601,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 46</p></div>
 </section>
 <section id="parte-practica" class="dark">
 <div class="topbar"></div>
@@ -590,7 +611,7 @@ table.tc td:nth-child(-n+3),table.tc th:nth-child(-n+3){text-align:center;font-f
 <h1>Manos a la obra en Linux</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Seguimos a un proceso real: selectores, regiones y fallos de página.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 46</p></div>
 </section>
 <section id="s-lab-prog">
 <div class="topbar"></div>
@@ -617,7 +638,7 @@ matriz de 64 MB en 0x7f82aabff010
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 46</p></div>
 </section>
 <section id="s-lab-htop">
 <div class="topbar"></div>
@@ -636,7 +657,7 @@ matriz de 64 MB en 0x7f82aabff010
 <p class="note">malloc reserva espacio <b>virtual</b>. Las páginas físicas llegan al tocarlas, con un fallo cada una: <b>paginación por demanda</b>.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 46</p></div>
 </section>
 <section id="s-lab-maps">
 <div class="topbar"></div>
@@ -655,7 +676,7 @@ matriz de 64 MB en 0x7f82aabff010
 </ul>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 46</p></div>
 </section>
 <section id="s-lab-gdb">
 <div class="topbar"></div>
@@ -673,7 +694,7 @@ matriz de 64 MB en 0x7f82aabff010
 <p class="note">Modo plano en acción: segmentos planos de la GDT, sin LDT y con RPL 3. Probalos en el decodificador de selectores.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 46</p></div>
 </section>
 <section id="s-lab-time">
 <div class="topbar"></div>
@@ -693,7 +714,7 @@ matriz de 64 MB en 0x7f82aabff010
 </ul>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 46</p></div>
 </section>
 <section id="s-lab-perf">
 <div class="topbar"></div>
@@ -709,7 +730,7 @@ perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz c</pre>
 <p class="note">Los page-faults dan casi igual: la diferencia es la localidad de la Clase 04. perf puede necesitar <code>kernel.perf_event_paranoid=1</code>.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 46</p></div>
 </section>
 <section id="s-lab-vmstat">
 <div class="topbar"></div>
@@ -727,7 +748,7 @@ perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz c</pre>
 <p class="note">Forzar el swap puede trabar la máquina: hacelo en una VM o con <code>systemd-run --user --scope -p MemoryMax=256M</code>.</p>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 46</p></div>
 </section>
 <section id="s-cierre" class="dark">
 <div class="topbar"></div>
@@ -744,7 +765,7 @@ perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz c</pre>
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 46</p></div>
 </section>
 <section id="s-biblio">
 <div class="topbar"></div>
@@ -756,7 +777,7 @@ perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz c</pre>
 </div>
 </div>
 
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 46</p></div>
 </section>
 <section id="gracias" class="dark">
 <div class="topbar"></div>
@@ -765,7 +786,7 @@ perf stat -e page-faults,dTLB-load-misses,cache-misses ./matriz c</pre>
 <h1>Gracias..!!</h1>
 <p class="lead">¿Preguntas?</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 45</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>46 / 46</p></div>
 </section>
 </div>
 </main>

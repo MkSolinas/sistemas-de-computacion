@@ -22,12 +22,12 @@
       const base = (bits(16, 24) | (bits(56, 8) << 24)) >>> 0;
       const type = bits(40, 4), S = bits(44, 1), DPL = bits(45, 2), P = bits(47, 1);
       const AVL = bits(52, 1), L = bits(53, 1), DB = bits(54, 1), G = bits(55, 1);
-      const eff = G ? (limit * 4096 + 4095) : limit;
+      const eff = G ? (limit * 4096 + 4095) : limit;   // (para expansión hacia abajo, ver nota en la tabla TIPO)
       const E = (type >> 3) & 1, b2 = (type >> 2) & 1, b1 = (type >> 1) & 1, A = type & 1;
       let tdesc;
       if (!S) tdesc = 'De sistema (TSS, puerta o LDT)';
       else if (E) tdesc = (b2 ? 'Código ajustable' : 'Código') + ', ' + (b1 ? 'ejecución y lectura' : 'solo ejecución');
-      else tdesc = (b2 ? 'Pila (crece hacia abajo)' : 'Datos') + ', ' + (b1 ? 'lectura y escritura' : 'solo lectura');
+      else tdesc = (b2 ? 'Datos, expansión hacia abajo' : 'Datos') + ', ' + (b1 ? 'lectura y escritura' : 'solo lectura');
       out.innerHTML =
         f('Base', H(base, 8) + 'h', 'dónde empieza el segmento', true) +
         f('Límite', H(limit, 5) + 'h', 'los 20 bits del descriptor') +
