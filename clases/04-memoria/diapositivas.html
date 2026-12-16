@@ -30,7 +30,7 @@
   <span class="vspacer"></span>
   <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
   <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
-  <span class="vcount" id="count">1 / 30</span>
+  <span class="vcount" id="count">1 / 41</span>
   <button class="vbtn" id="next" title="Siguiente (→)">›</button>
   <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
   <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
@@ -66,7 +66,7 @@
 <div class="step"><p class="n">5</p><p>Entender la <b>TLB</b>, cómo cache, tabla de páginas y TLB trabajan juntas, y cómo se protege un proceso de otro.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 41</p></div>
 </section>
 <section id="parte-cache" class="dark">
 <div class="topbar"></div>
@@ -76,7 +76,7 @@
 <h1>La cache y la jerarquía de memoria</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una memoria chica y veloz que guarda lo que el procesador va a volver a pedir.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 41</p></div>
 </section>
 <section id="s-localidad">
 <div class="topbar"></div>
@@ -94,7 +94,7 @@
        <span class="c">; SUB1 recorre una cadena carácter por carácter</span></pre>
 <p class="note">Conclusión: si lo que se repite se guarda en una memoria chica y muy rápida, los tiempos de espera quedan limitados solo a las partes menos repetitivas, que pueden vivir en una memoria más lenta y barata.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 41</p></div>
 </section>
 <section id="s-jerarquia">
 <div class="topbar"></div>
@@ -116,7 +116,25 @@
 <div style="flex:1 1 230px"><img src="img/jerarquia.png" style="display:block;height:auto;width:auto;max-height:420px;max-width:100%;margin:0 auto;border:0;background:transparent" alt="Pirámide de la jerarquía de memoria: del vértice (Nivel 1, cerca de la CPU, más rápido) hacia la base (Nivel n, más grande y lento); la distancia a la CPU en tiempo de acceso crece hacia abajo y el tamaño de cada nivel crece hacia la base."></div>
 </div>
 <div class="chips" style="margin-top:16px"><span class="chip">hit (acierto): el dato está en la cache</span><span class="chip">miss (fallo): no está, hay que traerlo</span><span class="chip">hit time: cuánto tarda un acierto</span><span class="chip">miss penalty: cuánto cuesta un fallo</span><span class="chip">bloque: la unidad que se copia</span></div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 41</p></div>
+</section>
+<section id="s-niveles">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
+<h2>Velocidad, tamaño y costo</h2>
+<div class="fitbox">
+<p>Cuanto más cerca del procesador, más <b>rápido</b>, más <b>chico</b> y más <b>caro</b> por bit. Y entre dos niveles, los datos viajan de a <b>bloques</b>.</p><div style="display:flex;gap:56px;align-items:center;justify-content:center"><div style="flex:3 1 0"><img src="img/jerarquia-niveles.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:560px;margin:0 auto;border:0;background:transparent" alt="Niveles de la jerarquía de memoria: del más rápido, chico y caro (SRAM) al más lento, grande y barato (disco magnético o flash)."></div><div style="flex:2 1 0"><img src="img/jerarquia-transferencia.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:560px;margin:0 auto;border:0;background:transparent" alt="Entre el procesador, un nivel superior y uno inferior, los datos se transfieren de a bloques."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 41</p></div>
+</section>
+<section id="s-antes-despues">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
+<h2>Un fallo, antes y después</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:1 1 0"><p>La cache guarda X<sub>1</sub> a X<sub>n−1</sub>. El procesador pide X<sub>n</sub>, que <b>no está</b>: es un <b>fallo</b>.</p><p>Se trae X<sub>n</sub> desde la memoria y se ubica en la cache. La próxima vez, será un <b>acierto</b>.</p><p class="note">Quedan dos preguntas: <b>¿cómo sabemos</b> si un dato está? y <b>¿dónde lo buscamos?</b></p></div><div style="flex:1 1 0"><div style="display:flex;gap:36px;align-items:flex-end"><div style="flex:1"><img src="img/cache-antes.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:600px;margin:0 auto;border:0;background:transparent" alt="Cache antes de la referencia a Xn: contiene X1 a Xn-1."><p class="cap" style="text-align:center">antes</p></div><div style="flex:1"><img src="img/cache-despues.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:600px;margin:0 auto;border:0;background:transparent" alt="Cache después de la referencia a Xn: el fallo trajo Xn a la cache."><p class="cap" style="text-align:center">después</p></div></div></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 41</p></div>
 </section>
 <section id="s-directa">
 <div class="topbar"></div>
@@ -135,7 +153,16 @@
 └─────────────┴──────────┘
  bits altos      bits bajos → elige la entrada de la cache</pre>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 41</p></div>
+</section>
+<section id="s-mapeo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
+<h2>Correspondencia directa, en un dibujo</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:5 1 0"><p>Una cache de <b>8 bloques</b> usa los <b>3 bits bajos</b> de la dirección como índice.</p><ul class="list"><li>00001, 01001, 10001 y 11001 terminan en <b>001</b>: van todas al bloque 001.</li><li>00101, 01101, 10101 y 11101 terminan en <b>101</b>: van al bloque 101.</li></ul><p class="note">Por eso hace falta la <b>etiqueta</b>: dice cuál de ellas está guardada.</p></div><div style="flex:6 1 0"><img src="img/cache-mapeo-directo.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:680px;margin:0 auto;border:0;background:transparent" alt="Cache de correspondencia directa de 8 bloques: las direcciones de memoria terminadas en 001 van al bloque 001 y las terminadas en 101 al bloque 101."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 41</p></div>
 </section>
 <section id="s-cache-hw">
 <div class="topbar"></div>
@@ -156,7 +183,7 @@
 <div style="flex:1 1 340px"><img src="img/cache-directa.png" style="display:block;width:100%;height:auto;max-height:780px;margin:0;border:0;background:transparent" alt="Cache de correspondencia directa: el índice elige la fila, la etiqueta se compara y, junto con el bit de validez, decide el acierto; la entrada entrega el dato."></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 41</p></div>
 </section>
 <section id="s-simulador">
 <div class="topbar"></div>
@@ -176,7 +203,34 @@
 </div>
 <p>Fijate dos cosas: las primeras referencias siempre fallan porque la cache arranca vacía (fallos <i>obligatorios</i>), y la referencia a la dirección 18 <b>reemplaza</b> a la 26 porque ambas caen en el índice 2. Esa es la limitación de la correspondencia directa: no hay elección, cada bloque tiene un solo lugar.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 41</p></div>
+</section>
+<section id="s-secuencia">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
+<h2>La secuencia del libro</h2>
+<div class="fitbox">
+<p>Las nueve referencias del simulador, como las presenta el libro: dirección en decimal y binario, acierto o fallo, y el bloque asignado (dirección mód 8).</p><img src="img/cache-secuencia.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:560px;margin:0 auto;border:0;background:transparent" alt="Tabla de la secuencia de referencias 22, 26, 22, 26, 16, 3, 16, 18, 16: dirección binaria, acierto o fallo y bloque de cache asignado.">
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 41</p></div>
+</section>
+<section id="s-estados-ab">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
+<h2>La cache, referencia por referencia</h2>
+<div class="fitbox">
+<p>a) Al encenderse, todos los bits de validez están en <b>N</b>. b) El fallo de <b>10110</b> ocupa el índice 110.</p><img src="img/cache-estados-ab.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:560px;margin:0 auto;border:0;background:transparent" alt="Estado de la cache: a) inicial tras el encendido, b) tras el fallo de la dirección 10110.">
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 41</p></div>
+</section>
+<section id="s-estados-cf">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
+<h2>La cache, referencia por referencia <span style="opacity:.55">(cont.)</span></h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:1 1 0"><p>c) a f) Fallos de 11010, 10000, 00011 y 10010.</p><p class="note">En f) la dirección <b>10010</b> reemplaza a 11010: las dos caen en el índice <b>010</b>.</p></div><div style="flex:3 1 0"><img src="img/cache-estados-cf.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:700px;margin:0 auto;border:0;background:transparent" alt="Estado de la cache tras los fallos de 11010, 10000, 00011 y 10010; la última reemplaza el contenido del índice 010."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 41</p></div>
 </section>
 <section id="s-tamano">
 <div class="topbar"></div>
@@ -192,17 +246,17 @@
 <p>Cuando se habla del <b>tamaño</b> de una cache, por convención se cuenta solo el espacio de <b>datos</b>, sin las etiquetas ni los bits de validez. Una cache "de 4 KiB" guarda 4 KiB de datos, más el <i>overhead</i> de etiquetas.</p>
 <p class="note">Agrandar el bloque ayuda… hasta cierto punto. Si el bloque es demasiado grande para la capacidad de la cache, entran pocos bloques, se pisan entre sí y la <b>tasa de fallos vuelve a subir</b>. Hay un tamaño de bloque óptimo para cada cache.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 41</p></div>
 </section>
 <section id="s-tamano-2">
 <div class="topbar"></div>
 <p class="eyebrow">Parte I · La cache y la jerarquía de memoria</p>
 <h2>El tamaño de la cache y del bloque <span style="opacity:.55">(cont.)</span></h2>
 <div class="fitbox">
-<div class="fig"><img src="img/cache-fallos.svg" alt="Gráfico de la frecuencia de fallos según el tamaño de bloque, con una curva por cada capacidad de cache; las cachés chicas empeoran con bloques grandes."></div>
+<img src="img/cache-fallos.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:600px;margin:0 auto;border:0;background:transparent" alt="Gráfico de la frecuencia de fallos según el tamaño de bloque, con una curva por cada capacidad de cache (4K, 16K, 64K y 256K).">
 <p class="cap">Cada curva es una cache de distinta capacidad. Con bloques muy grandes, las cachés chicas empeoran. Datos de Hennessy y Patterson.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 41</p></div>
 </section>
 <section id="s-miss">
 <div class="topbar"></div>
@@ -216,7 +270,7 @@
 </div>
 <p class="note">Las cachés modernas aciertan más del <b>95 %</b> de las veces. Por eso la cache es un ejemplo de <i>predicción</i>: apuesta a que el dato está arriba y, cuando se equivoca, lo trae de abajo.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 41</p></div>
 </section>
 <section id="parte-escrituras" class="dark">
 <div class="topbar"></div>
@@ -226,7 +280,7 @@
 <h1>Escrituras en la cache</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Leer es fácil; escribir obliga a decidir cuándo actualizar la memoria.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 41</p></div>
 </section>
 <section id="s-coherencia">
 <div class="topbar"></div>
@@ -239,7 +293,7 @@
 <div class="card"><p class="tag">Write-back</p><h3>Escritura retardada</h3><p>La escritura va <b>solo a la cache</b>. El bloque modificado se vuelca a memoria recién <b>cuando se lo reemplaza</b>. Es más rápido si hay muchas escrituras, pero más complejo de implementar.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 41</p></div>
 </section>
 <section id="s-write-buffer">
 <div class="topbar"></div>
@@ -254,7 +308,7 @@
 </ul>
 <p class="note">Si el ritmo de escrituras del procesador supera de forma sostenida al de la memoria, ningún tamaño de búfer alcanza. Por eso los búferes ayudan sobre todo con <b>ráfagas</b> de escritura, y se los hace de varias entradas.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 41</p></div>
 </section>
 <section id="s-fallo-escritura">
 <div class="topbar"></div>
@@ -268,7 +322,16 @@
 </div>
 <p>En una cache write-back, el store necesita <b>dos ciclos</b> (uno para verificar el acierto y otro para escribir) o un búfer de almacenamiento que permita hacerlo en uno con segmentación: no se puede sobrescribir a ciegas, porque el valor anterior todavía no se copió al nivel de abajo.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 41</p></div>
+</section>
+<section id="s-fallo-escritura-2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Escrituras en la cache</p>
+<h2>Fallo de escritura, paso a paso</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:1 1 0"><p><b>Reserva de escritura</b> (<i>write allocate</i>): en un fallo, primero se asigna el bloque en la cache y después se escribe.</p><p><b>Asignación sin escritura</b> (<i>no-write allocate</i>): en un fallo se escribe directo en el nivel de abajo, sin pasar por la cache.</p></div><div style="flex:1 1 0"><div style="display:flex;gap:48px;align-items:flex-end;justify-content:center"><div style="flex:3"><img src="img/escritura-reserva.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:640px;margin:0 auto;border:0;background:transparent" alt="Diagrama de flujo de una escritura con reserva de escritura: en un fallo se asigna el bloque en la cache antes de escribir."><p class="cap" style="text-align:center">reserva</p></div><div style="flex:2"><img src="img/escritura-sin-asignacion.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:640px;margin:0 auto;border:0;background:transparent" alt="Diagrama de flujo de una escritura con asignación sin escritura: en un fallo se escribe directo en el almacenamiento de origen."><p class="cap" style="text-align:center">sin asignación</p></div></div></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 41</p></div>
 </section>
 <section id="parte-virtual" class="dark">
 <div class="topbar"></div>
@@ -278,7 +341,7 @@
 <h1>Memoria virtual</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">La misma idea de la cache, un nivel más abajo: la memoria principal como cache del disco.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 41</p></div>
 </section>
 <section id="s-que-es">
 <div class="topbar"></div>
@@ -292,7 +355,16 @@
 </div>
 <p class="note">A más de 50 años de su invención, hoy la justificación principal es la primera: <b>la protección entre procesos</b>.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 41</p></div>
+</section>
+<section id="s-traduccion">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Memoria virtual</p>
+<h2>Direcciones virtuales, físicas y de disco</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:2 1 0"><p>El programa usa <b>direcciones virtuales</b>.</p><p>Una <b>conversión</b> las lleva a <b>direcciones físicas</b> de la memoria principal o, si la página no está cargada, a <b>direcciones de disco</b>.</p></div><div style="flex:3 1 0"><img src="img/vm-traduccion.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:680px;margin:0 auto;border:0;background:transparent" alt="Direcciones virtuales que la conversión de direcciones lleva a direcciones físicas o a direcciones de disco."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 41</p></div>
 </section>
 <section id="s-paginas">
 <div class="topbar"></div>
@@ -315,24 +387,26 @@
    a página física          de la página (no cambia)</pre>
 <p>El desplazamiento no se traduce: su cantidad de bits fija el <b>tamaño de página</b> (12 bits → 4 KiB). Como puede haber <b>más páginas virtuales que físicas</b>, nace la ilusión de una memoria más grande que la real. La memoria virtual también da <b>reubicación</b>: el SO carga el programa en cualquier conjunto de páginas libres, sin necesitar un bloque contiguo.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 41</p></div>
+</section>
+<section id="s-mapeo-vf">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Memoria virtual</p>
+<h2>De dirección virtual a dirección física</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:2 1 0"><ul class="list"><li>El <b>número de página virtual</b> (bits 31 a 12) pasa por la <b>conversión</b> y sale como número de página física.</li><li>El <b>desplazamiento</b> (bits 11 a 0) pasa <b>sin cambios</b>: elige el byte dentro de la página.</li><li>12 bits de desplazamiento → páginas de <b>4 KiB</b>.</li></ul></div><div style="flex:3 1 0"><img src="img/vm-mapeo.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:620px;margin:0 auto;border:0;background:transparent" alt="Dirección virtual de 32 bits (número de página virtual y desplazamiento) convertida en dirección física (número de página física y desplazamiento)."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 41</p></div>
 </section>
 <section id="s-tabla">
 <div class="topbar"></div>
 <p class="eyebrow">Parte III · Memoria virtual</p>
 <h2>La tabla de páginas</h2>
 <div class="fitbox">
-<p>¿Dónde está cada página? En una <b>tabla de páginas</b>, que vive en la memoria principal y se <b>indexa por el número de página virtual</b>. Un registro del hardware apunta a su comienzo, y <b>cada proceso tiene la suya</b>.</p>
-<pre class="code" data-lang="traducción con la tabla de páginas">nº de página virtual ──► [ registro de tabla + índice ]
-                                      │
-                           ┌──────────▼───────────┐
-                           │  V │  nº página física │
-                           └──────────────────────┘
-   V = 1  →  la página está en memoria: se usa su nº de página física
-   V = 0  →  la página no está presente  →  FALLO DE PÁGINA</pre>
-<p>Como la tabla tiene una entrada para <b>cada</b> página virtual posible, no hace falta etiqueta: el índice ya identifica la página. La dirección física final es el <b>número de página física</b> (de la tabla) seguido del <b>desplazamiento</b> (que viene sin cambios de la dirección virtual).</p>
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:1 1 0"><p>¿Dónde está cada página? En una <b>tabla de páginas</b>, que vive en la memoria principal y se <b>indexa por el número de página virtual</b>. Un registro del hardware apunta a su comienzo, y <b>cada proceso tiene la suya</b>.</p>
+<p>Como la tabla tiene una entrada para <b>cada</b> página virtual posible, no hace falta etiqueta: el índice ya identifica la página. La dirección física final es el <b>número de página física</b> (de la tabla) seguido del <b>desplazamiento</b> (que viene sin cambios de la dirección virtual).</p></div><div style="flex:1 1 0"><img src="img/vm-tabla-paginas.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:700px;margin:0 auto;border:0;background:transparent" alt="Traducción con la tabla de páginas: el registro de tabla de páginas y el número de página virtual seleccionan la entrada; si es válida da el número de página física."></div></div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 41</p></div>
 </section>
 <section id="s-page-fault">
 <div class="topbar"></div>
@@ -347,7 +421,16 @@
 </ul>
 <p>Varias decisiones de diseño nacen de ese alto costo: páginas <b>grandes</b> (4 a 64 KiB) para amortizar el acceso, emplazamiento <b>totalmente asociativo</b> (una página puede ir a cualquier marco) y <b>write-back</b> en vez de write-through, porque escribir al disco en cada store sería imposible.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 41</p></div>
+</section>
+<section id="s-memoria-disco">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Memoria virtual</p>
+<h2>¿En memoria o en disco?</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:2 1 0"><p>La tabla de páginas dice, para cada página virtual, dónde está:</p><ul class="list"><li><b>Válido = 1</b>: en una página de la memoria física.</li><li><b>Válido = 0</b>: en el disco. Usarla provoca un <b>fallo de página</b>.</li></ul></div><div style="flex:3 1 0"><img src="img/vm-memoria-disco.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:680px;margin:0 auto;border:0;background:transparent" alt="Tabla de páginas: las entradas válidas apuntan a memoria física y las no válidas al almacenamiento en disco."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 41</p></div>
 </section>
 <section id="s-tablas-grandes">
 <div class="topbar"></div>
@@ -363,7 +446,7 @@
 </div>
 <p class="note">También se pueden <b>paginar las propias tablas de páginas</b>, dejándolas residir en el espacio virtual. Funciona por las mismas ideas de la memoria virtual, cuidando de anclar en memoria física las tablas críticas para no caer en fallos de página infinitos.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 41</p></div>
 </section>
 <section id="parte-tlb" class="dark">
 <div class="topbar"></div>
@@ -373,23 +456,17 @@
 <h1>La TLB y todo junto</h1>
 <p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una cache de traducciones para no leer la tabla de páginas en cada acceso.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 41</p></div>
 </section>
 <section id="s-que-es-tlb">
 <div class="topbar"></div>
 <p class="eyebrow">Parte IV · La TLB y todo junto</p>
 <h2>El problema y la TLB</h2>
 <div class="fitbox">
-<p>La tabla de páginas vive en memoria, así que <b>cada acceso costaría el doble</b>: uno para traducir (leer la tabla) y otro para el dato. La solución, otra vez, es la localidad: los procesadores incluyen una cache especial que guarda las <b>traducciones usadas recientemente</b>, la <b>TLB</b> (<i>Translation-Lookaside Buffer</i>).</p>
-<div class="fig" style="max-width:560px"><pre class="code" data-lang="TLB: una cache de la tabla de páginas">nº pág. virtual ─► ┌──────────────────────────────┐
-                   │  TLB (16–512 entradas)       │
-                   │  V · nº pág. física · bits   │
-                   └──────────────┬───────────────┘
-                     acierto ─────┘  → dirección física directa
-                     fallo ──────────► se consulta la tabla de páginas</pre></div>
-<p>Es como anotar en un papelito la ubicación de los libros que ya buscamos en el fichero de la biblioteca, en vez de revisar el fichero entero cada vez. Cada entrada de la TLB lleva, además de la traducción, bits de <b>validez</b>, <b>consistencia</b> (si la página fue modificada) y <b>referencia</b> (para el reemplazo).</p>
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:1 1 0"><p>La tabla de páginas vive en memoria, así que <b>cada acceso costaría el doble</b>: uno para traducir (leer la tabla) y otro para el dato. La solución, otra vez, es la localidad: los procesadores incluyen una cache especial que guarda las <b>traducciones usadas recientemente</b>, la <b>TLB</b> (<i>Translation-Lookaside Buffer</i>).</p>
+<p>Es como anotar en un papelito la ubicación de los libros que ya buscamos en el fichero de la biblioteca, en vez de revisar el fichero entero cada vez. Cada entrada de la TLB lleva, además de la traducción, bits de <b>validez</b>, <b>consistencia</b> (si la página fue modificada) y <b>referencia</b> (para el reemplazo).</p></div><div style="flex:1 1 0"><img src="img/vm-tlb.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:700px;margin:0 auto;border:0;background:transparent" alt="La TLB como cache de la tabla de páginas: guarda traducciones con bits de validez, consistencia y referencia; la tabla de páginas apunta a memoria física o a disco."></div></div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 41</p></div>
 </section>
 <section id="s-tlb-miss">
 <div class="topbar"></div>
@@ -403,7 +480,7 @@
 </div>
 <p class="note">Como la TLB tiene muchas menos entradas que páginas hay en memoria, los <b>fallos de TLB son más frecuentes</b> que los fallos de página. Valores típicos: acierto en 0,5–1 ciclo, penalización de 10–100 ciclos, tasa de fallos ~0,01.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 41</p></div>
 </section>
 <section id="s-integracion">
 <div class="topbar"></div>
@@ -417,7 +494,16 @@
 </div>
 <p>En un acceso, primero se busca en la TLB; si hay acierto, se arma la dirección física y se va a la cache. Una misma referencia puede combinar fallo de TLB, de página y de cache, pero no todas las combinaciones son posibles (por ejemplo, no puede haber acierto de cache si hubo fallo de página).</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 41</p></div>
+</section>
+<section id="s-tlb-cache">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La TLB y todo junto</p>
+<h2>TLB y cache, en el hardware</h2>
+<div class="fitbox">
+<div style="display:flex;gap:40px;align-items:center"><div style="flex:2 1 0"><ul class="list"><li>La <b>TLB</b> recibe el número de página virtual y entrega el número de página física.</li><li>Con el desplazamiento se arma la <b>dirección física</b>.</li><li>La dirección física se parte en <b>etiqueta</b>, <b>índice</b> y <b>desplazamiento</b> para buscar en la <b>cache</b>.</li></ul></div><div style="flex:3 1 0"><img src="img/vm-tlb-cache.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:720px;margin:0 auto;border:0;background:transparent" alt="Integración de TLB y cache: la dirección virtual se traduce en la TLB y la dirección física se divide en etiqueta, índice y desplazamiento para acceder a la cache."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 41</p></div>
 </section>
 <section id="s-flujo-rw">
 <div class="topbar"></div>
@@ -437,7 +523,7 @@
 <div style="flex:1 1 340px"><img src="img/vm-flujo.png" style="display:block;width:100%;height:auto;max-height:780px;margin:0;border:0;background:transparent" alt="Diagrama de flujo del procesamiento de una lectura o escritura a través de la TLB y la cache de datos, con sus decisiones de acierto o fallo y las excepciones de fallo de TLB y de protección de escritura."></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 41</p></div>
 </section>
 <section id="s-proteccion" class="dark">
 <div class="topbar"></div>
@@ -454,7 +540,7 @@
 <p>Para todo esto el hardware debe ofrecer al menos <b>dos modos</b> (usuario y supervisor), estado que el usuario puede leer pero no escribir (el puntero de la tabla de páginas, la TLB), y un mecanismo para pasar de usuario a supervisor y volver: una <b>llamada al sistema</b> (una instrucción especial que salta a código del SO) y su retorno.</p>
 <p class="note">Al cambiar de proceso, con TLB hay que limpiar las entradas del proceso anterior (para protegerlo y para cargar las del nuevo). Si eso fuera muy frecuente y costoso, se amplía la dirección virtual con un <b>identificador de proceso</b> para no vaciar la TLB en cada cambio.</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 41</p></div>
 </section>
 <section id="s-cierre" class="dark">
 <div class="topbar"></div>
@@ -470,7 +556,7 @@
 <div class="card"><p class="tag">Protección</p><p>Espacios de direcciones separados, tablas en el espacio del SO y bits de acceso: así se aíslan los procesos entre sí.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 41</p></div>
 </section>
 <section id="s-biblio">
 <div class="topbar"></div>
@@ -482,7 +568,7 @@
 <div class="card sm"><p class="tag">Patterson &amp; Hennessy (2011)</p><p>D. A. Patterson, J. L. Hennessy. <b>Estructura y diseño de computadores: la interfaz software/hardware</b>, 4.ª ed. en español. Reverté, 2011.</p></div>
 </div>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 41</p></div>
 </section>
 <section id="gracias" class="dark">
 <div class="topbar"></div>
@@ -491,7 +577,7 @@
 <h1>Gracias..!!</h1>
 <p class="lead">¿Preguntas?</p>
 </div>
-<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 30</p></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 41</p></div>
 </section>
 </div>
 </main>

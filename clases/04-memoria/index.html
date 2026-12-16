@@ -92,6 +92,14 @@
 <div style="flex:1 1 230px"><img src="img/jerarquia.png" style="display:block;height:auto;width:auto;max-height:420px;max-width:100%;margin:0 auto;border:0;background:transparent" alt="Pirámide de la jerarquía de memoria: del vértice (Nivel 1, cerca de la CPU, más rápido) hacia la base (Nivel n, más grande y lento); la distancia a la CPU en tiempo de acceso crece hacia abajo y el tamaño de cada nivel crece hacia la base."></div>
 </div>
 <div class="chips" style="margin-top:16px"><span class="chip">hit (acierto): el dato está en la cache</span><span class="chip">miss (fallo): no está, hay que traerlo</span><span class="chip">hit time: cuánto tarda un acierto</span><span class="chip">miss penalty: cuánto cuesta un fallo</span><span class="chip">bloque: la unidad que se copia</span></div>
+<div style="margin:22px 0 8px"><div style="display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-end"><div style="flex:1 1 260px"><img src="img/jerarquia-niveles.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:360px;margin:0 auto;border:0;background:transparent" alt="Niveles de la jerarquía de memoria: del más rápido, chico y caro (SRAM) al más lento, grande y barato (disco magnético o flash)."></div><div style="flex:1 1 260px"><img src="img/jerarquia-transferencia.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:360px;margin:0 auto;border:0;background:transparent" alt="Entre el procesador, un nivel superior y uno inferior, los datos se transfieren de a bloques."></div></div><p class="cap">Izquierda: cada nivel, más lento, más grande y más barato por bit que el anterior. Derecha: los datos se mueven de a bloques, y solo entre dos niveles adyacentes.</p></div>
+</article>
+
+<article class="sub" id="antes-despues">
+<h3>Un fallo, antes y después</h3>
+<p>Antes de entrar en detalles, la idea más simple. La cache tiene guardadas las palabras X<sub>1</sub> a X<sub>n−1</sub>, y el procesador pide X<sub>n</sub>, que <b>no está</b>: es un fallo. Se trae X<sub>n</sub> desde la memoria y se ubica en la cache. La próxima vez que se pida, será un acierto.</p>
+<div style="margin:22px 0 8px"><div style="display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-end"><div style="flex:1 1 260px"><img src="img/cache-antes.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:420px;margin:0 auto;border:0;background:transparent" alt="Cache antes de la referencia a Xn: contiene X1 a Xn-1."></div><div style="flex:1 1 260px"><img src="img/cache-despues.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:420px;margin:0 auto;border:0;background:transparent" alt="Cache después de la referencia a Xn: el fallo trajo Xn a la cache."></div></div><p class="cap">Izquierda: la cache antes de la referencia a X<sub>n</sub>. Derecha: después, con X<sub>n</sub> ya cargada (Hennessy y Patterson).</p></div>
+<p>Esto deja dos preguntas abiertas, que responde la sección siguiente: <b>¿cómo sabemos si un dato está en la cache?</b> y, si está, <b>¿dónde lo buscamos?</b></p>
 </article>
 
 <article class="sub" id="directa">
@@ -102,6 +110,7 @@
 </div>
 <p>Si la cache tiene una cantidad de bloques que es potencia de 2, ese módulo son simplemente los <b>bits bajos</b> de la dirección. Una cache de 8 bloques (2³) usa los <b>3 bits más bajos</b> como <b>índice</b>.</p>
 <p>Pero muchas direcciones distintas caen en el mismo índice. Para saber <i>cuál</i> está guardada, cada entrada lleva una <b>etiqueta</b> (<i>tag</i>) con los bits altos de la dirección, y un <b>bit de validez</b> que indica si la entrada tiene información útil (al prender la máquina está en 0).</p>
+<div style="margin:22px 0 8px"><img src="img/cache-mapeo-directo.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:480px;margin:0 auto;border:0;background:transparent" alt="Cache de correspondencia directa de 8 bloques: las direcciones de memoria terminadas en 001 van al bloque 001 y las terminadas en 101 al bloque 101."><p class="cap">Una cache de 8 bloques: las direcciones de memoria que terminan en 001 (00001, 01001, 10001, 11001) comparten el bloque 001, y las que terminan en 101, el bloque 101.</p></div>
 <div class="legend"><span><i style="background:var(--green)"></i> entrada tocada en la última referencia</span></div>
 <pre class="code" data-lang="una dirección se parte así">┌─────────────┬──────────┐
 │   etiqueta  │  índice  │   (en bloques de 1 palabra, sin offset)
@@ -140,6 +149,10 @@
 <p class="note" id="cache-exp"></p>
 </div>
 <p>Fijate dos cosas: las primeras referencias siempre fallan porque la cache arranca vacía (fallos <i>obligatorios</i>), y la referencia a la dirección 18 <b>reemplaza</b> a la 26 porque ambas caen en el índice 2. Esa es la limitación de la correspondencia directa: no hay elección, cada bloque tiene un solo lugar.</p>
+<p>La misma secuencia, como la presenta el libro: primero la tabla con cada referencia, y después el estado de la cache tras cada fallo.</p>
+<div style="margin:22px 0 8px"><img src="img/cache-secuencia.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:380px;margin:0 auto;border:0;background:transparent" alt="Tabla de la secuencia de referencias 22, 26, 22, 26, 16, 3, 16, 18, 16: dirección binaria, acierto o fallo y bloque de cache asignado."><p class="cap">Las nueve referencias: dirección en decimal y en binario, acierto o fallo, y el bloque asignado (dirección mód 8).</p></div>
+<div style="margin:22px 0 8px"><img src="img/cache-estados-ab.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:360px;margin:0 auto;border:0;background:transparent" alt="Estado de la cache: a) inicial tras el encendido, b) tras el fallo de la dirección 10110."><p class="cap">a) La cache al encenderse, con todos los bits de validez en N. b) Después del fallo de 10110: se ocupa el índice 110.</p></div>
+<div style="margin:22px 0 8px"><img src="img/cache-estados-cf.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:620px;margin:0 auto;border:0;background:transparent" alt="Estado de la cache tras los fallos de 11010, 10000, 00011 y 10010; la última reemplaza el contenido del índice 010."><p class="cap">c) a f) Después de los fallos de 11010, 10000, 00011 y 10010. En f) la dirección 10010 reemplaza a 11010 en el índice 010.</p></div>
 </article>
 
 <article class="sub" id="tamano">
@@ -153,7 +166,7 @@
 <p>Cuando se habla del <b>tamaño</b> de una cache, por convención se cuenta solo el espacio de <b>datos</b>, sin las etiquetas ni los bits de validez. Una cache "de 4 KiB" guarda 4 KiB de datos, más el <i>overhead</i> de etiquetas.</p>
 <p class="note">Agrandar el bloque ayuda… hasta cierto punto. Si el bloque es demasiado grande para la capacidad de la cache, entran pocos bloques, se pisan entre sí y la <b>tasa de fallos vuelve a subir</b>. Hay un tamaño de bloque óptimo para cada cache.</p>
 <!--slide-->
-<div class="fig"><img src="img/cache-fallos.svg" alt="Gráfico de la frecuencia de fallos según el tamaño de bloque, con una curva por cada capacidad de cache; las cachés chicas empeoran con bloques grandes."></div>
+<div style="margin:22px 0 8px"><img src="img/cache-fallos.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:440px;margin:0 auto;border:0;background:transparent" alt="Gráfico de la frecuencia de fallos según el tamaño de bloque, con una curva por cada capacidad de cache (4K, 16K, 64K y 256K)."></div>
 <p class="cap">Cada curva es una cache de distinta capacidad. Con bloques muy grandes, las cachés chicas empeoran. Datos de Hennessy y Patterson.</p>
 </article>
 
@@ -198,6 +211,7 @@
 <div class="card"><p class="tag">Write allocate</p><h4>Reserva de escritura</h4><p>Se trae el bloque de memoria a la cache y recién ahí se sobrescribe la palabra. Es la más común.</p></div>
 <div class="card"><p class="tag">No-write allocate</p><h4>Asignación sin escritura</h4><p>Se actualiza la memoria pero <b>no</b> se trae el bloque a la cache. Útil cuando el programa escribe bloques enteros, como cuando el SO pone en cero una página.</p></div>
 </div>
+<div style="margin:22px 0 8px"><div style="display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-end"><div style="flex:1 1 260px"><img src="img/escritura-reserva.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:520px;margin:0 auto;border:0;background:transparent" alt="Diagrama de flujo de una escritura con reserva de escritura: en un fallo se asigna el bloque en la cache antes de escribir."></div><div style="flex:1 1 260px"><img src="img/escritura-sin-asignacion.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:520px;margin:0 auto;border:0;background:transparent" alt="Diagrama de flujo de una escritura con asignación sin escritura: en un fallo se escribe directo en el almacenamiento de origen."></div></div><p class="cap">Izquierda: reserva de escritura (<i>write allocate</i>), en un fallo primero se asigna el bloque en la cache. Derecha: asignación sin escritura (<i>no-write allocate</i>), en un fallo se escribe directo abajo.</p></div>
 <p>En una cache write-back, el store necesita <b>dos ciclos</b> (uno para verificar el acierto y otro para escribir) o un búfer de almacenamiento que permita hacerlo en uno con segmentación: no se puede sobrescribir a ciegas, porque el valor anterior todavía no se copió al nivel de abajo.</p>
 </article>
 </section>
@@ -213,6 +227,8 @@
 <div class="card"><p class="tag">Más memoria de la que hay</p><p>Que un programa pueda ser <b>más grande que la memoria física</b>. Antes, si un programa no entraba, el programador tenía que partirlo a mano.</p></div>
 </div>
 <p class="note">A más de 50 años de su invención, hoy la justificación principal es la primera: <b>la protección entre procesos</b>.</p>
+<p>La idea en un dibujo: el programa usa <b>direcciones virtuales</b>, y una conversión las lleva a <b>direcciones físicas</b> de la memoria principal o, si la página no está cargada, a <b>direcciones de disco</b>.</p>
+<div style="margin:22px 0 8px"><img src="img/vm-traduccion.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:460px;margin:0 auto;border:0;background:transparent" alt="Direcciones virtuales que la conversión de direcciones lleva a direcciones físicas o a direcciones de disco."><p class="cap">La memoria virtualmente direccionada, con páginas asignadas a la memoria principal o al disco (Hennessy y Patterson).</p></div>
 </article>
 
 <article class="sub" id="paginas">
@@ -225,25 +241,16 @@
 <tr><td>Dirección</td><td>Dirección virtual → se traduce a dirección física</td></tr>
 </table></div>
 <p>El procesador genera una <b>dirección virtual</b> que, con ayuda de hardware y software, se traduce a una <b>dirección física</b> real. La dirección virtual se parte en dos:</p>
-<pre class="code" data-lang="dirección virtual (ej. 32 bits, páginas de 4 KiB)">┌────────────────────────┬───────────────────────┐
-│   número de página     │   desplazamiento      │
-│      (20 bits)         │      (12 bits)        │
-└────────────────────────┴───────────────────────┘
-   se traduce               elige el byte dentro
-   a página física          de la página (no cambia)</pre>
+<div style="margin:22px 0 8px"><img src="img/vm-mapeo.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:380px;margin:0 auto;border:0;background:transparent" alt="Dirección virtual de 32 bits (número de página virtual y desplazamiento) convertida en dirección física (número de página física y desplazamiento)."><p class="cap">Mapeo de dirección virtual a física: el número de página virtual (bits 31 a 12) se convierte; el desplazamiento (bits 11 a 0) pasa igual.</p></div>
+
 <p>El desplazamiento no se traduce: su cantidad de bits fija el <b>tamaño de página</b> (12 bits → 4 KiB). Como puede haber <b>más páginas virtuales que físicas</b>, nace la ilusión de una memoria más grande que la real. La memoria virtual también da <b>reubicación</b>: el SO carga el programa en cualquier conjunto de páginas libres, sin necesitar un bloque contiguo.</p>
 </article>
 
 <article class="sub" id="tabla">
 <h3>La tabla de páginas</h3>
 <p>¿Dónde está cada página? En una <b>tabla de páginas</b>, que vive en la memoria principal y se <b>indexa por el número de página virtual</b>. Un registro del hardware apunta a su comienzo, y <b>cada proceso tiene la suya</b>.</p>
-<pre class="code" data-lang="traducción con la tabla de páginas">nº de página virtual ──► [ registro de tabla + índice ]
-                                      │
-                           ┌──────────▼───────────┐
-                           │  V │  nº página física │
-                           └──────────────────────┘
-   V = 1  →  la página está en memoria: se usa su nº de página física
-   V = 0  →  la página no está presente  →  FALLO DE PÁGINA</pre>
+<div style="margin:22px 0 8px"><img src="img/vm-tabla-paginas.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:560px;margin:0 auto;border:0;background:transparent" alt="Traducción con la tabla de páginas: el registro de tabla de páginas y el número de página virtual seleccionan la entrada; si es válida da el número de página física."><p class="cap">El registro de tabla de páginas apunta al comienzo de la tabla; los 20 bits de página virtual eligen la entrada. Si el bit de validez es 1, se toman los 18 bits de página física; si es 0, la página no está en memoria.</p></div>
+
 <p>Como la tabla tiene una entrada para <b>cada</b> página virtual posible, no hace falta etiqueta: el índice ya identifica la página. La dirección física final es el <b>número de página física</b> (de la tabla) seguido del <b>desplazamiento</b> (que viene sin cambios de la dirección virtual).</p>
 </article>
 
@@ -256,6 +263,7 @@
 <li>Escribir la página reemplazada al swap si fue modificada, y traer la página pedida.</li>
 </ul>
 <p>Varias decisiones de diseño nacen de ese alto costo: páginas <b>grandes</b> (4 a 64 KiB) para amortizar el acceso, emplazamiento <b>totalmente asociativo</b> (una página puede ir a cualquier marco) y <b>write-back</b> en vez de write-through, porque escribir al disco en cada store sería imposible.</p>
+<div style="margin:22px 0 8px"><img src="img/vm-memoria-disco.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:500px;margin:0 auto;border:0;background:transparent" alt="Tabla de páginas: las entradas válidas apuntan a memoria física y las no válidas al almacenamiento en disco."><p class="cap">La tabla de páginas indica, para cada página virtual, si está en memoria física (válido = 1) o en el disco (válido = 0).</p></div>
 </article>
 
 <article class="sub" id="tablas-grandes">
@@ -277,12 +285,8 @@
 <article class="sub" id="que-es-tlb">
 <h3>El problema y la TLB</h3>
 <p>La tabla de páginas vive en memoria, así que <b>cada acceso costaría el doble</b>: uno para traducir (leer la tabla) y otro para el dato. La solución, otra vez, es la localidad: los procesadores incluyen una cache especial que guarda las <b>traducciones usadas recientemente</b>, la <b>TLB</b> (<i>Translation-Lookaside Buffer</i>).</p>
-<div class="fig" style="max-width:560px"><pre class="code" data-lang="TLB: una cache de la tabla de páginas">nº pág. virtual ─► ┌──────────────────────────────┐
-                   │  TLB (16–512 entradas)       │
-                   │  V · nº pág. física · bits   │
-                   └──────────────┬───────────────┘
-                     acierto ─────┘  → dirección física directa
-                     fallo ──────────► se consulta la tabla de páginas</pre></div>
+<div style="margin:22px 0 8px"><img src="img/vm-tlb.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:520px;margin:0 auto;border:0;background:transparent" alt="La TLB como cache de la tabla de páginas: guarda traducciones con bits de validez, consistencia y referencia; la tabla de páginas apunta a memoria física o a disco."><p class="cap">La TLB actúa como una cache de la tabla de páginas, solo para las entradas que apuntan a páginas físicas.</p></div>
+
 <p>Es como anotar en un papelito la ubicación de los libros que ya buscamos en el fichero de la biblioteca, en vez de revisar el fichero entero cada vez. Cada entrada de la TLB lleva, además de la traducción, bits de <b>validez</b>, <b>consistencia</b> (si la página fue modificada) y <b>referencia</b> (para el reemplazo).</p>
 </article>
 
@@ -304,6 +308,7 @@
 <div class="card"><p class="tag">Peor caso</p><p>Se falla en los <b>tres</b>: fallo de TLB, fallo de página y fallo de cache. Hay que ir al disco (millones de ciclos) y el SO cambia de proceso mientras tanto.</p></div>
 </div>
 <p>En un acceso, primero se busca en la TLB; si hay acierto, se arma la dirección física y se va a la cache. Una misma referencia puede combinar fallo de TLB, de página y de cache, pero no todas las combinaciones son posibles (por ejemplo, no puede haber acierto de cache si hubo fallo de página).</p>
+<div style="margin:22px 0 8px"><img src="img/vm-tlb-cache.png" style="display:block;width:100%;object-fit:contain;height:auto;max-height:640px;margin:0 auto;border:0;background:transparent" alt="Integración de TLB y cache: la dirección virtual se traduce en la TLB y la dirección física se divide en etiqueta, índice y desplazamiento para acceder a la cache."><p class="cap">TLB y cache trabajando juntas: la TLB da el número de página física; la dirección física se parte en etiqueta, índice y desplazamiento para buscar en la cache (Hennessy y Patterson).</p></div>
 </article>
 
 <article class="sub" id="flujo-rw">
