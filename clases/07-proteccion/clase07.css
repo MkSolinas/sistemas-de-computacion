@@ -1,0 +1,43 @@
+/* Componentes propios de la clase 07 (artículo) */
+.fx{display:block;width:100%;object-fit:contain;height:auto;margin:0 auto;border:0;background:transparent}
+.figx{margin:22px 0 8px}
+.side{display:flex;flex-wrap:wrap;gap:28px;align-items:center;margin:0 0 12px}
+.side>.txt{flex:1 1 320px}
+.side>.pic{flex:1.3 1 360px}
+.side>.pic.narrow{flex:0 1 300px}
+.steps.one{grid-template-columns:1fr}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+/* Doble palabra alta del descriptor, con los campos de protección resaltados */
+.desc{display:grid;grid-template-columns:8fr 1fr 1fr 1fr 1fr 4fr 1fr 2fr 1fr 4fr 8fr;border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;margin:10px 0 14px}
+.desc>span{text-align:center;padding:8px 2px;font-weight:700;font-size:13px;border-right:1px solid var(--ink);min-width:0;overflow:hidden}
+.desc>span:last-child{border-right:0}
+.desc small{display:block;font-size:10px;font-weight:400;color:var(--mute)}
+.desc .b{background:#E4ECD9;color:var(--mute)}.desc .z{background:#EEE}.desc .k{background:#B9D7F0}.desc .k.p{background:#F2F23A}
+/* Widgets */
+.widget .ctrl{flex-wrap:wrap}
+.widget button.sel{background:var(--yellow)}
+.lv{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 14px}
+.lv .g{display:flex;align-items:center;gap:6px}
+.lv .g .k{font:12px 'Silkscreen',monospace;color:var(--dgreen);min-width:6.5em}
+.lv .g button{min-width:2.2em;padding:4px 8px;box-shadow:2px 2px 0 var(--ink)}
+.lv .g button.on{background:var(--yellow)}
+.verdict{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+.verdict .f{border:2px solid var(--ink);background:var(--card);padding:8px 12px;flex:1 1 150px}
+.verdict .f .k{font:12px 'Silkscreen',monospace;color:var(--dgreen);margin:0 0 4px}
+.verdict .f .v{font:700 17px 'JetBrains Mono',monospace;color:var(--ink);margin:0}
+.verdict .f.ok{background:var(--green)}
+.verdict .f.no{background:#F2B8A8}
+table.ins td:nth-child(2){white-space:nowrap;font-family:'JetBrains Mono',monospace;font-weight:700}
+table.ins td:first-child{white-space:nowrap;font-family:'JetBrains Mono',monospace}
+table.ins tr.ok td:nth-child(2){background:#CFE6BC}
+table.ins tr.no td:nth-child(2){background:#F2B8A8}
+table.ins tr.ig td:nth-child(2){background:#F2F2A8}
+.dl{display:inline-block;font:700 15px 'JetBrains Mono',monospace;background:var(--green);color:var(--ink)!important;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px 16px;text-decoration:none}
+.dl:hover{background:var(--yellow)}
+@media (max-width:600px){.desc>span{font-size:9px}.desc small{font-size:7px}}
+.grid2.g4{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+@media (min-width:900px){.grid2.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calc{display:block;margin:12px 0 16px}

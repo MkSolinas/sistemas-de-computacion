@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 07 · Mecanismo de protección</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 07 · Autoevaluación</p>
+    <h1>El mecanismo de protección</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "¿Qué bit de CR0 pone al procesador en modo protegido y activa la protección de segmentos?", "o": ["PE (bit 0)", "PG (bit 31)", "WP (bit 16)", "EP (bit 1)"], "a": 0, "e": "PE, Protection Enable, es el bit 0 de CR0. PG activa la paginación y WP hace que el supervisor respete las páginas de solo lectura. No existe un bit para volver a apagar la protección de segmentos."},
+ {"q": "Un código con CPL 1 carga en DS un selector con RPL 2 de un segmento de datos con DPL 1. ¿Qué pasa?", "o": ["Se carga, porque CPL 1 ≤ DPL 1", "#GP, porque máx(CPL, RPL) = 2 > DPL 1", "Se carga, porque el RPL solo se usa con la pila", "#GP, porque el CPL tiene que ser igual al DPL"], "a": 1, "e": "Para datos la regla es máx(CPL, RPL) ≤ DPL. El RPL 2 rebaja el privilegio efectivo a 2, y 2 > 1. Es lo que permite que el SO se limite al privilegio de quien lo llamó."},
+ {"q": "¿Qué condición tiene que cumplirse para cargar un selector en SS?", "o": ["máx(CPL, RPL) ≤ DPL", "DPL ≤ CPL", "CPL = RPL = DPL, y el segmento tiene que ser de datos con W = 1", "Ninguna: SS no se controla"], "a": 2, "e": "La pila es más estricta que los datos: tiene que ser exactamente del nivel del código, y escribible. Por eso hay una pila por nivel, guardadas en el TSS."},
+ {"q": "Un código con CPL 3 hace un CALL lejano directo (sin puerta) a un segmento de código normal (C = 0) con DPL 0. ¿Qué pasa?", "o": ["Se ejecuta con CPL 0", "Se ejecuta con CPL 3", "#GP: un JMP o CALL directo solo va a código del mismo nivel", "Se produce un fallo de página"], "a": 2, "e": "Sin puerta, la regla es DPL = CPL. Para entrar a un nivel más privilegiado hace falta una puerta, que fija el punto de entrada."},
+ {"q": "Si ese mismo segmento con DPL 0 fuera ajustable (C = 1), ¿con qué CPL se ejecutaría al llamarlo desde el nivel 3?", "o": ["3", "0", "El valor del RPL", "El DPL de la pila"], "a": 0, "e": "Un segmento ajustable se puede llamar desde niveles menos privilegiados, pero se ejecuta con el CPL de quien llama: no da privilegio."},
+ {"q": "¿Qué verifica el procesador en un CALL a través de una puerta de llamada?", "o": ["Solo que el CPL sea 0", "máx(CPL, RPL) ≤ DPL de la puerta, y DPL del código destino ≤ CPL", "Que el destino sea menos privilegiado que quien llama", "Que la puerta esté en la IDT"], "a": 1, "e": "Primero, si quien llama puede usar la puerta; después, que el destino sea igual o más privilegiado. Si sube de nivel, el procesador cambia a la pila de ese nivel tomada del TSS."},
+ {"q": "Con IOPL = 1, ¿desde qué niveles se puede ejecutar CLI?", "o": ["Solo desde el 0", "Desde el 0 y el 1", "Desde el 1, el 2 y el 3", "Desde cualquiera, si el puerto está en el mapa de bits de E/S"], "a": 1, "e": "Las instrucciones protegidas exigen CPL ≤ IOPL. El mapa de bits de E/S del TSS solo sirve para IN, OUT, INS y OUTS, no para CLI ni STI."},
+ {"q": "Un programa con CPL 3 ejecuta POPF con un valor que pone IOPL = 3. ¿Qué pasa?", "o": ["IOPL pasa a 3", "#GP, porque POPF es privilegiada", "No hay excepción, pero IOPL no cambia", "El proceso termina con SIGILL"], "a": 2, "e": "POPF no es privilegiada: con CPL > 0 simplemente ignora el cambio de IOPL, sin avisar. Es una de las correcciones al original, que la listaba como privilegiada."},
+ {"q": "¿Cuál de estas instrucciones NO era privilegiada en el Pentium, y por eso se agregó UMIP?", "o": ["LGDT", "MOV CR3, EAX", "HLT", "SGDT"], "a": 3, "e": "SGDT, SIDT, SLDT, STR y SMSW solo leen, y se podían ejecutar en el nivel 3: revelaban dónde estaban las tablas del núcleo. Con UMIP (CR4 bit 11) dan #GP si CPL > 0."},
+ {"q": "En Linux, una aplicación escribe en una página de solo lectura y recibe SIGSEGV. ¿Qué excepción y qué código de error generó el procesador?", "o": ["#GP con código 0", "#PF con código 7: presente, escritura, desde usuario", "#PF con código 4: no presente, lectura, desde usuario", "#SS con código 0"], "a": 1, "e": "La protección de páginas genera fallo de página (excepción 14). El código 7 = 111b: P = 1 (fue por protección, la página existe), W/R = 1 (escritura) y U/S = 1 (desde usuario)."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

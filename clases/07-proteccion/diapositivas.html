@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 07 · Mecanismo de protección · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas de la clase sobre el mecanismo de protección del Pentium: niveles de privilegio, activación con CR0.PE y CR0.PG, protección de tareas, límite, tipo y selector nulo, CPL, DPL y RPL, reglas de datos, pila y código, segmentos ajustables, puertas, protección de páginas, SMEP y SMAP, instrucciones protegidas por IOPL y privilegiadas, UMIP y práctica en Linux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.side{display:flex;gap:56px;align-items:center}
+.desc{display:grid;grid-template-columns:8fr 1fr 1.4fr 1fr 1.4fr 4fr 1fr 2fr 1fr 4fr 8fr;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 28px}
+.desc>span{text-align:center;padding:14px 2px;font-weight:700;font-size:24px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.desc>span:last-child{border-right:0}
+.desc small{display:block;font-size:16px;font-weight:400;color:#5A665A}
+.desc .b{background:#E4ECD9;color:#5A665A}.desc .z{background:#EEE}.desc .k{background:#B9D7F0}.desc .k.p{background:#F2F23A}
+.widget .ctrl{flex-wrap:wrap;align-items:center}
+.widget button.sel{background:#F2F23A}
+.lv{display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 20px}
+.lv .g{display:flex;align-items:center;gap:10px}
+.lv .g .k{font:18px 'Silkscreen',monospace;color:#4C7A22}
+.lv .g button{font-size:24px;padding:6px 14px;box-shadow:3px 3px 0 #0F1A0F}
+.lv .g button.on{background:#F2F23A}
+.verdict{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 16px}
+.verdict .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px;flex:1 1 200px}
+.verdict .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.verdict .f .v{font:700 26px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.verdict .f.ok{background:#93C572}.verdict .f.no{background:#F2B8A8}
+table.ins td{font-size:20px;padding:6px 14px}
+table.ins td:first-child,table.ins td:nth-child(2){white-space:nowrap;font-family:'JetBrains Mono',monospace;font-weight:700}
+table.ins tr.ok td:nth-child(2){background:#CFE6BC}
+table.ins tr.no td:nth-child(2){background:#F2B8A8}
+table.ins tr.ig td:nth-child(2){background:#F2F2A8}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px;align-self:flex-start}
+</style>
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer la clase como artículo">Artículo</a>
+  <span class="vtitle">Clase 07 · Mecanismo de protección</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 47</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat clase_07_proteccion.md</p>
+<p class="eyebrow">Sistemas de Computación · Clase 07</p>
+<h1 style="margin-top:24px">El mecanismo de <span class="hl">protección</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Objetivos de la clase</p>
+<h2>Objetivos de la clase</h2>
+<div class="fitbox">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar <b>para qué</b> sirve la protección y qué niveles ofrece el Pentium.</p></div>
+<div class="step"><p class="n">2</p><p>Enumerar los controles de <b>límite</b>, <b>tipo</b> y <b>selector nulo</b>.</p></div>
+<div class="step"><p class="n">3</p><p>Aplicar <b>CPL</b>, <b>DPL</b> y <b>RPL</b> a datos, pila y código.</p></div>
+<div class="step"><p class="n">4</p><p>Explicar cómo se sube de nivel con <b>puertas</b> y llamadas al sistema.</p></div>
+<div class="step"><p class="n">5</p><p>Distinguir instrucciones <b>protegidas</b> y <b>privilegiadas</b>, y verlas fallar en Linux.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 47</p></div>
+</section>
+<section id="parte-porque" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>¿Por qué proteger?</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Varias tareas en la misma máquina, y ninguna debería poder romper a las otras ni al SO.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 47</p></div>
+</section>
+<section id="s-necesidad">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Por qué proteger?</p>
+<h2>Una tarea o muchas</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Modo</th><th>Qué pasa</th><th>Protección</th></tr>
+<tr><td>Real</td><td>Una sola tarea, que ve y modifica toda la memoria, los puertos y la tabla de interrupciones.</td><td>No hay: un error cuelga la máquina.</td></tr>
+<tr><td>Protegido</td><td>Varias tareas se turnan en la CPU y conviven en memoria.</td><td>Hardware en el chip que verifica las reglas en <b>cada acceso</b>.</td></tr>
+</table></div>
+<p class="note">Aclaración: el modo real no es que "no requiera" protección: no la <b>tiene</b>. En MS-DOS, un puntero equivocado podía pisar el SO y solo quedaba reiniciar.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 47</p></div>
+</section>
+<section id="s-meta">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Por qué proteger?</p>
+<h2>La meta del mecanismo</h2>
+<div class="fitbox">
+<p><b>Meta:</b> defender la integridad y las funciones vitales del SO frente a las aplicaciones, sin impedir una comunicación controlada. Cada violación genera una <b>excepción</b>.</p>
+<div class="scroll"><table class="t">
+<tr><th>Propiedad</th><th>Qué aporta el procesador</th></tr>
+<tr><td>Integridad</td><td>Solo lectura, niveles de privilegio, instrucciones privilegiadas</td></tr>
+<tr><td>Confidencialidad</td><td>Cada tarea ve solo sus tablas; páginas de supervisor invisibles</td></tr>
+<tr><td>Disponibilidad</td><td>CLI y HLT reservadas: el temporizador siempre devuelve la CPU al SO</td></tr>
+<tr><td>Intrusiones</td><td>Cada intento prohibido es una excepción que el SO ve</td></tr>
+</table></div>
+<p class="note">Meltdown (2018): el hardware leía especulativamente páginas de supervisor antes de revisar U/S. La regla estaba bien; el atajo la salteaba. Solución en Linux: KPTI.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 47</p></div>
+</section>
+<section id="s-confianza">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Por qué proteger?</p>
+<h2>Confianza y privilegio</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Programa</th><th>Confianza</th><th>Privilegio</th></tr>
+<tr><td>Núcleo del SO, probado durante años</td><td>Alta</td><td>PL 0</td></tr>
+<tr><td>Servicios, controladores</td><td>Intermedia</td><td>Intermedio</td></tr>
+<tr><td>Aplicaciones, programas en depuración</td><td>Baja</td><td>PL 3</td></tr>
+</table></div>
+<div class="grid2">
+<div class="card sm"><p class="tag">Mínimo privilegio</p><p>Cada programa, solo el privilegio justo para su trabajo.</p></div>
+<div class="card sm"><p class="tag">Escalada de privilegios</p><p>Un programa aprovecha un error para correr con más. Ej.: <i>Dirty COW</i> (2016), en el copy-on-write de Linux.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 47</p></div>
+</section>
+<section id="s-anillos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Por qué proteger?</p>
+<h2>Cuatro niveles de privilegio</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:4 1 0">
+<ul class="list sm">
+<li>Cuatro niveles, de <b>0</b> (máximo) a <b>3</b> (mínimo).</li>
+<li>Dos <b>tareas</b> abajo y un <b>espacio global</b> arriba.</li>
+<li>Código y datos en todos los niveles, y una <b>pila</b> por cada nivel con código.</li>
+<li>"Código 13": tarea 1, nivel 3.</li>
+</ul>
+<p class="note">Corrección: el anillo externo decía "PL = 0, nivel mínimo". Es <b>PL = 3</b>; ya está corregido en la figura.</p>
+</div>
+<div style="flex:5 1 0"><img class="fx" src="img/anillos.png" style="max-height:720px" alt="Anillos concéntricos: núcleo (PL 0) en el centro, servicios de E/S (PL 1), servicios y aplicaciones como una base de datos (PL 2) y aplicaciones de usuario (PL 3) afuera; arriba el espacio global, abajo las tareas 1 y 2."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 47</p></div>
+</section>
+<section id="s-seg-pag">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Por qué proteger?</p>
+<h2>Cuatro niveles o dos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tc">
+<tr><th>Segmentación</th><th>Uso típico</th><th>Paginación</th></tr>
+<tr><td>PL 0</td><td>Núcleo del SO</td><td rowspan="3" style="vertical-align:middle"><b>Supervisor</b></td></tr>
+<tr><td>PL 1</td><td>Seguridad alta</td></tr>
+<tr><td>PL 2</td><td>Seguridad media</td></tr>
+<tr><td>PL 3</td><td>Aplicaciones</td><td><b>Usuario</b></td></tr>
+</table></div>
+<p>Propuesta de Intel: <b>segmentación para proteger</b>, <b>paginación para administrar memoria</b>.</p>
+<p class="note">En la práctica, al revés: Linux, Windows y macOS usan solo los niveles <b>0 y 3</b>, el modo plano y la protección de páginas. Así son portables a ARM o RISC-V, que tienen dos niveles.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 47</p></div>
+</section>
+<section id="s-que-protege">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · ¿Por qué proteger?</p>
+<h2>Qué protege el Pentium</h2>
+<div class="fitbox">
+<p>Primero revisa la <b>unidad de segmentación</b>; si pasa y hay paginación, la <b>unidad de paginación</b>.</p>
+<div class="grid2">
+<div class="card"><p class="tag">Tareas</p><p>Cada tarea solo ve su LDT y la GDT.</p></div>
+<div class="card"><p class="tag">Segmentos</p><p>Límite, tipo, selector nulo y privilegio.</p></div>
+<div class="card"><p class="tag">Páginas</p><p>Usuario o supervisor, lectura o escritura.</p></div>
+<div class="card"><p class="tag">Instrucciones</p><p>Protegidas por IOPL y privilegiadas.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 47</p></div>
+</section>
+<section id="parte-activar" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>Activar la protección</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un bit para los segmentos, otro para las páginas, y ninguno para apagarla del todo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 47</p></div>
+</section>
+<section id="s-activar">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Activar la protección</p>
+<h2>Activar la protección</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>Segmentos</th><th>Páginas</th></tr>
+<tr><td>Se activa con</td><td><b>CR0.PE</b> (bit 0): modo protegido</td><td><b>CR0.PG</b> (bit 31): paginación</td></tr>
+<tr><td>¿Se puede apagar?</td><td>No. Con DPL 0 en todo se anulan los niveles, pero siguen límite y tipo</td><td>No. Con U/S = 1 y R/W = 1 en todas las entradas, nada queda restringido</td></tr>
+</table></div>
+<p class="note">Correcciones: el bit es <b>PE</b> (<i>Protection Enable</i>), no "EP". Y U/S = 1 hace las páginas de <b>usuario</b>, no de supervisor: por eso cualquier nivel accede.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 47</p></div>
+</section>
+<section id="s-campos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Activar la protección</p>
+<h2>Los campos de protección</h2>
+<div class="fitbox">
+<div class="desc">
+<span class="b">Base<small>31–24</small></span><span class="k">G<small>23</small></span><span class="k">D/B<small>22</small></span><span class="z">L<small>21</small></span><span class="z">AVL<small>20</small></span><span class="k">Límite<small>19–16</small></span><span class="k">P<small>15</small></span><span class="k p">DPL<small>14–13</small></span><span class="k">S<small>12</small></span><span class="k">Tipo<small>11–8</small></span><span class="b">Base<small>23–16</small></span>
+</div>
+<div class="scroll"><table class="t tb">
+<tr><th>Campo</th><th>Qué verifica</th></tr>
+<tr><td>Límite + G, D/B</td><td>Que el desplazamiento no se salga del segmento</td></tr>
+<tr><td>S + Tipo</td><td>Que el segmento se use para lo que es</td></tr>
+<tr><td>DPL</td><td>Que quien accede tenga privilegio suficiente</td></tr>
+<tr><td>P</td><td>Que el segmento esté en memoria</td></tr>
+</table></div>
+<p class="note">El registro caché oculto guarda el límite ya escalado por G: 32 bits, no 20.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 47</p></div>
+</section>
+<section id="parte-seg" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>Tareas y segmentos</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Límite, tipo y selector nulo: lo que se revisa en cada acceso.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 47</p></div>
+</section>
+<section id="s-tareas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Tareas y segmentos</p>
+<h2>Protección de tareas</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:4 1 0">
+<ul class="list sm">
+<li>La tarea solo llega a la <b>GDT</b> (GDTR) y a <b>su LDT</b> (LDTR).</li>
+<li>Al cambiar de tarea cambia el LDTR.</li>
+<li>Cada segmento tiene su nivel en el <b>DPL</b>.</li>
+</ul>
+<p class="note">¿Perfecto? Solo si los segmentos de distintas tareas no se superponen. En el modo plano lo que separa procesos es el <b>CR3</b> de cada uno.</p>
+</div>
+<div style="flex:5 1 0"><img class="fx" src="img/cono-tarea.png" style="max-height:720px" alt="La LDT 1 con doce descriptores, de a tres con PL 0, 1, 2 y 3, apuntando a las franjas de un cono: núcleo, sistema operativo, base de datos y aplicación."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 47</p></div>
+</section>
+<section id="s-limite">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Tareas y segmentos</p>
+<h2>Protección de límite</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>G</th><th>Límite efectivo</th><th>Tamaño</th></tr>
+<tr><td>0</td><td>00000h a FFFFFh, en bytes</td><td>1 byte a 1 MB</td></tr>
+<tr><td>1</td><td>Campo × 4096 + FFFh</td><td>4 KB a 4 GB</td></tr>
+</table></div>
+<div class="scroll"><table class="t tc">
+<tr><th>Acceso</th><th>Byte</th><th>Palabra</th><th>Doble</th><th>Cuádruple</th></tr>
+<tr><td>Desplazamiento máximo</td><td>límite</td><td>límite − 1</td><td>límite − 3</td><td>límite − 7</td></tr>
+</table></div>
+<p>El acceso tiene que caber <b>entero</b>. Si no: #GP (o #SS en la pila).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 47</p></div>
+</section>
+<section id="s-ed">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Tareas y segmentos</p>
+<h2>Expansión hacia abajo</h2>
+<div class="fitbox">
+<p>Con <b>ED = 1</b> (expansión hacia abajo) el rango válido se invierte:</p>
+<div class="scroll"><table class="t">
+<tr><th>B</th><th>Rango válido</th></tr>
+<tr><td>0</td><td>límite + 1 hasta <b>FFFFh</b> (64 KB)</td></tr>
+<tr><td>1</td><td>límite + 1 hasta <b>FFFFFFFFh</b> (4 GB)</td></tr>
+</table></div>
+<p>Menos límite, más segmento: para agrandarlo hacia abajo se baja el límite sin mover nada.</p>
+<p class="note">Corrección: con B = 0 llega a 64 KB, no a 4 KB. Y ED = 1 no es "la pila": la pila puede ser un segmento de datos normal.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 47</p></div>
+</section>
+<section id="s-tipo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Tareas y segmentos</p>
+<h2>Protección de tipo</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Momento</th><th>Regla</th></tr>
+<tr><td>Cargar CS</td><td>Solo código (E = 1)</td></tr>
+<tr><td>Cargar DS, ES, FS, GS</td><td>Datos, o código con R = 1</td></tr>
+<tr><td>Cargar SS</td><td>Solo datos con W = 1</td></tr>
+<tr><td>LLDT / LTR</td><td>Solo una LDT / un TSS</td></tr>
+<tr><td>Escribir</td><td>Nunca en código, ni en datos con W = 0</td></tr>
+<tr><td>Leer código</td><td>Solo si R = 1</td></tr>
+<tr><td>Usar una puerta</td><td>De llamada → código; de tarea → TSS</td></tr>
+</table></div>
+<p class="note">Si no se cumple: #GP. <code>LAR</code>, <code>LSL</code>, <code>VERR</code> y <code>VERW</code> no dan excepción: ponen ZF en 0.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 47</p></div>
+</section>
+<section id="s-nulo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Tareas y segmentos</p>
+<h2>El selector nulo</h2>
+<div class="fitbox">
+<ul class="list">
+<li>Selectores <b>0000h a 0003h</b>: la entrada 0 de la GDT no se usa.</li>
+<li>Cargarlo en <b>CS</b> o <b>SS</b>: #GP.</li>
+<li>En DS, ES, FS o GS se puede cargar, pero <b>usarlo</b> da #GP.</li>
+<li>Marca los registros que no se usan: un error salta enseguida.</li>
+<li>Al volver a un nivel menos privilegiado, el procesador carga el nulo en los registros que apuntaban a segmentos más privilegiados.</li>
+</ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 47</p></div>
+</section>
+<section id="parte-priv" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>CPL, DPL y RPL</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Tres números de 2 bits y unas pocas reglas deciden casi todo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 47</p></div>
+</section>
+<section id="s-cpl">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Tres niveles por acceso</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Nivel</th><th>De quién es</th><th>Dónde está</th></tr>
+<tr><td>CPL</td><td>Del código en ejecución</td><td>Bits 1–0 de CS (y de SS)</td></tr>
+<tr><td>DPL</td><td>Del segmento o puerta destino</td><td>Bits 14–13 del descriptor</td></tr>
+<tr><td>RPL</td><td>Del selector que lo nombra</td><td>Bits 1–0 del selector</td></tr>
+</table></div>
+<p><b>Más</b> privilegio = número <b>menor</b>. Las reglas se revisan al <b>cargar</b> el registro de segmento.</p>
+<div class="grid2" style="grid-template-columns:repeat(3,1fr)">
+<div class="card sm"><p class="tag">Datos</p><p>Regla jerárquica: ≤</p></div>
+<div class="card sm"><p class="tag">Pila</p><p>Regla estricta: =</p></div>
+<div class="card sm"><p class="tag">Código</p><p>Mismo nivel o por puerta</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 47</p></div>
+</section>
+<section id="s-datos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Regla 1 · Datos</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:4 1 0">
+<div class="calc" style="display:block;margin:0 0 28px"><div class="eq">máx(CPL, RPL) ≤ DPL</div></div>
+<ul class="list sm">
+<li>Datos del <b>mismo nivel</b> o de uno <b>menos privilegiado</b>.</li>
+<li>Escribir datos más privilegiados los <b>degradaría</b>.</li>
+<li>C<sub>11</sub> → D<sub>11</sub> y D<sub>31</sub>: sí. C<sub>21</sub> → D<sub>11</sub>: no.</li>
+</ul>
+<p class="note">Corrección: la figura rotulaba C<sub>11</sub> al código del nivel 2 (es C<sub>21</sub>). Y "CPL ≤ DPL" estaba incompleta: cuenta el RPL.</p>
+</div>
+<div style="flex:5 1 0"><img class="fx" src="img/acceso-datos.png" style="max-height:640px" alt="Accesos permitidos: C11 a D11 y a D31. Acceso prohibido: C21 del nivel 2 a D11 del nivel 1."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 47</p></div>
+</section>
+<section id="s-rpl">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>¿Para qué sirve el RPL?</h2>
+<div class="fitbox">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Una aplicación (CPL 3) le pasa al SO un puntero lejano a su búfer.</p></div>
+<div class="step"><p class="n">2</p><p>Una aplicación maliciosa pasa el selector de un segmento <b>del núcleo</b> (DPL 0).</p></div>
+<div class="step"><p class="n">3</p><p>El servicio corre con CPL 0: sin RPL, escribiría sobre sus propios datos.</p></div>
+<div class="step"><p class="n">4</p><p><code>ARPL</code> sube el RPL a 3: máx(0, 3) = 3 &gt; 0 y el acceso da #GP.</p></div>
+</div>
+<p>El RPL permite que el código privilegiado se limite <b>voluntariamente</b> al privilegio de quien lo llamó.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 47</p></div>
+</section>
+<section id="s-pila">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Regla 2 · Pila</h2>
+<div class="fitbox">
+<div class="calc" style="display:block;margin:0 0 28px"><div class="eq">CPL = RPL(SS) = DPL(SS)</div></div>
+<ul class="list sm">
+<li>Una <b>pila por nivel</b>: guarda direcciones de retorno, y nadie de otro nivel debería tocarlas.</li>
+<li>Las pilas de los niveles 0, 1 y 2 están en el <b>TSS</b> (SS0:ESP0, SS1:ESP1, SS2:ESP2).</li>
+<li>Al subir de nivel por una puerta, el procesador cambia de pila solo y guarda el SS:ESP anterior.</li>
+</ul>
+<p class="note">Corrección: el original aplicaba a SS la regla de los datos (≤). Para la pila es <b>igualdad</b>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 47</p></div>
+</section>
+<section id="s-codigo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Regla 3 · Código</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:4 1 0">
+<p>JMP y CALL directos a código normal:</p>
+<div class="calc" style="display:block;margin:0 0 24px"><div class="eq">DPL = CPL y RPL ≤ CPL</div></div>
+<ul class="list sm">
+<li>Solo al <b>mismo nivel</b>: ni hacia arriba ni hacia abajo.</li>
+<li>C<sub>21</sub> ↔ C<sub>22</sub>: sí. C<sub>11</sub> → C<sub>23</sub>: no.</li>
+</ul>
+<p class="note">Corrección: <code>RET</code> lejano <b>sí</b> puede volver a un nivel menos privilegiado (así se vuelve de una puerta); nunca a uno más privilegiado.</p>
+</div>
+<div style="flex:5 1 0"><img class="fx" src="img/acceso-codigo.png" style="max-height:640px" alt="Accesos permitidos dentro del nivel 2 (C21, C22) y del nivel 3 (C31, C32); prohibidos C11 a C23 y C23 a C32."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 47</p></div>
+</section>
+<section id="s-conforming">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Segmentos ajustables (bit C)</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>C = 0 · normal</th><th>C = 1 · ajustable</th></tr>
+<tr><td>Quién salta ahí</td><td>CPL = DPL</td><td>CPL ≥ DPL</td></tr>
+<tr><td>Corre con</td><td>El nivel del segmento</td><td>El CPL de <b>quien llama</b></td></tr>
+<tr><td>RPL</td><td>≤ CPL</td><td>No se mira</td></tr>
+<tr><td>Uso</td><td>Casi todo el código</td><td>Rutinas sin privilegio: matemáticas, conversiones</td></tr>
+</table></div>
+<p class="note">Corrección: los manejadores de señales no son segmentos ajustables (son código de la aplicación). Y solo el código puede ser ajustable, nunca los datos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 47</p></div>
+</section>
+<section id="s-puertas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Puertas: subir con control</h2>
+<div class="fitbox">
+<p>Una <b>puerta</b> es un descriptor (S = 0) con un punto de entrada fijo: la aplicación elige <b>qué</b> puerta, no <b>dónde</b> entra.</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>¿Puedo usar la puerta? máx(CPL, RPL) ≤ DPL de la puerta.</p></div>
+<div class="step"><p class="n">2</p><p>¿El destino es igual o más privilegiado? DPL destino ≤ CPL.</p></div>
+<div class="step"><p class="n">3</p><p>El CPL pasa al del destino, se cambia a la pila de ese nivel (TSS) y se apila el retorno.</p></div>
+<div class="step"><p class="n">4</p><p><code>RET</code> lejano vuelve al nivel y a la pila de la aplicación.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 47</p></div>
+</section>
+<section id="s-mecanismos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Formas de entrar al núcleo</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Mecanismo</th><th>Desde</th><th>Cómo</th></tr>
+<tr><td>Puerta de llamada</td><td>386</td><td>CALL lejano a la puerta (GDT o LDT)</td></tr>
+<tr><td>Interrupción / trampa</td><td>386</td><td>INT n exige CPL ≤ DPL de la puerta de la IDT</td></tr>
+<tr><td>Puerta de tarea</td><td>386</td><td>Cambia de TSS; eliminada en x86-64</td></tr>
+<tr><td>SYSENTER / SYSEXIT</td><td>Pentium II</td><td>Destino fijo en MSR</td></tr>
+<tr><td>SYSCALL / SYSRET</td><td>AMD K6, x86-64</td><td>Lo que usa hoy Linux</td></tr>
+</table></div>
+<p class="note">INT 80h (Linux de 32 bits) tiene DPL 3. Casi todas las demás entradas de la IDT tienen DPL 0: INT a ellas desde el nivel 3 da #GP.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 47</p></div>
+</section>
+<section id="s-verificador">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · CPL, DPL y RPL</p>
+<h2>Probalo: ¿pasa o no pasa?</h2>
+<div class="fitbox">
+<div class="widget" id="w-priv">
+<div class="ctrl ops"><button type="button" class="sel" data-op="datos">Datos</button><button type="button" data-op="pila">Pila</button><button type="button" data-op="codigo">JMP/CALL</button><button type="button" data-op="puerta">Puerta</button><button type="button" data-op="ret">RET</button></div>
+<div class="lv" id="priv-lv"></div>
+<div class="verdict" id="priv-out"></div>
+<p class="note" id="priv-exp"></p>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 47</p></div>
+</section>
+<section id="parte-pag" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>Protección de páginas</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Dos niveles, dos bits por entrada y los ajustes modernos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 47</p></div>
+</section>
+<section id="s-pag">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Protección de páginas</p>
+<h2>Usuario y supervisor</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:5 1 0">
+<ul class="list sm">
+<li>Se aplica <b>después</b> de la segmentación.</li>
+<li>Lo decide el <b>CPL</b>: 3 es usuario; 0, 1 y 2, supervisor.</li>
+<li>CPL 3: solo páginas con <b>U/S = 1</b>; escribir si <b>R/W = 1</b>.</li>
+<li>Supervisor: todas; con <b>WP = 1</b> respeta el solo lectura.</li>
+<li>Entre PDE y PTE gana la <b>más restrictiva</b>. Si no: #PF.</li>
+</ul>
+<p class="note">Corrección: no importa en qué página está el código, sino el <b>CPL</b>. Y el bit es R/W, no "W/R".</p>
+</div>
+<div style="flex:3 1 0"><img class="fx" src="img/niveles-paginacion.png" style="max-height:420px" alt="Anillo con el nivel supervisor adentro y el usuario afuera; arriba el espacio global, abajo las tareas 1, 2 y 3."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 47</p></div>
+</section>
+<section id="s-smep">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Protección de páginas</p>
+<h2>El supervisor ya no accede a todo</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Desde</th><th>Prohíbe</th></tr>
+<tr><td>NX</td><td>AMD64, Pentium 4</td><td>Ejecutar en páginas de datos</td></tr>
+<tr><td>SMEP</td><td>Ivy Bridge, 2012</td><td>Que el supervisor <b>ejecute</b> páginas de usuario</td></tr>
+<tr><td>SMAP</td><td>Broadwell, 2014</td><td>Que el supervisor <b>lea o escriba</b> páginas de usuario sin STAC</td></tr>
+</table></div>
+<p>Mínimo privilegio aplicado al propio núcleo: "el supervisor accede a todo" ya no es cierto.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 47</p></div>
+</section>
+<section id="parte-ins" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VI</p>
+<p class="eyebrow">Parte VI</p>
+<h1>Protección de instrucciones</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">No todas las instrucciones se pueden ejecutar desde cualquier nivel.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 47</p></div>
+</section>
+<section id="s-iopl">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Instrucciones</p>
+<h2>Instrucciones protegidas por IOPL</h2>
+<div class="fitbox">
+<div class="side">
+<div style="flex:5 1 0">
+<p><b>Protegidas</b>: se ejecutan si <b>CPL ≤ IOPL</b> (bits 13–12 de EFLAGS).</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Instrucción</th><th>Hace</th></tr>
+<tr><td>IN, OUT</td><td>Lee o escribe un puerto de E/S</td></tr>
+<tr><td>INS, OUTS</td><td>Lo mismo, con cadenas</td></tr>
+<tr><td>CLI, STI</td><td>Apaga o prende las interrupciones</td></tr>
+</table></div>
+<p class="note">CLI en manos de una aplicación: el temporizador no le devolvería la CPU al SO.</p>
+</div>
+<div style="flex:3 1 0"><img class="fx" src="img/iopl.png" style="max-height:640px" alt="Cono con cuatro niveles: con IOPL = 1, los niveles 0 y 1 pueden ejecutar las instrucciones protegidas."></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 47</p></div>
+</section>
+<section id="s-iopl-mas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Instrucciones</p>
+<h2>Dos detalles importantes</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Mapa de bits de E/S</p><p>En el TSS, un bit por puerto. Si CPL &gt; IOPL, IN y OUT lo consultan: bit 0 = permitido. En Linux: <code>ioperm()</code>. CLI y STI no tienen mapa.</p></div>
+<div class="card"><p class="tag">POPF e IRET</p><p>No son protegidas ni privilegiadas: <b>ignoran en silencio</b> los cambios no permitidos. IOPL solo cambia con CPL 0; IF, con CPL ≤ IOPL.</p></div>
+</div>
+<p class="note">Corrección: STI permite atender las <b>interrupciones</b> enmascarables, no "instrucciones".</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 47</p></div>
+</section>
+<section id="s-privilegiadas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Instrucciones</p>
+<h2>Privilegiadas: solo con CPL = 0</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Grupo</th><th>Instrucciones</th></tr>
+<tr><td>Tablas del sistema</td><td><code>LGDT</code> <code>LIDT</code> <code>LLDT</code> <code>LTR</code></td></tr>
+<tr><td>Registros de control</td><td><code>MOV CRn</code> <code>LMSW</code> <code>CLTS</code></td></tr>
+<tr><td>Depuración</td><td><code>MOV DRn</code></td></tr>
+<tr><td>Caches y TLB</td><td><code>INVD</code> <code>WBINVD</code> <code>INVLPG</code></td></tr>
+<tr><td>Registros del modelo</td><td><code>RDMSR</code> <code>WRMSR</code></td></tr>
+<tr><td>Parada</td><td><code>HLT</code></td></tr>
+</table></div>
+<p class="note">Corrección: <code>POPF</code> y <code>IRET</code> no son privilegiadas (el original además decía <code>RET</code>). La "palabra de estado" es la MSW de CR0, no EFLAGS.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 47</p></div>
+</section>
+<section id="s-umip">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Instrucciones</p>
+<h2>Las que se escaparon</h2>
+<div class="fitbox">
+<p><code>SGDT</code>, <code>SIDT</code>, <code>SLDT</code>, <code>STR</code> y <code>SMSW</code> <b>no</b> eran privilegiadas:</p>
+<ul class="list sm">
+<li>Revelan dónde están la GDT y la IDT del núcleo.</li>
+<li>Delatan una máquina virtual (<i>Red Pill</i>, 2004).</li>
+<li>Rompen la virtualización clásica.</li>
+</ul>
+<div class="card sm" style="margin-top:12px"><p class="tag">UMIP · CR4 bit 11</p><p>Con UMIP, dan #GP si CPL &gt; 0. Linux lo activa desde la 4.15 y emula SGDT, SIDT y SMSW con valores falsos.</p></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 47</p></div>
+</section>
+<section id="s-verif-ins">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Instrucciones</p>
+<h2>Probalo: ¿se puede ejecutar?</h2>
+<div class="fitbox">
+<div class="widget" id="w-instr">
+<div class="lv" id="ins-lv"></div>
+<div class="scroll"><table class="t ins" id="ins-out"></table></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 47</p></div>
+</section>
+<section id="s-hoy" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · ¿Y hoy?</p>
+<h2>¿Y hoy?</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Segmentos casi apagados</p><p>En 64 bits no se controlan base ni límite (salvo la base de FS y GS).</p></div>
+<div class="card"><p class="tag">Dos anillos</p><p>0 y 3. Puertas de llamada sin uso; se entra con SYSCALL.</p></div>
+<div class="card"><p class="tag">Anillos "negativos"</p><p>El hipervisor (VT-x, AMD-V) y el SMM del firmware, debajo del 0.</p></div>
+<div class="card"><p class="tag">Más bits por página</p><p>NX, SMEP, SMAP, PKU. Y KPTI tras Meltdown.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 47</p></div>
+</section>
+<section id="parte-lab" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VII</p>
+<p class="eyebrow">Parte VII</p>
+<h1>Manos a la obra en Linux</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un programa de usuario intenta lo prohibido, y miramos qué excepción le devuelve el procesador.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 47</p></div>
+</section>
+<section id="s-lab">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Manos a la obra en Linux</p>
+<h2>El programa de prueba</h2>
+<div class="fitbox">
+<p><b>proteccion.c</b> ejecuta instrucciones privilegiadas, usa puertas de la IDT y escribe donde no debe. Un manejador de <code>SIGSEGV</code> muestra la excepción y el código de error.</p>
+<pre class="code" data-lang="bash" style="font-size:19px">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/07-proteccion/ejercicios/proteccion.c
+gcc -O0 -g -o proteccion proteccion.c
+./proteccion nivel | instrucciones | puertas | paginas
+sudo ./proteccion puertos</pre>
+<a class="dl" href="ejercicios/proteccion.c" download>⬇ Descargar proteccion.c</a>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 47</p></div>
+</section>
+<section id="s-lab-instr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Manos a la obra en Linux</p>
+<h2>Pasos 1 y 2 · Nivel e instrucciones</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./proteccion nivel" style="font-size:22px">CS = 0x0033  índice  6  TI 0  RPL 3  → CPL = 3
+EFLAGS = 0x00000202  IOPL (bits 13-12) = 0  IF (bit 9) = 1</pre>
+<pre class="code" data-lang="./proteccion instrucciones" style="font-size:22px">  HLT                                  SIGSEGV → excepción 13 (#GP), código de error 0
+  MOV RAX, CR0                         SIGSEGV → excepción 13 (#GP), código de error 0
+  IN AL, 80h                           SIGSEGV → excepción 13 (#GP), código de error 0
+  POPF con IOPL = 3 e IF = 0           IOPL 0→0, IF 1→1 ... se ejecutó
+  SGDT (lee el GDTR)                   GDTR base 0xfffffffffffe0000 límite 0 ... se ejecutó</pre>
+<p>#GP → <code>SIGSEGV</code>. POPF se ignora en silencio. SGDT da #GP por UMIP y Linux la emula (<code>dmesg | grep umip</code>).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 47</p></div>
+</section>
+<section id="s-lab-puertas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Manos a la obra en Linux</p>
+<h2>Paso 3 · Puertas de la IDT</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./proteccion puertas" style="font-size:22px">  INT 3    (puerta con DPL 3)          SIGTRAP → excepción 3 (#BP), código de error 0
+  INT 80h  (puerta con DPL 3)          getpid() = 686 ... se ejecutó
+  INT 0Eh  (puerta con DPL 0)          SIGSEGV → excepción 13 (#GP), código de error 0x72
+  INT 20h  (puerta con DPL 0)          SIGSEGV → excepción 13 (#GP), código de error 0x102</pre>
+<ul class="list sm">
+<li>INT 3 e INT 80h tienen DPL 3: la aplicación entra al núcleo.</li>
+<li>INT 0Eh e INT 20h tienen DPL 0: #GP en lugar de entrar.</li>
+<li>Código de error = índice × 8 + 2: 0Eh × 8 + 2 = 72h.</li>
+</ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 47</p></div>
+</section>
+<section id="s-lab-pag">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Manos a la obra en Linux</p>
+<h2>Paso 4 · Fallos de página</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./proteccion paginas" style="font-size:22px">  Escribir la página                   SIGSEGV → excepción 14 (#PF), código de error 0x7
+  Escribir en la dirección 0           SIGSEGV → excepción 14 (#PF), código de error 0x6
+  Leer el núcleo (ffffffff81000000)    SIGSEGV → excepción 14 (#PF), código de error 0x5</pre>
+<div class="scroll"><table class="t tc">
+<tr><th>Código</th><th>P</th><th>W/R</th><th>U/S</th><th>Lectura</th></tr>
+<tr><td>7</td><td>1</td><td>1</td><td>1</td><td>Página de solo lectura</td></tr>
+<tr><td>6</td><td>0</td><td>1</td><td>1</td><td>Puntero nulo: no hay página</td></tr>
+<tr><td>5</td><td>1</td><td>0</td><td>1</td><td>Núcleo con U/S = 0 (con KPTI: 4)</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 47</p></div>
+</section>
+<section id="s-lab-puertos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Manos a la obra en Linux</p>
+<h2>Paso 5 · Mapa de bits de E/S</h2>
+<div class="fitbox">
+<pre class="code" data-lang="sudo ./proteccion puertos" style="font-size:22px">  IN AL, 80h sin permiso               SIGSEGV → excepción 13 (#GP), código de error 0
+  ioperm(0x80, 1, 1): el núcleo habilita el puerto 80h en el mapa de bits de E/S
+  IN AL, 80h con permiso               se ejecutó
+  CLI (el mapa de bits no la habilita) SIGSEGV → excepción 13 (#GP), código de error 0</pre>
+<p>El IOPL sigue en 0: cambió un bit del mapa de E/S. CLI sigue prohibida.</p>
+<p class="note">Salida esperada, no medida: el núcleo de la prueba no tenía <code>ioperm</code> (CONFIG_X86_IOPL_IOPERM).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 47</p></div>
+</section>
+<section id="s-cierre" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Para qué</p><p>Encerrar errores y ataques. Toda violación es una excepción.</p></div>
+<div class="card"><p class="tag">Niveles</p><p>Cuatro en segmentos, dos en páginas. Se usan 0 y 3.</p></div>
+<div class="card"><p class="tag">Reglas</p><p>Datos ≤, pila =, código igual o por puerta.</p></div>
+<div class="card"><p class="tag">Puertas</p><p>Entrada fija, pila del TSS. Hoy: SYSCALL.</p></div>
+<div class="card"><p class="tag">Segmentos</p><p>Límite, tipo y selector nulo.</p></div>
+<div class="card"><p class="tag">Instrucciones</p><p>CPL ≤ IOPL o CPL = 0. Si no, #GP.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 47</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 10, sobre los mecanismos de protección.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>46 / 47</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>47 / 47</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="clase07.js"></script>
+</body>
+</html>

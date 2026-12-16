@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 07 · Mecanismo de protección · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: el mecanismo de protección del Pentium (IA-32). Por qué proteger, niveles de privilegio (anillos 0 a 3), activación con CR0.PE y CR0.PG, protección de tareas con GDT y LDT, protección de segmentos (límite, tipo y selector nulo), CPL, DPL y RPL, reglas de acceso a datos, pila y código, segmentos ajustables (conforming), puertas de llamada y de interrupción, protección de páginas usuario y supervisor, SMEP y SMAP, instrucciones protegidas por IOPL y mapa de bits de E/S, instrucciones privilegiadas, UMIP, x86-64 y práctica en Linux con un programa que provoca #GP y #PF. Incluye un verificador de privilegios y un verificador de instrucciones interactivos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="clase07.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_07_proteccion.md</p>
+    <p class="eyebrow">Clase 07</p>
+    <h1>El mecanismo de <span class="hl">protección</span></h1>
+    <p class="lead">Cómo el procesador impide que una aplicación toque lo que no le corresponde: niveles de privilegio, reglas de acceso a segmentos y páginas, puertas para entrar al núcleo de forma controlada e instrucciones reservadas al sistema operativo.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 25 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+    <li><a href="#obj">Objetivos de la clase</a></li>
+    <li><a href="#porque">I. ¿Por qué proteger?</a></li>
+    <li><a href="#activar">II. Activar la protección</a></li>
+    <li><a href="#segmentos">III. Tareas y segmentos</a></li>
+    <li><a href="#privilegio">IV. CPL, DPL y RPL</a></li>
+    <li><a href="#paginas">V. Protección de páginas</a></li>
+    <li><a href="#instrucciones">VI. Protección de instrucciones</a></li>
+    <li><a href="#practica">VII. Manos a la obra en Linux</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar <b>para qué</b> sirve el mecanismo de protección y qué niveles de privilegio ofrece el Pentium.</p></div>
+<div class="step"><p class="n">2</p><p>Enumerar los controles de <b>límite</b>, <b>tipo</b> y <b>selector nulo</b> que hace la unidad de segmentación en cada acceso.</p></div>
+<div class="step"><p class="n">3</p><p>Aplicar las reglas de <b>CPL</b>, <b>DPL</b> y <b>RPL</b> para decidir si un acceso a datos, a la pila o a código está permitido.</p></div>
+<div class="step"><p class="n">4</p><p>Explicar cómo se pasa a un nivel más privilegiado de forma controlada, con <b>puertas</b> y llamadas al sistema.</p></div>
+<div class="step"><p class="n">5</p><p>Distinguir las instrucciones <b>protegidas</b> (IOPL) de las <b>privilegiadas</b> (CPL = 0), y verlas fallar en Linux.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="porque">
+<header class="chap-head"><p class="roman">Parte I</p><h2>¿Por qué proteger?</h2><p class="chap-desc">Varias tareas en la misma máquina, y ninguna debería poder romper a las otras ni al sistema operativo.</p></header>
+
+<article class="sub" id="necesidad">
+<h3>Una tarea o muchas</h3>
+<div class="scroll"><table class="t">
+<tr><th>Modo</th><th>Qué pasa</th><th>Protección</th></tr>
+<tr><td>Real</td><td>El procesador se comporta como un 8086 rápido. Pensado para <b>una sola tarea</b>: el programa ve y puede modificar toda la memoria, los puertos y la tabla de interrupciones.</td><td>No hay. Un error en cualquier programa puede colgar la máquina entera.</td></tr>
+<tr><td>Protegido</td><td>El procesador atiende <b>varias tareas</b>, que se turnan en la CPU y conviven en la memoria.</td><td>Un hardware integrado en el chip verifica, en cada acceso, las reglas del <b>mecanismo de protección</b>, para que las tareas se ejecuten sin interferirse.</td></tr>
+</table></div>
+<p class="note">Aclaración: el original decía que el modo real "no requiere protección". Más preciso: no la <b>tiene</b>. En la época de MS-DOS, un programa con un puntero equivocado podía escribir sobre el sistema operativo o sobre la tabla de interrupciones, y la única salida era reiniciar. La protección no es un lujo de los sistemas multitarea: es lo que hace posible que un error quede encerrado en el programa que lo cometió.</p>
+</article>
+
+<article class="sub" id="meta">
+<h3>La meta del mecanismo</h3>
+<p>El objetivo es <b>defender la integridad y las funciones vitales del sistema operativo</b> frente a las aplicaciones, sin impedir una comunicación controlada entre ellas. Cuando el mecanismo detecta una violación, genera una <b>excepción</b>: el procesador interrumpe la instrucción y le pasa el control al sistema operativo, que decide qué hacer (en general, terminar el programa).</p>
+<p>¿Y qué pasa con las otras propiedades de la seguridad? El hardware no las resuelve solo, pero da las herramientas:</p>
+<div class="scroll"><table class="t">
+<tr><th>Propiedad</th><th>Pregunta</th><th>Qué aporta el procesador</th></tr>
+<tr><td>Integridad</td><td>¿Alguien puede modificar lo que no es suyo?</td><td>Segmentos y páginas de solo lectura, niveles de privilegio, instrucciones privilegiadas.</td></tr>
+<tr><td>Confidencialidad</td><td>¿Alguien puede leer lo que no es suyo?</td><td>Cada tarea solo ve sus tablas (LDT, directorio de páginas). Páginas de supervisor invisibles para el usuario.</td></tr>
+<tr><td>Disponibilidad</td><td>¿Alguien puede acaparar el sistema?</td><td>CLI y HLT reservadas: una aplicación no puede apagar las interrupciones, así que el temporizador siempre le devuelve la CPU al SO.</td></tr>
+<tr><td>Detección de intrusiones</td><td>¿Alguien intentó lo prohibido?</td><td>Cada violación es una excepción que el SO ve y puede registrar.</td></tr>
+</table></div>
+<p class="note">Aclaración: la protección del hardware vale lo que valga su implementación. En 2018, <b>Meltdown</b> mostró que muchos procesadores leían por adelantado (ejecución especulativa) datos de páginas de supervisor antes de revisar el bit U/S, y que esos datos se podían deducir midiendo tiempos de la cache. La regla de protección estaba bien; el atajo del hardware la salteaba. Linux lo resolvió sacando el núcleo de las tablas de páginas del usuario (KPTI). Lo vas a ver en la <a href="#lab-paginas">práctica</a>.</p>
+</article>
+
+<article class="sub" id="confianza">
+<h3>Programas confiables y programas nuevos</h3>
+<p>En un sistema de hardware y software conviven programas con distinto grado de confianza:</p>
+<div class="scroll"><table class="t">
+<tr><th>Programa</th><th>Confianza</th><th>Privilegio deseable</th></tr>
+<tr><td>Núcleo del SO: muy usado, revisado y probado durante años</td><td>Alta</td><td>Máximo (PL 0)</td></tr>
+<tr><td>Servicios del sistema, controladores</td><td>Intermedia</td><td>Intermedio</td></tr>
+<tr><td>Aplicaciones, programas en desarrollo o en depuración</td><td>Baja</td><td>Mínimo (PL 3)</td></tr>
+</table></div>
+<p>Es el <b>principio de mínimo privilegio</b>: cada programa debería tener el privilegio justo para hacer su trabajo, y nada más. Así, un error o un programa malicioso causa el menor daño posible.</p>
+<p>Un <b>ataque de escalada de privilegios</b> es justamente lo contrario: un programa que corre con poco privilegio aprovecha un error del sistema para ejecutar código con más. Un ejemplo real en Linux fue <i>Dirty COW</i> (2016): una condición de carrera en el <i>copy-on-write</i> de la <a href="../06-paginacion/index.html#fallo">Clase 06</a> permitía a un usuario común escribir archivos que solo podía leer, como los del administrador.</p>
+</article>
+
+<article class="sub" id="anillos">
+<h3>Cuatro niveles de privilegio</h3>
+<div class="side">
+<div class="txt">
+<p>El Pentium ofrece <b>cuatro niveles de privilegio</b> (PL, <i>privilege level</i>), del 0 al 3. Cuanto <b>menor</b> es el número, <b>mayor</b> es el privilegio. Se suelen dibujar como anillos: el núcleo en el centro y las aplicaciones afuera.</p>
+<p>El ejemplo de la figura tiene:</p>
+<ul class="list">
+<li><b>Dos tareas</b>, cada una con sus segmentos en la mitad de abajo.</li>
+<li>Un <b>espacio global</b> compartido en la mitad de arriba.</li>
+<li>Segmentos de código y de datos en todos los niveles.</li>
+<li>En cada nivel donde hay código hay también una <b>pila</b> propia (más adelante se ve por qué).</li>
+</ul>
+<p>Los subíndices indican tarea y nivel: "código 13" es el código de la tarea 1 en el nivel 3.</p>
+</div>
+<div class="pic"><img class="fx" src="img/anillos.png" style="max-height:520px" alt="Cuatro anillos concéntricos: en el centro el núcleo del SO (PL 0) con su código y sus datos; luego los servicios de E/S del SO (PL 1), los servicios y aplicaciones como una base de datos (PL 2) y afuera las aplicaciones de usuario (PL 3). La mitad superior es el espacio global y la inferior se divide entre la tarea 1 y la tarea 2, cada una con su código, datos y pila en cada nivel."></div>
+</div>
+<p class="note">Corrección al original: en la figura, el anillo externo estaba rotulado "PL = 0, nivel mínimo". El nivel mínimo es <b>PL = 3</b>; ya está corregido en el dibujo.</p>
+</article>
+
+<article class="sub" id="seg-pag">
+<h3>Segmentación y paginación: cuatro niveles o dos</h3>
+<div class="scroll"><table class="t tc">
+<tr><th>Segmentación</th><th>Uso típico</th><th>Paginación</th></tr>
+<tr><td>PL 0</td><td>Núcleo del SO. Seguridad máxima</td><td rowspan="3" style="vertical-align:middle"><b>Supervisor</b></td></tr>
+<tr><td>PL 1</td><td>Programas que requieren seguridad alta</td></tr>
+<tr><td>PL 2</td><td>Programas que requieren seguridad media</td></tr>
+<tr><td>PL 3</td><td>Aplicaciones. Seguridad mínima</td><td><b>Usuario</b></td></tr>
+</table></div>
+<p>La protección de la paginación es más sencilla, pero menos fina. Por eso la propuesta clásica de Intel era usar la <b>segmentación para la protección</b> y la <b>paginación para administrar la memoria</b>.</p>
+<p class="note">Aclaración: en la práctica pasó lo contrario. Linux, Windows y macOS usan solo los niveles <b>0 y 3</b>, el <a href="../05-memoria-segmentada/index.html#modo-plano">modo plano</a> y la protección de las páginas. Las razones: la paginación solo distingue dos niveles, otras arquitecturas (ARM, RISC-V, MIPS) también tienen dos, y un SO portable no puede depender de cuatro anillos. Los niveles 1 y 2 casi no se usaron: OS/2 ponía en el 2 el código con acceso a E/S, y el hipervisor Xen corría los núcleos invitados de 32 bits en el 1.</p>
+</article>
+
+<article class="sub" id="que-protege">
+<h3>Qué protege el Pentium</h3>
+<p>Primero la <b>unidad de segmentación</b> revisa las reglas de los segmentos. Si las cumple y la paginación está habilitada, la <b>unidad de paginación</b> revisa las de la página. Combinando las dos se puede lograr, por ejemplo, que algunas páginas de un segmento se puedan escribir y otras solo leer.</p>
+<div class="grid2 g4">
+<div class="card"><p class="tag">Tareas</p><p>Cada tarea solo ve los segmentos de su LDT y los de la GDT (<a href="#tareas">Parte III</a>).</p></div>
+<div class="card"><p class="tag">Segmentos</p><p>Límite, tipo, selector nulo y nivel de privilegio (<a href="#segmentos">Partes III</a> y <a href="#privilegio">IV</a>).</p></div>
+<div class="card"><p class="tag">Páginas</p><p>Usuario o supervisor, lectura o escritura (<a href="#paginas">Parte V</a>).</p></div>
+<div class="card"><p class="tag">Instrucciones</p><p>Protegidas por IOPL y privilegiadas, solo en PL 0 (<a href="#instrucciones">Parte VI</a>).</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="activar">
+<header class="chap-head"><p class="roman">Parte II</p><h2>Activar la protección</h2><p class="chap-desc">Un bit para los segmentos, otro para las páginas, y ninguno para apagarla del todo.</p></header>
+
+<article class="sub" id="activar-seg">
+<h3>Segmentos: el bit PE de CR0</h3>
+<p>El procesador pasa a <b>modo protegido</b>, y activa la protección de segmentos, cuando se pone en 1 el bit <b>PE</b> (<i>Protection Enable</i>, bit 0) de CR0. Desde ahí <b>no hay ningún bit</b> para desactivar la protección de segmentos.</p>
+<p>Lo que sí se puede hacer es darles <b>nivel 0</b> a todos los segmentos y descriptores. Así se anulan las barreras entre niveles de privilegio, pero siguen activos los controles de <b>límite</b> y de <b>tipo</b> (por ejemplo, escribir en un segmento de solo lectura).</p>
+<p class="note">Corrección al original: el bit se llama <b>PE</b> (<i>Protection Enable</i>), no "EP" (<i>Enable Protection</i>).</p>
+</article>
+
+<article class="sub" id="activar-pag">
+<h3>Páginas: el bit PG de CR0</h3>
+<p>Al activar la paginación, con el bit <b>PG</b> de CR0, se activa automáticamente la protección de páginas (<a href="../06-paginacion/index.html#activar">Clase 06</a>). Tampoco hay un bit que la apague. Para que en la práctica no restrinja nada, el SO tendría que:</p>
+<ul class="list">
+<li>Poner <b>U/S = 1</b> y <b>R/W = 1</b> en todas las entradas del directorio y de las tablas: todas las páginas quedan accesibles para el usuario, en lectura y escritura.</li>
+<li>Dejar <b>WP = 0</b> (bit 16 de CR0), para que tampoco el supervisor respete el solo lectura. Con todas las páginas en R/W = 1 no hace diferencia.</li>
+</ul>
+<p class="note">Corrección al original: decía que con U/S = 1 y R/W = 1 "las páginas pasan a ser escribibles y pertenecientes al nivel supervisor". Es al revés: <b>U/S = 1 es usuario</b>. Y no es que el supervisor pierda algo: con U/S = 1 cualquier nivel puede acceder, que es lo que significa "sin protección". La tabla completa de U/S, R/W y WP está en la <a href="../06-paginacion/index.html#proteccion">Clase 06</a>.</p>
+</article>
+
+<article class="sub" id="campos">
+<h3>Los campos del descriptor que usa la protección</h3>
+<p>Casi todo lo que revisa la unidad de segmentación está en el descriptor (el formato completo está en la <a href="../05-memoria-segmentada/index.html#formato">Clase 05</a>). En la doble palabra alta, los campos de protección son estos:</p>
+<div class="desc">
+<span class="b">Base<small>31–24</small></span><span class="k">G<small>23</small></span><span class="k">D/B<small>22</small></span><span class="z">L<small>21</small></span><span class="z">AVL<small>20</small></span><span class="k">Límite<small>19–16</small></span><span class="k">P<small>15</small></span><span class="k p">DPL<small>14–13</small></span><span class="k">S<small>12</small></span><span class="k">Tipo<small>11–8</small></span><span class="b">Base<small>23–16</small></span>
+</div>
+<div class="scroll"><table class="t tb">
+<tr><th>Campo</th><th>Control</th><th>Qué verifica</th></tr>
+<tr><td>Límite + G</td><td>Límite</td><td>Que el desplazamiento no se salga del segmento.</td></tr>
+<tr><td>D/B</td><td>Límite</td><td>En los segmentos con expansión hacia abajo, hasta dónde llegan (FFFFh o FFFFFFFFh).</td></tr>
+<tr><td>S + Tipo</td><td>Tipo</td><td>Que el segmento se use para lo que es: no escribir código, no ejecutar datos, no cargar una LDT en DS.</td></tr>
+<tr><td>DPL</td><td>Privilegio</td><td>Que quien accede tenga privilegio suficiente.</td></tr>
+<tr><td>P</td><td>Presencia</td><td>Que el segmento esté en memoria: si P = 0, excepción de segmento no presente.</td></tr>
+</table></div>
+<p>Cuando se carga un selector en un registro de segmento, el procesador lee el descriptor y lo guarda en el <a href="../05-memoria-segmentada/index.html#registros-cache">registro caché oculto</a>: base, límite y atributos. Desde ahí hace los controles en cada acceso, sin volver a leer la tabla.</p>
+<p class="note">Aclaración: el original dice que el registro caché guarda un límite de 20 bits. En el descriptor son 20 bits, pero al cargarlo el procesador ya aplica G y guarda el límite efectivo de 32 bits, para no tener que calcularlo en cada acceso.</p>
+</article>
+</section>
+
+<section class="chap" id="segmentos">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Tareas y segmentos: límite, tipo y selector nulo</h2><p class="chap-desc">Lo que el procesador revisa en cada acceso, antes de mirar el privilegio.</p></header>
+
+<article class="sub" id="tareas">
+<h3>Protección de tareas</h3>
+<p>En cada momento, la tarea que se ejecuta solo puede llegar a dos tablas de descriptores:</p>
+<ul class="list">
+<li>La <b>GDT</b> (apuntada por GDTR), con los objetos del espacio global.</li>
+<li>Su propia <b>LDT</b> (apuntada por LDTR), con sus segmentos.</li>
+</ul>
+<p>Cuando el procesador pasa a otra tarea, cambia el LDTR y quedan accesibles los descriptores de la nueva. Como una tarea no tiene forma de nombrar un segmento que no esté en esas dos tablas, en principio no puede acceder a los de otra tarea.</p>
+<p class="note">Aclaración: ¿es un mecanismo perfecto? Solo si el SO lo arma bien. Dos condiciones: que los segmentos de distintas tareas no se <b>superpongan</b> en el espacio lineal, y que la GDT no tenga descriptores de segmentos ajenos con DPL 3. En el modo plano todos los segmentos cubren los 4 GB, así que esta separación no aporta nada: lo que separa a los procesos es que cada uno tiene su propio <b>directorio de páginas</b> (CR3).</p>
+<div class="side">
+<div class="txt">
+<p>Dentro de una tarea, cada segmento tiene su nivel en el campo <b>DPL</b> del descriptor. La figura muestra la LDT de la tarea 1: tres descriptores con PL 0 para el núcleo, tres con PL 1 para el SO, tres con PL 2 para una base de datos y tres con PL 3 para la aplicación.</p>
+</div>
+<div class="pic"><img class="fx" src="img/cono-tarea.png" style="max-height:460px" alt="La LDT 1 tiene doce descriptores agrupados de a tres con PL 0, 1, 2 y 3. Cada grupo apunta a una franja de un cono: núcleo arriba (código, pila y datos del núcleo), sistema operativo, base de datos y, en la base, la aplicación con su código, dos segmentos de datos y su pila."></div>
+</div>
+</article>
+
+<article class="sub" id="limite">
+<h3>Protección de límite</h3>
+<p>El límite efectivo depende del bit <b>G</b>:</p>
+<div class="scroll"><table class="t">
+<tr><th>G</th><th>Unidad del límite</th><th>Límite efectivo</th><th>Tamaño del segmento</th></tr>
+<tr><td>0</td><td>Bytes</td><td>El campo de 20 bits tal cual: 00000h a FFFFFh</td><td>De 1 byte a 1 MB</td></tr>
+<tr><td>1</td><td>Páginas de 4 KB</td><td>Campo × 4096 + FFFh: 00000FFFh a FFFFFFFFh</td><td>De 4 KB a 4 GB</td></tr>
+</table></div>
+<p>En un segmento normal, el último desplazamiento válido es el límite efectivo. Pero un acceso de varios bytes tiene que caber <b>entero</b>: si el último byte cae afuera, hay excepción de protección general (#GP, o #SS si es la pila).</p>
+<div class="scroll"><table class="t tc">
+<tr><th>Acceso</th><th>Tamaño</th><th>Desplazamiento máximo válido</th></tr>
+<tr><td>Byte</td><td>1</td><td>límite</td></tr>
+<tr><td>Palabra</td><td>2</td><td>límite − 1</td></tr>
+<tr><td>Doble palabra</td><td>4</td><td>límite − 3</td></tr>
+<tr><td>Cuádruple palabra</td><td>8</td><td>límite − 7</td></tr>
+</table></div>
+<p>En los segmentos de datos con <b>expansión hacia abajo</b> (ED = 1) el rango válido se invierte: va desde <b>límite + 1</b> hasta un máximo que fija el bit <b>B</b>:</p>
+<div class="scroll"><table class="t">
+<tr><th>B</th><th>Rango válido con ED = 1</th></tr>
+<tr><td>0</td><td>límite + 1 hasta FFFFh (64 KB)</td></tr>
+<tr><td>1</td><td>límite + 1 hasta FFFFFFFFh (4 GB)</td></tr>
+</table></div>
+<p>Así, con ED = 1, un límite más chico da un segmento más grande. Con límite 0 queda casi el máximo: todos los desplazamientos menos el 0.</p>
+<p class="note">Corrección al original: con ED = 1 y B = 0 el rango llega hasta <b>64 KB</b> (FFFFh), no hasta 4 KB. Además, el original asocia ED = 1 con "segmento de pila": como se aclaró en la <a href="../05-memoria-segmentada/index.html#tipo">Clase 05</a>, la pila puede ser un segmento de datos normal (en el modo plano lo es). ED solo cambia cómo se controla el límite.</p>
+<p>El procesador también controla los límites de las <b>tablas</b> de descriptores: usa el límite guardado en GDTR e IDTR, y el de los descriptores cargados en LDTR y TR. Un selector cuyo índice cae fuera de la tabla provoca #GP.</p>
+</article>
+
+<article class="sub" id="tipo">
+<h3>Protección de tipo</h3>
+<p>Para evitar que un segmento se use para algo distinto de lo que es, el procesador revisa el bit <b>S</b> y el campo <b>Tipo</b> del descriptor. En los segmentos normales (S = 1), el bit E decide el significado de los otros dos:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>S</th><th>E</th><th>Bit 2</th><th>Bit 1</th><th>Bit 0</th></tr>
+<tr><td>1</td><td>1 · código</td><td>C · ajustable</td><td>R · se puede leer</td><td rowspan="2" style="vertical-align:middle">A · accedido</td></tr>
+<tr><td>1</td><td>0 · datos</td><td>ED · expansión hacia abajo</td><td>W · se puede escribir</td></tr>
+</table></div>
+<p>Las reglas que salen de ahí, ordenadas por <b>cuándo</b> se comprueban:</p>
+<div class="scroll"><table class="t">
+<tr><th>Momento</th><th>Regla</th><th>Si no se cumple</th></tr>
+<tr><td>Cargar CS (JMP, CALL, RET o IRET lejanos)</td><td>Solo selectores de <b>código</b> (E = 1). Si no, se estaría intentando ejecutar datos.</td><td>#GP</td></tr>
+<tr><td>Cargar DS, ES, FS o GS</td><td>Datos, o código con R = 1. Nunca código no legible ni segmentos de sistema.</td><td>#GP</td></tr>
+<tr><td>Cargar SS</td><td>Solo datos con <b>W = 1</b>.</td><td>#GP</td></tr>
+<tr><td>Cargar LDTR (LLDT)</td><td>Solo el descriptor de una <b>LDT</b>.</td><td>#GP</td></tr>
+<tr><td>Cargar TR (LTR)</td><td>Solo el descriptor de un <b>TSS</b>.</td><td>#GP</td></tr>
+<tr><td>Escribir en memoria</td><td>Nunca en un segmento de código, ni en uno de datos con W = 0.</td><td>#GP (#SS si es la pila)</td></tr>
+<tr><td>Leer de memoria</td><td>De un segmento de código, solo si R = 1.</td><td>#GP</td></tr>
+<tr><td>Usar una puerta</td><td>Una puerta de llamada tiene que apuntar a <b>código</b>, y una puerta de tarea a un <b>TSS</b>.</td><td>#GP</td></tr>
+</table></div>
+<p class="note">Aclaración: hay cuatro instrucciones que consultan un descriptor sin usarlo, para que el SO verifique un selector que le pasa una aplicación: <code>LAR</code> (lee los atributos), <code>LSL</code> (lee el límite), <code>VERR</code> y <code>VERW</code> (¿se puede leer?, ¿se puede escribir?). Estas <b>no</b> generan excepción si el tipo no corresponde: ponen ZF en 0 y el programa decide.</p>
+<p class="note">Aclaración: ¿por qué tanta regla? Cada una cierra una puerta concreta. Si se pudiera escribir en el código, un programa podría modificarse a sí mismo o a otro; si se pudieran ejecutar datos, alcanzaría con escribir instrucciones en un búfer y saltar ahí. Esta segunda idea reaparece en las páginas con el bit <b>NX</b> de x86-64.</p>
+</article>
+
+<article class="sub" id="nulo">
+<h3>El selector nulo</h3>
+<p>Los selectores 0000h a 0003h (índice 0 de la GDT) son el <b>selector nulo</b>. La entrada 0 de la GDT nunca se usa, justamente para eso.</p>
+<ul class="list">
+<li>Cargarlo en <b>CS</b> o en <b>SS</b> provoca #GP: no se puede ejecutar ni apilar sin segmento.</li>
+<li>Se <b>puede</b> cargar en DS, ES, FS o GS. Pero cualquier acceso a memoria a través de ese registro provoca #GP.</li>
+</ul>
+<p>Sirve para marcar los registros de segmento que no se usan: si un programa los usa por error, el error salta enseguida en lugar de leer cualquier cosa. Además, el propio procesador carga el nulo en los registros que apuntan a segmentos más privilegiados cuando el código vuelve a un nivel menos privilegiado (ver <a href="#regla-codigo">la regla 3</a>).</p>
+</article>
+</section>
+
+<section class="chap" id="privilegio">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>Niveles de privilegio: CPL, DPL y RPL</h2><p class="chap-desc">Tres números de 2 bits y unas pocas reglas deciden casi todo.</p></header>
+
+<article class="sub" id="cpl-dpl-rpl">
+<h3>Tres niveles para cada acceso</h3>
+<div class="scroll"><table class="t">
+<tr><th>Nivel</th><th>De quién es</th><th>Dónde está</th></tr>
+<tr><td>CPL · <i>Current</i></td><td>Del <b>código que se está ejecutando</b>.</td><td>Bits 1–0 del CS cargado (y también del SS).</td></tr>
+<tr><td>DPL · <i>Descriptor</i></td><td>Del <b>segmento</b> (o puerta) al que se quiere acceder.</td><td>Bits 14–13 de su descriptor en la GDT o la LDT.</td></tr>
+<tr><td>RPL · <i>Requested</i></td><td>Del <b>selector</b> que se usa para nombrar el segmento.</td><td>Bits 1–0 del selector (<a href="../05-memoria-segmentada/index.html#selector">Clase 05</a>).</td></tr>
+</table></div>
+<p>Los tres van de 0 (máximo privilegio) a 3 (mínimo). Ojo con las comparaciones: "tener <b>más</b> privilegio" es tener un número <b>menor</b>. El DPL de un segmento de datos dice el privilegio <b>mínimo</b> que se necesita para usarlo, es decir, el número <b>máximo</b> de CPL permitido.</p>
+<p>En cada acceso, el procesador compara el CPL del código en curso con el DPL del segmento, teniendo en cuenta el RPL del selector. Una instrucción puede acceder a tres clases de segmento, cada una con su regla:</p>
+<div class="grid2 g4">
+<div class="card"><p class="tag">Datos</p><p><code>MOV EAX, [5FFFh]</code>: regla jerárquica, ≤.</p></div>
+<div class="card"><p class="tag">Pila</p><p><code>PUSH EAX</code>: regla estricta, =.</p></div>
+<div class="card"><p class="tag">Código</p><p><code>JMP</code>, <code>CALL</code>, <code>RET</code>: mismo nivel, o a través de una puerta.</p></div>
+<div class="card"><p class="tag">Las reglas se revisan…</p><p>…al <b>cargar</b> el registro de segmento. Después, cada acceso solo revisa límite y tipo.</p></div>
+</div>
+</article>
+
+<article class="sub" id="regla-datos">
+<h3>Regla 1 · Acceso a segmentos de datos</h3>
+<div class="side">
+<div class="txt">
+<p>Desde un código con un CPL dado se puede acceder a datos del <b>mismo nivel o de uno menos privilegiado</b>, nunca a datos más privilegiados:</p>
+<div class="calc"><div class="eq">máx(CPL, RPL) ≤ DPL</div></div>
+<p>A máx(CPL, RPL) se lo llama a veces <b>nivel efectivo</b> (EPL). La regla protege a los datos importantes: si un código de nivel 2 pudiera escribir en datos de nivel 1, esos datos quedarían con la seguridad del nivel 2, es decir, degradados.</p>
+<p>En la figura, C<sub>11</sub> (código de nivel 1) accede a D<sub>11</sub> y a D<sub>31</sub>. En cambio, C<sub>21</sub> no puede subir a D<sub>11</sub>.</p>
+</div>
+<div class="pic"><img class="fx" src="img/acceso-datos.png" style="max-height:420px" alt="Dos conos con los niveles 0 a 3. A la izquierda, accesos permitidos: el código C11 del nivel 1 accede a los datos D11 del mismo nivel y a los datos D31 del nivel 3. A la derecha, acceso prohibido: el código C21 del nivel 2 intenta acceder a los datos D11 del nivel 1."></div>
+</div>
+<p class="note">Corrección al original: en la figura de accesos prohibidos, el código del nivel 2 estaba rotulado C<sub>11</sub>, como si fuera del nivel 1. Es C<sub>21</sub>; ya está corregido. Y la regla del texto ("CPL ≤ DPL") estaba incompleta: también cuenta el RPL.</p>
+</article>
+
+<article class="sub" id="rpl">
+<h3>¿Para qué sirve el RPL?</h3>
+<p>Si el código ya tiene un CPL, ¿para qué otro nivel en el selector? Para un caso muy concreto: cuando el <b>núcleo trabaja en nombre de una aplicación</b>.</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Una aplicación (CPL 3) llama a un servicio del SO y le pasa un puntero lejano (selector + desplazamiento) a un búfer donde quiere recibir datos.</p></div>
+<div class="step"><p class="n">2</p><p>Una aplicación maliciosa pasa, en lugar de su búfer, el selector de un segmento de datos <b>del núcleo</b>, con DPL 0.</p></div>
+<div class="step"><p class="n">3</p><p>El servicio corre con CPL 0: si solo se mirara el CPL, escribiría sobre sus propios datos. La aplicación habría usado al núcleo como "ayudante confundido".</p></div>
+<div class="step"><p class="n">4</p><p>Para evitarlo, el SO ejecuta <code>ARPL</code>, que sube el RPL del selector recibido al CPL de quien llamó (3). Ahora máx(0, 3) = 3 &gt; 0 = DPL, y el acceso falla con #GP.</p></div>
+</div>
+<p>El RPL, entonces, sirve para que un código privilegiado <b>se limite voluntariamente</b> al privilegio de otro cuando actúa en su nombre. Sirve también para prevenir errores en código de alto privilegio.</p>
+</article>
+
+<article class="sub" id="regla-pila">
+<h3>Regla 2 · Acceso a la pila</h3>
+<p>La pila es más estricta que los datos. Al cargar SS, los tres niveles tienen que ser <b>iguales</b>:</p>
+<div class="calc"><div class="eq">CPL = RPL(SS) = DPL(SS)</div></div>
+<p>Si no, #GP. Por eso hay <b>una pila por nivel</b>, como en la figura de los anillos. El motivo: la pila guarda direcciones de retorno y variables locales. Si el núcleo usara la pila de la aplicación, la aplicación podría modificar esas direcciones (desde otro hilo, por ejemplo) y tomar el control del núcleo. Y si una aplicación pudiera usar la pila del núcleo, podría leer o pisar sus datos.</p>
+<p>¿Y cómo cambia de pila el procesador al subir de nivel? Las pilas de los niveles 0, 1 y 2 están en el <b>TSS</b> de la tarea (campos SS0:ESP0, SS1:ESP1 y SS2:ESP2). Cuando una puerta lleva el código a un nivel más privilegiado, el procesador carga automáticamente la pila de ese nivel desde el TSS y guarda en ella el SS:ESP anterior.</p>
+<p class="note">Corrección al original: decía que el acceso a la pila se permite si máx(CPL, RPL) ≤ DPL, como con los datos. Para SS la regla es de <b>igualdad</b>: un DPL mayor (pila menos privilegiada) tampoco se acepta. El original también sugería que el RPL del CS se puede elegir: el RPL del CS en ejecución es, por definición, el CPL.</p>
+</article>
+
+<article class="sub" id="regla-codigo">
+<h3>Regla 3 · Acceso a segmentos de código</h3>
+<div class="side">
+<div class="txt">
+<p>Para pasar el control a otro segmento de código hay que cargar su selector en CS. Eso hacen <code>JMP</code> y <code>CALL</code> lejanos, <code>RET</code> e <code>IRET</code>, <code>INT n</code>, <code>SYSENTER</code> y <code>SYSEXIT</code>, y también las excepciones e interrupciones. Si los controles de límite, tipo y privilegio pasan, se carga CS y la ejecución sigue en la dirección de EIP.</p>
+<p>Con un <code>JMP</code> o un <code>CALL</code> <b>directo</b> (sin puerta) a un segmento de código normal, la regla es:</p>
+<div class="calc"><div class="eq">DPL = CPL y RPL ≤ CPL</div></div>
+<p>Es decir: solo se salta a código del <b>mismo nivel</b>. En la figura, C<sub>21</sub> ↔ C<sub>22</sub> y C<sub>31</sub> ↔ C<sub>32</sub> están permitidos; C<sub>11</sub> → C<sub>23</sub> y C<sub>23</sub> → C<sub>32</sub> no, ni hacia arriba ni hacia abajo.</p>
+</div>
+<div class="pic"><img class="fx" src="img/acceso-codigo.png" style="max-height:420px" alt="Dos conos con los niveles 0 a 3. Accesos permitidos: C21 con C22 dentro del nivel 2, y C31 con C32 dentro del nivel 3. Accesos prohibidos: C11 del nivel 1 saltando a C23 del nivel 2, y C23 saltando a C32 del nivel 3."></div>
+</div>
+<p>¿Por qué ni siquiera hacia abajo? Porque un <code>CALL</code> a un nivel menos privilegiado le daría a código menos confiable una dirección de retorno a código más privilegiado, y un salto con <code>JMP</code> cambiaría el CPL sin ningún control.</p>
+<p class="note">Corrección al original: decía que el CPL debe ser igual al DPL "con JMP, CALL o RET". <code>RET</code> lejano <b>sí</b> puede ir a un nivel <b>menos</b> privilegiado: es como se vuelve de una puerta de llamada. Lo que nunca puede hacer es volver a un nivel <b>más</b> privilegiado. Al volver hacia afuera, el procesador recupera la pila del nivel de destino y carga el selector nulo en DS, ES, FS y GS si apuntaban a segmentos que el nuevo nivel no puede usar.</p>
+</article>
+
+<article class="sub" id="conforming">
+<h3>Segmentos ajustables (bit C)</h3>
+<div class="scroll"><table class="t">
+<tr><th></th><th>C = 0 · normal</th><th>C = 1 · ajustable (<i>conforming</i>)</th></tr>
+<tr><td>Quién puede saltar ahí</td><td>Solo código con CPL = DPL</td><td>Código con CPL ≥ DPL: el mismo nivel o uno <b>menos</b> privilegiado</td></tr>
+<tr><td>Con qué privilegio corre</td><td>El del segmento</td><td>El de <b>quien llama</b>: el CPL no cambia</td></tr>
+<tr><td>RPL</td><td>Tiene que ser ≤ CPL</td><td>No se mira</td></tr>
+<tr><td>Uso típico</td><td>Casi todo el código, del núcleo y de las aplicaciones</td><td>Rutinas compartidas que no necesitan privilegio: bibliotecas matemáticas, conversión de formatos</td></tr>
+</table></div>
+<p>Un segmento con DPL 0 y C = 1 puede ser ejecutado desde el nivel 3, pero se ejecuta <b>con CPL 3</b>: no le da privilegio a nadie. El nombre lo dice: el segmento "se ajusta" al nivel de quien lo llama. Por eso no sirve para entrar al núcleo, y para eso están las puertas.</p>
+<p class="note">Corrección al original: daba como ejemplo de código ajustable "manejadores de señales o funciones de biblioteca del sistema". Los manejadores de señales son código de la propia aplicación, en su nivel, y no tienen relación con este bit. Además, solo los segmentos de <b>código</b> pueden ser ajustables: los datos nunca.</p>
+</article>
+
+<article class="sub" id="puertas">
+<h3>Puertas: subir de nivel con control</h3>
+<p>Si el código solo puede saltar a su propio nivel, ¿cómo pide una aplicación un servicio al SO? A través de una <b>puerta</b>: un descriptor especial (S = 0) que no describe memoria, sino un <b>punto de entrada</b> autorizado: un selector de segmento de código y un desplazamiento fijos. La aplicación puede elegir <b>qué</b> puerta usar, pero no <b>dónde</b> entrar.</p>
+<p>Un <code>CALL</code> a una <b>puerta de llamada</b> revisa dos cosas:</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p><b>¿Puedo usar la puerta?</b> máx(CPL, RPL) ≤ DPL de la puerta. El SO decide desde qué niveles se puede usar cada puerta.</p></div>
+<div class="step"><p class="n">2</p><p><b>¿El destino es igual o más privilegiado?</b> DPL del código destino ≤ CPL. Una puerta solo sirve para subir o quedarse.</p></div>
+<div class="step"><p class="n">3</p><p>Si el destino es más privilegiado, el CPL pasa a ser su DPL, el procesador cambia a la <b>pila de ese nivel</b> (tomada del TSS) y apila el SS:ESP, el CS:EIP de retorno y los parámetros que diga la puerta.</p></div>
+<div class="step"><p class="n">4</p><p>El servicio termina con un <code>RET</code> lejano, que vuelve al nivel de la aplicación y a su pila.</p></div>
+</div>
+<div class="scroll"><table class="t">
+<tr><th>Mecanismo</th><th>Desde</th><th>Cómo funciona</th></tr>
+<tr><td>Puerta de llamada</td><td>386</td><td><code>CALL</code> lejano a un selector que apunta a la puerta, en la GDT o la LDT.</td></tr>
+<tr><td>Puertas de interrupción y de trampa</td><td>386</td><td>En la IDT. <code>INT n</code> desde una aplicación exige CPL ≤ DPL de la puerta. Las interrupciones del hardware y las excepciones no revisan ese DPL.</td></tr>
+<tr><td>Puerta de tarea</td><td>386</td><td>Cambia de tarea entera (TSS). Casi no se usó; x86-64 la eliminó.</td></tr>
+<tr><td><code>SYSENTER</code> / <code>SYSEXIT</code></td><td>Pentium II</td><td>Entrada rápida al nivel 0. El destino está en registros MSR que solo el SO puede escribir.</td></tr>
+<tr><td><code>SYSCALL</code> / <code>SYSRET</code></td><td>AMD K6, x86-64</td><td>Lo mismo en 64 bits. Es lo que usa hoy Linux para las llamadas al sistema.</td></tr>
+</table></div>
+<p class="note">Aclaración: en Linux de 32 bits, las llamadas al sistema clásicas usaban <code>INT 80h</code>, que es una puerta de trampa de la IDT con <b>DPL 3</b>: por eso una aplicación puede usarla. Casi todas las demás entradas de la IDT (fallo de página, temporizador, etc.) tienen DPL 0, y un <code>INT</code> a ellas desde el nivel 3 da #GP. Lo vas a ver en la <a href="#lab-puertas">práctica</a>.</p>
+</article>
+
+<article class="sub" id="verificador">
+<h3>Probalo: ¿pasa o no pasa?</h3>
+<p>Elegí la operación y los niveles. El verificador aplica la regla que corresponde y dice si el procesador lo permite, con qué CPL queda el código y por qué.</p>
+<div class="widget" id="w-priv">
+<div class="ctrl ops"><button type="button" class="sel" data-op="datos">Datos (MOV)</button><button type="button" data-op="pila">Pila (cargar SS)</button><button type="button" data-op="codigo">Código (JMP/CALL)</button><button type="button" data-op="puerta">CALL por puerta</button><button type="button" data-op="ret">RET lejano</button></div>
+<div class="lv" id="priv-lv"></div>
+<div class="verdict" id="priv-out"></div>
+<p class="note" id="priv-exp"></p>
+</div>
+</article>
+</section>
+
+<section class="chap" id="paginas">
+<header class="chap-head"><p class="roman">Parte V</p><h2>Protección de páginas</h2><p class="chap-desc">Dos niveles, dos bits por entrada, y los ajustes que agregaron los procesadores modernos.</p></header>
+
+<article class="sub" id="pag-niveles">
+<h3>Usuario y supervisor</h3>
+<div class="side">
+<div class="txt">
+<p>La paginación tiene dos niveles: <b>usuario</b> y <b>supervisor</b>. Sus reglas se aplican <b>después</b> de las de la segmentación, sobre la dirección lineal ya calculada.</p>
+<p>El nivel con que se accede lo da el <b>CPL</b>: con CPL 3 el acceso es de usuario, y con CPL 0, 1 o 2, de supervisor.</p>
+<ul class="list">
+<li>Con CPL 3 solo se llega a las páginas con <b>U/S = 1</b>, y solo se escribe si además <b>R/W = 1</b>.</li>
+<li>Con CPL 0, 1 o 2 se llega a todas. Si <b>WP = 1</b>, se respeta también el solo lectura.</li>
+<li>Si la entrada del directorio y la de la tabla dicen cosas distintas, vale la <b>más restrictiva</b>.</li>
+</ul>
+</div>
+<div class="pic narrow"><img class="fx" src="img/niveles-paginacion.png" style="max-height:260px" alt="Un anillo: la parte interna es el nivel supervisor y la externa el nivel usuario. La mitad de arriba es el espacio global y la de abajo se reparte entre las tareas 1, 2 y 3."></div>
+</div>
+<p>La tabla completa de U/S, R/W y WP, y un decodificador de entradas, están en la <a href="../06-paginacion/index.html#proteccion">Clase 06</a>. Cuando una regla no se cumple, la excepción es el <b>fallo de página</b> (#PF, excepción 14), y el código de error dice que fue por protección y no por ausencia.</p>
+<p class="note">Corrección al original: decía que "desde una página de nivel usuario solo se puede acceder a páginas de dicho nivel". Lo que cuenta no es en qué página está el código, sino el <b>CPL</b> con que se ejecuta. Un núcleo podría tener código en una página de usuario y ejecutarlo con CPL 0 (aunque, como se ve abajo, hoy el procesador lo prohíbe). El original también llamaba "W/R" al bit R/W.</p>
+</article>
+
+<article class="sub" id="smep">
+<h3>"El supervisor accede a todo"… ya no</h3>
+<p>La regla clásica le daba al núcleo acceso a todas las páginas. Eso resultó peligroso: muchos ataques engañaban al núcleo para que saltara a código, o leyera datos, preparados por la aplicación en páginas de usuario. Los procesadores modernos agregaron bits de CR4 para cerrar ese camino:</p>
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Desde</th><th>Qué prohíbe</th></tr>
+<tr><td>NX (bit 63 de la entrada)</td><td>AMD64 (2003) y Pentium 4 (2004), con PAE o en 64 bits</td><td>Ejecutar código en páginas de datos, en cualquier nivel.</td></tr>
+<tr><td>SMEP (CR4, bit 20)</td><td>Intel Ivy Bridge, 2012</td><td>Que el supervisor <b>ejecute</b> código en páginas de usuario.</td></tr>
+<tr><td>SMAP (CR4, bit 21)</td><td>Intel Broadwell, 2014</td><td>Que el supervisor <b>lea o escriba</b> páginas de usuario, salvo que lo habilite a propósito (instrucciones <code>STAC</code> y <code>CLAC</code>) al copiar datos de la aplicación.</td></tr>
+</table></div>
+<p>Es el mismo principio de mínimo privilegio, ahora aplicado al propio núcleo: ni el código más confiable debería tocar memoria de usuario sin querer.</p>
+</article>
+</section>
+
+<section class="chap" id="instrucciones">
+<header class="chap-head"><p class="roman">Parte VI</p><h2>Protección de instrucciones</h2><p class="chap-desc">No todas las instrucciones se pueden ejecutar desde cualquier nivel.</p></header>
+
+<article class="sub" id="dos-grupos">
+<h3>Dos grupos de instrucciones especiales</h3>
+<div class="grid2">
+<div class="card"><p class="tag">Protegidas · IOPL</p><p>Manejan la E/S y las interrupciones. Se ejecutan si <b>CPL ≤ IOPL</b>, un campo de 2 bits de EFLAGS que fija el SO.</p></div>
+<div class="card"><p class="tag">Privilegiadas · CPL = 0</p><p>Vitales para el sistema: tablas, registros de control, caches. Solo desde el nivel 0. Si no, #GP.</p></div>
+</div>
+</article>
+
+<article class="sub" id="iopl">
+<h3>Instrucciones protegidas por IOPL</h3>
+<div class="side">
+<div class="txt">
+<p>El campo <b>IOPL</b> (bits 13–12 de EFLAGS) dice cuál es el nivel <b>menos privilegiado</b> que todavía puede hacer E/S. Se ejecutan desde código con un nivel de privilegio <b>igual o mayor</b> que IOPL, es decir, con <b>CPL ≤ IOPL</b> en números.</p>
+<p>En la figura, con IOPL = 1, solo el código de los niveles 0 y 1 puede ejecutarlas. El SO puede cambiar el IOPL de cada tarea para decidir qué módulos acceden a los periféricos.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/iopl.png" style="max-height:420px" alt="Un cono con los cuatro niveles; las dos franjas superiores, niveles 0 y 1, están en blanco y marcadas con una flecha como las que pueden ejecutar las instrucciones protegidas cuando IOPL = 1; los niveles 2 y 3 están sombreados."></div>
+</div>
+<div class="scroll"><table class="t tb">
+<tr><th>Instrucción</th><th>Qué hace</th></tr>
+<tr><td>IN</td><td>Lee el valor de un puerto de E/S y lo carga en el acumulador.</td></tr>
+<tr><td>OUT</td><td>Escribe el valor del acumulador en un puerto de E/S.</td></tr>
+<tr><td>INS, OUTS</td><td>Como las anteriores, pero con cadenas: muchos valores seguidos entre un puerto y la memoria.</td></tr>
+<tr><td>CLI</td><td>Pone IF en 0: el procesador deja de atender las interrupciones enmascarables.</td></tr>
+<tr><td>STI</td><td>Pone IF en 1: vuelve a atender las interrupciones enmascarables.</td></tr>
+</table></div>
+<p>¿Por qué CLI y STI están en este grupo? Una aplicación que pudiera ejecutar CLI dejaría de recibir la interrupción del temporizador, y el SO nunca recuperaría la CPU: es la <b>disponibilidad</b> del principio de la clase.</p>
+<p class="note">Aclaración: el IOPL es todo o nada para la E/S. Para dar acceso a <b>algunos</b> puertos, el TSS tiene un <b>mapa de bits de permisos de E/S</b>, con un bit por puerto. Si CPL &gt; IOPL, IN y OUT miran ese mapa: si el bit del puerto vale 0, se permite. CLI y STI no tienen mapa. En Linux, la llamada <code>ioperm()</code> habilita puertos en ese mapa.</p>
+<p class="note">Aclaración: <code>POPF</code> e <code>IRET</code> pueden cambiar IF e IOPL al sacar EFLAGS de la pila, pero <b>no</b> son protegidas ni privilegiadas. Lo que hacen es ignorar los cambios que no corresponden, sin avisar: IOPL solo cambia con CPL = 0, e IF solo con CPL ≤ IOPL. Un programa que intenta CLI con POPF no recibe excepción, pero IF sigue igual. Lo vas a ver en la práctica.</p>
+<p class="note">Corrección al original: la descripción de STI decía "atención de las instrucciones mascarables"; son las <b>interrupciones</b> enmascarables.</p>
+</article>
+
+<article class="sub" id="privilegiadas">
+<h3>Instrucciones privilegiadas</h3>
+<p>Solo se ejecutan con <b>CPL = 0</b>. Desde cualquier otro nivel provocan una excepción de protección general (#GP).</p>
+<div class="scroll"><table class="t tb">
+<tr><th>Grupo</th><th>Instrucciones</th><th>Por qué son peligrosas</th></tr>
+<tr><td>Tablas del sistema</td><td><code>LGDT</code>, <code>LIDT</code>, <code>LLDT</code>, <code>LTR</code></td><td>Cambiar la GDT o la IDT es redefinir todos los segmentos y todas las puertas.</td></tr>
+<tr><td>Registros de control</td><td><code>MOV CRn</code>, <code>LMSW</code>, <code>CLTS</code></td><td>CR0 activa la protección y la paginación, y CR3 elige el directorio de páginas. <code>LMSW</code> y <code>CLTS</code> escriben la "palabra de estado de la máquina" (MSW), los 16 bits bajos de CR0.</td></tr>
+<tr><td>Depuración</td><td><code>MOV DRn</code></td><td>Los puntos de ruptura del hardware permiten espiar cualquier acceso.</td></tr>
+<tr><td>Caches y TLB</td><td><code>INVD</code>, <code>WBINVD</code>, <code>INVLPG</code></td><td><code>INVD</code> descarta la cache sin escribirla: se perderían datos de todos.</td></tr>
+<tr><td>Registros del modelo</td><td><code>RDMSR</code>, <code>WRMSR</code></td><td>Configuran el procesador: por ejemplo, el destino de <code>SYSENTER</code>.</td></tr>
+<tr><td>Parada</td><td><code>HLT</code></td><td>Detiene el procesador hasta la próxima interrupción.</td></tr>
+<tr><td>Según CR4</td><td><code>RDPMC</code>, <code>RDTSC</code></td><td>Privilegiadas solo si el SO lo configura (bits PCE y TSD de CR4), para no dar relojes precisos a un atacante.</td></tr>
+</table></div>
+<p class="note">Corrección al original: el primer grupo decía que <code>POPF</code> y "<code>RET</code>, retorno de interrupción" son privilegiadas porque pueden modificar el IOPL. Ninguna de las dos es privilegiada: se pueden ejecutar en cualquier nivel, y simplemente no cambian el IOPL si CPL &gt; 0 (ver arriba). El retorno de interrupción es <code>IRET</code>, no <code>RET</code>. Y la "palabra de estado" del tercer grupo no es EFLAGS sino la MSW de CR0.</p>
+</article>
+
+<article class="sub" id="umip">
+<h3>Las que se escaparon: SGDT, SIDT y compañía</h3>
+<p>Las instrucciones que <b>cargan</b> las tablas son privilegiadas, pero las que las <b>leen</b> no lo eran: <code>SGDT</code>, <code>SIDT</code>, <code>SLDT</code>, <code>STR</code> y <code>SMSW</code> se podían ejecutar desde el nivel 3. Parecía inofensivo, pero:</p>
+<ul class="list">
+<li>Le dicen a un atacante <b>dónde</b> están en memoria la GDT y la IDT del núcleo, un dato útil para preparar un ataque.</li>
+<li>Permiten detectar si el programa corre en una máquina virtual, porque el hipervisor mueve esas tablas. Fue la técnica <i>Red Pill</i> (2004).</li>
+<li>Rompen la virtualización clásica: un SO invitado, corriendo sin privilegio, lee los valores reales del anfitrión en lugar de los suyos.</li>
+</ul>
+<p>Los procesadores recientes agregaron <b>UMIP</b> (<i>User-Mode Instruction Prevention</i>, bit 11 de CR4): con UMIP activo, esas instrucciones dan #GP si CPL &gt; 0. Linux lo activa desde la versión 4.15 y, para no romper programas viejos, <b>emula</b> SGDT, SIDT y SMSW devolviendo valores falsos.</p>
+</article>
+
+<article class="sub" id="verificador-instr">
+<h3>Probalo: ¿se puede ejecutar?</h3>
+<p>Elegí el CPL del código, el IOPL de EFLAGS y las opciones. La tabla dice qué hace cada instrucción en esa situación.</p>
+<div class="widget" id="w-instr">
+<div class="lv" id="ins-lv"></div>
+<div class="scroll"><table class="t ins" id="ins-out"></table></div>
+</div>
+</article>
+
+<article class="sub dark" id="hoy">
+<h3>¿Y hoy?</h3>
+<p>Las ideas siguen, pero x86-64 simplificó mucho la segmentación:</p>
+<div class="grid2 g4">
+<div class="card"><p class="tag">Segmentos casi apagados</p><p>En modo de 64 bits no se controlan la base ni el límite de CS, DS, ES y SS (FS y GS conservan la base, para los datos de cada hilo). La protección de memoria es toda de la paginación.</p></div>
+<div class="card"><p class="tag">Dos anillos de verdad</p><p>El SO usa el 0 y el 3. Las puertas de llamada existen pero no se usan, y las puertas de tarea desaparecieron. Se entra al núcleo con <code>SYSCALL</code>.</p></div>
+<div class="card"><p class="tag">Anillos "negativos"</p><p>La virtualización (VT-x, AMD-V) agregó un modo para el hipervisor, debajo del nivel 0, a veces llamado "anillo −1". Y el modo de administración del sistema (SMM) del firmware está todavía más abajo.</p></div>
+<div class="card"><p class="tag">Más bits por página</p><p>NX, SMEP, SMAP y las claves de protección (PKU) agregan reglas a la entrada de página. Y después de Meltdown, el núcleo ni siquiera está mapeado mientras corre la aplicación (KPTI).</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte VII</p><h2>Manos a la obra: la protección en Linux</h2><p class="chap-desc">Un programa de usuario intenta lo prohibido, y miramos qué excepción le devuelve el procesador.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p>En la <a href="../05-memoria-segmentada/index.html#practica">Clase 05</a> miramos los selectores con gdb y en la <a href="../06-paginacion/index.html#practica">Clase 06</a> los marcos físicos con pagemap. Ahora <a href="ejercicios/proteccion.c">proteccion.c</a> se porta mal a propósito: ejecuta instrucciones privilegiadas, usa puertas de la IDT y escribe donde no debe. Un manejador de <code>SIGSEGV</code> atrapa cada error y muestra el <b>número de excepción</b> y el <b>código de error</b> que dejó el procesador, que Linux pasa en el contexto de la señal.</p>
+<p><a class="dl" href="ejercicios/proteccion.c" download>⬇ Descargar proteccion.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/07-proteccion/ejercicios/proteccion.c
+gcc -O0 -g -o proteccion proteccion.c
+./proteccion nivel           <span class="c"># CPL, selectores e IOPL</span>
+./proteccion instrucciones   <span class="c"># privilegiadas y protegidas</span>
+./proteccion puertas         <span class="c"># INT n contra la IDT</span>
+./proteccion paginas         <span class="c"># fallos de página por protección</span>
+sudo ./proteccion puertos    <span class="c"># mapa de bits de E/S con ioperm()</span></pre>
+<p class="note">Las salidas de esta parte son de una corrida real en Linux 6.18 sobre x86-64 (un Xeon con UMIP, SMEP y SMAP). El paso 5 no se pudo correr en esa máquina, como se explica ahí.</p>
+</article>
+
+<article class="sub" id="lab-nivel">
+<h3>Paso 1 · ¿En qué nivel estoy?</h3>
+<pre class="code" data-lang="./proteccion nivel">CS = 0x0033  índice  6  TI 0  RPL 3  → CPL = 3
+SS = 0x002b  índice  5  TI 0  RPL 3  (siempre igual al CPL)
+DS = 000000  (selector nulo: en 64 bits no se usa)
+EFLAGS = 0x00000202  IOPL (bits 13-12) = 0  IF (bit 9) = 1</pre>
+<ul class="list">
+<li>Los 2 bits bajos de CS dan <b>CPL = 3</b>: el programa corre en el nivel de usuario. Y SS tiene el mismo nivel, como exige la regla de la pila.</li>
+<li><b>DS es el selector nulo</b>: en modo de 64 bits se puede, porque la base de DS no se usa.</li>
+<li><b>IOPL = 0</b>: solo el núcleo puede hacer E/S. IF = 1: las interrupciones están habilitadas.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-instr">
+<h3>Paso 2 · Instrucciones privilegiadas y protegidas</h3>
+<pre class="code" data-lang="./proteccion instrucciones">Privilegiadas (exigen CPL = 0):
+  CLI (con IOPL = 0 es protegida)      SIGSEGV → excepción 13 (#GP), código de error 0
+  HLT                                  SIGSEGV → excepción 13 (#GP), código de error 0
+  MOV RAX, CR0                         SIGSEGV → excepción 13 (#GP), código de error 0
+  MOV RAX, CR3                         SIGSEGV → excepción 13 (#GP), código de error 0
+  LGDT                                 SIGSEGV → excepción 13 (#GP), código de error 0
+  WRMSR                                SIGSEGV → excepción 13 (#GP), código de error 0
+Protegidas por IOPL (CPL &lt;= IOPL):
+  IN AL, 80h                           SIGSEGV → excepción 13 (#GP), código de error 0
+No privilegiadas, pero sensibles:
+  POPF con IOPL = 3 e IF = 0           IOPL 0→0, IF 1→1 ... se ejecutó
+  SGDT (lee el GDTR)                   GDTR base 0xfffffffffffe0000 límite 0 ... se ejecutó</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué pasó</th></tr>
+<tr><td>#GP en todas las privilegiadas</td><td>El procesador genera la excepción 13; el núcleo la atiende y, como vino del nivel 3, le manda <code>SIGSEGV</code> al proceso. Por eso un "segmentation fault" no siempre es un problema de memoria. El código de error 0 dice que la falla no se debe a un selector.</td></tr>
+<tr><td>#GP en IN</td><td>CPL 3 &gt; IOPL 0, y el mapa de bits de E/S del proceso no habilita el puerto 80h.</td></tr>
+<tr><td>POPF sin efecto</td><td>Ni el IOPL ni IF cambiaron, y no hubo excepción: el procesador ignora en silencio los cambios que el CPL no permite.</td></tr>
+<tr><td>SGDT "funciona"</td><td>Con UMIP, SGDT dio #GP, pero Linux la emuló y devolvió una base falsa y límite 0. El núcleo lo registra: <code>sudo dmesg | grep umip</code> muestra "SGDT instruction cannot be used by applications".</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="lab-puertas">
+<h3>Paso 3 · Puertas de la IDT</h3>
+<pre class="code" data-lang="./proteccion puertas">Mi PID es 686
+  INT 3    (puerta con DPL 3)          SIGTRAP → excepción 3 (#BP), código de error 0
+  INT 80h  (puerta con DPL 3)          getpid() = 686 ... se ejecutó
+  INT 0Eh  (puerta con DPL 0)          SIGSEGV → excepción 13 (#GP), código de error 0x72
+  INT 20h  (puerta con DPL 0)          SIGSEGV → excepción 13 (#GP), código de error 0x102</pre>
+<ul class="list">
+<li><b>INT 3</b> es la puerta de los depuradores: tiene DPL 3, así que la aplicación entra al núcleo, que le manda <code>SIGTRAP</code>.</li>
+<li><b>INT 80h</b> también tiene DPL 3: es la llamada al sistema de 32 bits. Con EAX = 20 (el número de <code>getpid</code> en 32 bits) devuelve el PID del proceso.</li>
+<li><b>INT 0Eh</b> (fallo de página) e <b>INT 20h</b> (la primera interrupción de hardware) tienen DPL 0: CPL 3 &gt; 0 y el procesador da #GP <b>en lugar</b> de entrar. El código de error identifica la puerta: índice × 8 + 2, donde el 2 indica que es de la IDT. 0Eh × 8 + 2 = 72h y 20h × 8 + 2 = 102h.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-paginas">
+<h3>Paso 4 · Fallos de página por protección</h3>
+<pre class="code" data-lang="./proteccion paginas">Página en 0x7f9fac6de000, ahora de solo lectura (R/W = 0)
+  Leer la página                       se ejecutó
+  Escribir la página                   SIGSEGV → excepción 14 (#PF), código de error 0x7
+  Escribir en la dirección 0           SIGSEGV → excepción 14 (#PF), código de error 0x6
+  Leer el núcleo (ffffffff81000000)    SIGSEGV → excepción 14 (#PF), código de error 0x5</pre>
+<p>Los tres bits bajos del código de error del fallo de página cuentan la historia:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>Código</th><th>P (bit 0)</th><th>W/R (bit 1)</th><th>U/S (bit 2)</th><th>Lectura</th></tr>
+<tr><td>7</td><td>1 · protección</td><td>1 · escritura</td><td>1 · usuario</td><td>La página existe, pero es de solo lectura</td></tr>
+<tr><td>6</td><td>0 · no presente</td><td>1 · escritura</td><td>1 · usuario</td><td>En la dirección 0 no hay ninguna página: es el clásico puntero nulo</td></tr>
+<tr><td>5</td><td>1 · protección</td><td>0 · lectura</td><td>1 · usuario</td><td>La página del núcleo existe, pero tiene U/S = 0</td></tr>
+</table></div>
+<p class="note">Aclaración: el último caso depende del procesador. Esta máquina no es vulnerable a Meltdown, así que Linux deja el núcleo mapeado (con U/S = 0) y el código es 5. En un procesador vulnerable, Linux activa <b>KPTI</b>: el núcleo no está en las tablas de la aplicación, P = 0 y el código es 4. Podés ver cuál es tu caso con <code>cat /sys/devices/system/cpu/vulnerabilities/meltdown</code>.</p>
+</article>
+
+<article class="sub" id="lab-puertos">
+<h3>Paso 5 · El mapa de bits de E/S</h3>
+<p>Con <code>sudo</code>, el modo <code>puertos</code> intenta leer el puerto 80h (el puerto de diagnóstico del POST, que se puede leer sin riesgo) antes y después de llamar a <code>ioperm(0x80, 1, 1)</code>. Lo esperable en una distribución común:</p>
+<pre class="code" data-lang="sudo ./proteccion puertos">  IN AL, 80h sin permiso               SIGSEGV → excepción 13 (#GP), código de error 0
+  ioperm(0x80, 1, 1): el núcleo habilita el puerto 80h en el mapa de bits de E/S
+  IN AL, 80h con permiso               se ejecutó
+  CLI (el mapa de bits no la habilita) SIGSEGV → excepción 13 (#GP), código de error 0</pre>
+<p>El IOPL sigue en 0; lo que cambió es un bit en el mapa del TSS del proceso. Y CLI sigue prohibida, porque no tiene mapa.</p>
+<p class="note">En la máquina de la prueba, <code>ioperm</code> respondió "Function not implemented": ese núcleo se compiló sin soporte para <code>ioperm</code> e <code>iopl</code> (opción <code>CONFIG_X86_IOPL_IOPERM</code>), algo habitual en máquinas virtuales mínimas. Por eso esta salida no es de una corrida real. Si te pasa lo mismo, probalo en una instalación de escritorio de Ubuntu o Debian.</p>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">Para qué</p><p>Que un error o un ataque quede encerrado en el programa que lo produce. Toda violación es una excepción.</p></div>
+<div class="card"><p class="tag">Niveles</p><p>Cuatro en segmentación (0 a 3), dos en paginación. En la práctica se usan el 0 y el 3.</p></div>
+<div class="card"><p class="tag">Segmentos</p><p>Límite (con G, ED y B), tipo (S y Tipo), selector nulo y privilegio.</p></div>
+<div class="card"><p class="tag">Reglas</p><p>Datos: máx(CPL, RPL) ≤ DPL. Pila: CPL = RPL = DPL. Código: mismo nivel, o ajustable, o por una puerta.</p></div>
+<div class="card"><p class="tag">Puertas</p><p>Entradas fijas a un nivel más privilegiado, con cambio de pila desde el TSS. Hoy: SYSCALL.</p></div>
+<div class="card"><p class="tag">Instrucciones</p><p>Protegidas: CPL ≤ IOPL (o el mapa de E/S). Privilegiadas: CPL = 0. Si no, #GP.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 10, sobre los mecanismos de protección.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../06-paginacion/index.html"><p class="tag">← Clase 06</p><h4>Paginación</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
+  <div class="card soon"><p class="tag">Clase 08 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="clase07.js"></script>
+</body>
+</html>
