@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 09 · Conmutación de tareas · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas de la clase sobre conmutación de tareas del Pentium: multitarea y contexto, el TSS con sus campos dinámicos y estáticos, el descriptor del TSS y el bit B, el registro de tarea TR, LTR y STR, las cuatro formas de conmutar y los pasos del procesador, puertas de tarea, tareas anidadas con NT y el enlace, el mapa de bits de E/S, Linux y x86-64, y práctica en Linux con STR, NT, IRET y la medición del cambio de contexto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.side{display:flex;gap:56px;align-items:center}
+.desc{display:grid;grid-template-columns:8fr 1fr 1.4fr 1fr 1.4fr 4fr 1fr 2fr 1fr 4fr 8fr;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 28px}
+.desc>span{text-align:center;padding:14px 2px;font-weight:700;font-size:24px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.desc>span:last-child{border-right:0}
+.desc small{display:block;font-size:16px;font-weight:400;color:#5A665A}
+.desc .b{background:#E4ECD9;color:#5A665A}.desc .z{background:#EEE}.desc .k{background:#B9D7F0}.desc .k.p{background:#F2F23A}
+.widget .ctrl{flex-wrap:wrap;align-items:center}
+.widget button.sel{background:#F2F23A}
+.lv{display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 20px}
+.lv .g{display:flex;align-items:center;gap:10px}
+.lv .g .k{font:18px 'Silkscreen',monospace;color:#4C7A22}
+.lv .g button{font-size:24px;padding:6px 14px;box-shadow:3px 3px 0 #0F1A0F}
+.lv .g button.on{background:#F2F23A}
+.verdict{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 16px}
+.verdict .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px;flex:1 1 200px}
+.verdict .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.verdict .f .v{font:700 26px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.verdict .f.ok{background:#93C572}.verdict .f.no{background:#F2B8A8}
+table.ins td{font-size:20px;padding:6px 14px}
+table.ins td:first-child,table.ins td:nth-child(2){white-space:nowrap;font-family:'JetBrains Mono',monospace;font-weight:700}
+table.ins tr.ok td:nth-child(2){background:#CFE6BC}
+table.ins tr.no td:nth-child(2){background:#F2B8A8}
+table.ins tr.ig td:nth-child(2){background:#F2F2A8}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px;align-self:flex-start}
+.bits{display:grid;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 10px}
+.bits>span{text-align:center;padding:12px 2px;font-weight:700;font-size:22px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.bits>span:last-child{border-right:0}
+.bits small{display:block;font-size:15px;font-weight:400;color:#5A665A}
+.bits .k{background:#B9D7F0}.bits .p{background:#F2F23A}.bits .g{background:#93C572}.bits .z{background:#EEE;color:#5A665A}
+.bits.ins{grid-template-columns:1fr 4fr 2fr;max-width:900px}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 3fr 5fr}
+.bits.gate2{grid-template-columns:16fr 16fr}
+.bitlbl{display:flex;justify-content:space-between;font:16px 'JetBrains Mono',monospace;color:#5A665A;margin:10px 0 0}
+.lv .g input{font-size:24px;width:7em}
+.pilas{display:flex;gap:28px;margin:4px 0 12px}.pilas>div{flex:1;min-width:0}
+.pilas .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.stack .cell.nw{background:#FFF7C2}
+.segbar{position:relative;height:80px;border:3px solid #0F1A0F;background:#F2B8A8;margin:36px 0 44px}
+.segbar .ok{position:absolute;top:0;bottom:0;background:#93C572}
+.segbar .used{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#4C7A22 0 8px,#93C572 8px 16px)}
+.segbar .mk{position:absolute;top:-32px;bottom:-32px;width:3px;background:#0F1A0F}
+.segbar .mk span{position:absolute;white-space:nowrap;font:18px 'JetBrains Mono',monospace;transform:translateX(-50%);left:1px}
+.segbar .mk.t span{top:0}.segbar .mk.b span{bottom:0}
+.segaxis{display:flex;justify-content:space-between;font:18px 'JetBrains Mono',monospace;color:#5A665A;margin:-36px 0 18px}
+svg.edfig{width:100%;height:auto;display:block}
+.bib .card{flex:none}
+.wcols{display:flex;gap:28px;align-items:flex-start}.wcols .wc1{flex:1.15 1 0;min-width:0}.wcols .wc2{flex:1 1 0;min-width:0}
+.wcols .pilas{flex-direction:column;gap:14px}
+.wcols .verdict .f{flex:1 1 160px}
+ol.pasos{margin:12px 0 0;padding-left:30px;font:20px/1.45 'JetBrains Mono',monospace;color:#0F1A0F}
+ol.pasos li:last-child{background:#FFF7C2}
+.stack .cell.free .val{color:#AAB5AA}
+.bits.dtss{grid-template-columns:8fr 1fr 2fr 1fr 4fr 1fr 2fr 1fr 4fr 8fr}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 8fr}
+.cfg{border:3px dashed #0F1A0F;padding:10px 16px;margin:0 0 14px;background:#FCFCF7}
+.cfg summary{cursor:pointer;font:700 20px 'JetBrains Mono',monospace;color:#4C7A22}
+.cfg .lv{gap:8px 28px}.cfg .lv .g button{font-size:20px;padding:2px 10px}.cfg .lv .g .k{font-size:15px}
+table.sw td,table.sw th{font-size:20px;padding:6px 10px;text-align:center}
+table.sw tr.run td{background:#93C572}
+table.sw td.b1{color:#B5651D}
+ol.pasos li.mal,ol.pasos li.mal:last-child{background:#F2B8A8}
+.wsw .lv .g button{font-size:19px;padding:4px 10px}
+.wsw .verdict .f .v{font-size:21px}
+.wsw ol.pasos{font-size:17px;max-height:400px;overflow:auto}
+.iomap{display:flex;flex-wrap:wrap;gap:28px;margin:4px 0 16px}
+.iobyte .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.iobyte.fl .tt{color:#B5651D}
+.iobits{display:flex;gap:6px}
+.widget .iobits button.iob{min-width:2.4em;padding:6px 6px 4px;font:700 24px 'JetBrains Mono',monospace;background:#FCFCF7;box-shadow:3px 3px 0 #0F1A0F;border:3px solid #0F1A0F}
+.widget .iobits button.iob.uno{background:#F2B8A8}
+.widget .iobits button.iob.sel{outline:4px solid #0F1A0F;outline-offset:2px;background:#F2F23A}
+.widget .iobits button.iob.sel.uno{background:#E86F4F;color:#fff}
+.iobits button small{display:block;font-size:13px;font-weight:400}
+table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:left}
+.lv .g input{font-size:22px;width:6em}
+</style>
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer la clase como artículo">Artículo</a>
+  <span class="vtitle">Clase 09 · Conmutación de tareas</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 53</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat clase_09_conmutacion_de_tareas.md</p>
+<p class="eyebrow">Sistemas de Computación · Clase 09</p>
+<h1 style="margin-top:24px">Conmutación de <span class="hl">tareas</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Objetivos de la clase</p>
+<h2>Objetivos de la clase</h2>
+<div class="fitbox">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar el <b>contexto</b> de una tarea y qué guarda el <b>TSS</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Leer un <b>descriptor de TSS</b>, una <b>puerta de tarea</b> y el <b>TR</b>.</p></div>
+<div class="step"><p class="n">3</p><p>Seguir una conmutación <b>paso a paso</b>: B, NT y el enlace.</p></div>
+<div class="step"><p class="n">4</p><p>Decidir si pasa una instrucción de E/S: <b>IOPL</b> y <b>mapa de bits</b>.</p></div>
+<div class="step"><p class="n">5</p><p>Explicar por qué Linux conmuta <b>por software</b>, y verlo.</p></div>
+</div>
+<p class="note">Usa las Clases 07 (CPL, DPL, RPL, IOPL) y 08 (puertas, pilas en el TSS, alias).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 53</p></div>
+</section>
+<section id="parte-tareas" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>Tareas y contexto</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un solo procesador, varios programas, y la ilusión de que todos corren a la vez.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 53</p></div>
+</section>
+<section id="s-multi">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Tareas y contexto</p>
+<h2>Multitarea: cuatro estructuras</h2>
+<div class="fitbox">
+<p>Con un solo núcleo, las tareas se turnan tan rápido que parecen simultáneas. Desde el 386, el procesador cambia de tarea con <b>una instrucción</b>, usando:</p>
+<div class="scroll"><table class="t">
+<tr><th>Estructura</th><th>Qué es</th><th>Dónde</th></tr>
+<tr><td>TSS</td><td>Segmento con el estado de la tarea. Uno por tarea.</td><td>Memoria</td></tr>
+<tr><td>Descriptor de TSS</td><td>Base, límite, atributos y el bit <b>B</b> (ocupada).</td><td>Solo la GDT</td></tr>
+<tr><td>TR</td><td>Selector del TSS en curso, con caché oculto.</td><td>Procesador</td></tr>
+<tr><td>Puerta de tarea</td><td>Apunta a un descriptor de TSS: acceso indirecto.</td><td>GDT, LDT o IDT</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 53</p></div>
+</section>
+<section id="s-ctx">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Tareas y contexto</p>
+<h2>El contexto</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>Conmutar: dejar la tarea <b>vieja</b> para ejecutar o reanudar la <b>nueva</b>.</p>
+<p>Para retomar la vieja donde quedó, el procesador <b>salva</b> su contexto en su TSS y <b>carga</b> el de la nueva desde el suyo.</p>
+<p>La tarea puede empezar por una interrupción, una excepción, un <code>JMP</code>, un <code>CALL</code> o un <code>IRET</code>.</p></div><div style="flex:5 1 0"><img class="fx" src="img/conmutacion.png" style="max-height:560px" alt="La CPU salva el contexto de la tarea vieja en el TSS viejo y carga el de la nueva desde el TSS nuevo."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 53</p></div>
+</section>
+<section id="s-quien">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Tareas y contexto</p>
+<h2>¿Quién guarda cada cosa?</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Parte del contexto</th><th>Al conmutar</th></tr>
+<tr><td>Registros, selectores, EFLAGS, EIP</td><td>El procesador los <b>guarda</b> y los <b>carga</b></td></tr>
+<tr><td>LDTR y CR3</td><td>Los <b>carga</b>, pero no los guarda (los pone el SO)</td></tr>
+<tr><td>SS:ESP de los niveles 0 a 2</td><td>Solo se leen al subir de nivel (Clase 08)</td></tr>
+<tr><td>FPU, MMX, SSE</td><td>Nadie: solo CR0.TS = 1; el SO los guarda si hace falta</td></tr>
+<tr><td>Datos del SO</td><td>El SO, en sus estructuras</td></tr>
+</table></div>
+<p class="note">Corrección: los "parámetros del SO" no los guarda el procesador; solo la parte fija del TSS.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 53</p></div>
+</section>
+<section id="parte-tss" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>El segmento de estado de la tarea</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">104 bytes fijos con la foto del procesador, y lo que el SO quiera agregar.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 53</p></div>
+</section>
+<section id="s-tss">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · El TSS</p>
+<h2>La estructura del TSS</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><div class="scroll"><table class="t">
+<tr><th>Parte</th><th>Tamaño</th></tr>
+<tr><td>Registros y campos fijos</td><td>104 bytes (0 a 67h)</td></tr>
+<tr><td>Datos del SO</td><td>Variable</td></tr>
+<tr><td>Mapa de bits de E/S</td><td>Hasta 8 KB + 1 byte</td></tr>
+</table></div>
+<p style="margin-top:20px">Campos <b>dinámicos</b>: el procesador los actualiza en cada conmutación.</p>
+<p>Campos <b>estáticos</b>: los lee, pero nunca los escribe.</p></div><div style="flex:4 1 0"><img class="fx" src="img/tss-estructura.png" style="max-height:700px" alt="Estructura del TSS de 32 bits: TR previo en 0, pilas de los niveles 0 a 2, CR3, EIP, EFLAGS, registros generales, selectores y LDTR hasta 60h; en 64h el bit T y la base del mapa de E/S; encima, parámetros del SO y el mapa de bits."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 53</p></div>
+</section>
+<section id="s-campos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · El TSS</p>
+<h2>Campos dinámicos y estáticos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Desplaz.</th><th>Campo</th><th>Tipo</th><th>Para qué</th></tr>
+<tr><td>00h</td><td>Enlace (TR previo)</td><td>dinámico</td><td>Lo escriben CALL e interrupciones; lo usa IRET</td></tr>
+<tr><td>04h–18h</td><td>ESP0:SS0 … ESP2:SS2</td><td>estático</td><td>Pilas iniciales de los niveles 0 a 2</td></tr>
+<tr><td>1Ch</td><td>CR3</td><td>estático</td><td>Directorio de páginas</td></tr>
+<tr><td>20h–5Ch</td><td>EIP, EFLAGS, registros, selectores</td><td>dinámico</td><td>El estado de la tarea</td></tr>
+<tr><td>60h</td><td>LDTR</td><td>estático</td><td>La LDT de la tarea</td></tr>
+<tr><td>64h · 66h</td><td>Bit T · base del mapa de E/S</td><td>estático</td><td>#DB al entrar · dónde empieza el mapa</td></tr>
+</table></div>
+<p class="note">El ESP en uso del nivel 0 se guarda en ESP (38h), no en ESP0: ESP0 queda siempre con el valor inicial.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 53</p></div>
+</section>
+<section id="s-intel">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · El TSS</p>
+<h2>La versión del manual de Intel</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><img class="fx" src="img/tss-intel-arriba.png" style="max-height:620px" alt="Parte fija del TSS del 386, de 0 a 60h."></div><div style="flex:6 1 0"><img class="fx" src="img/tss-intel-abajo.png" style="max-height:470px" alt="Resto del TSS: BIT_MAP_OFFSET y bit T, el área del SO, el mapa de bits de E/S terminado en FFh, el TR y el descriptor del TSS en la GDT. La nota dice que BIT_MAP_OFFSET debe ser menor o igual que DFFFh.">
+<p class="note">Corrección a la figura: decía BIT_MAP_OFFSET ≥ DFFFh. Es <b>≤ DFFFh</b>: el mapa (2000h + 1 bytes) tiene que caber antes de FFFFh. Ya está corregido.</p></div></div>
+<p class="cap">Brey, figura 17-23 (cortesía de Intel).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 53</p></div>
+</section>
+<section id="parte-desc" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>El descriptor del TSS y el TR</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cómo encuentra el procesador el TSS, y cómo sabe si una tarea está ocupada.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 53</p></div>
+</section>
+<section id="s-desc">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>El descriptor del TSS</h2>
+<div class="fitbox">
+<img class="fx" src="img/desc-tss.png" style="max-height:150px;margin:0 auto 28px" alt="Descriptor de TSS con base, límite, G, AVL, P, DPL, S = 0 y TIPO 1 0 B 1.">
+<div class="scroll"><table class="t">
+<tr><th>TIPO</th><th>Significado</th></tr>
+<tr><td>1001b (9)</td><td>TSS de 32 bits <b>disponible</b> (B = 0)</td></tr>
+<tr><td>1011b (Bh)</td><td>TSS de 32 bits <b>ocupado</b> (B = 1)</td></tr>
+<tr><td>0001b / 0011b</td><td>TSS de 16 bits (286), parte fija de 44 bytes</td></tr>
+</table></div>
+<p>Base, límite, G, DPL y P funcionan como en un segmento de datos. S = 0: descriptor del sistema.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 53</p></div>
+</section>
+<section id="s-reglas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>Reglas del descriptor y el bit B</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Regla</th><th>Si no se cumple</th></tr>
+<tr><td>Solo en la <b>GDT</b></td><td>#GP (TI = 1); la IDT no acepta descriptores de TSS</td></tr>
+<tr><td>Límite ≥ <b>67h</b></td><td>#TS(selector del TSS) al conmutar</td></tr>
+<tr><td>Un solo descriptor por TSS</td><td>Dos bits B para una tarea: responsabilidad del SO</td></tr>
+</table></div>
+<p class="note">B = 1: en ejecución <b>o suspendida en una cadena de anidamiento</b>. Una tarea abandonada con JMP queda con B = 0. Las tareas no son reentrantes.</p>
+<p class="note">Corrección: el procesador verifica que el límite sea <b>al menos</b> 67h; lo de más arriba solo lo mira la E/S.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 53</p></div>
+</section>
+<section id="s-quienpuede">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>¿Quién puede conmutar a un TSS?</h2>
+<div class="fitbox">
+<p class="lead">CALL o JMP directo a un TSS: <span class="mono">máx(CPL, RPL) ≤ DPL<sub>TSS</sub></span></p>
+<ul class="list sm">
+<li>Casi todos los SO ponen <b>DPL = 0</b>: solo el código privilegiado conmuta.</li>
+<li>Para que una aplicación llame a una tarea: DPL 3 en el TSS o, mejor, una <b>puerta de tarea</b> con DPL 3.</li>
+<li>El selector de un TSS solo sirve para conmutar. Para leer o escribir el TSS, el SO usa un <b>alias</b> de datos (Clase 08).</li>
+</ul>
+<p class="note">Corrección: faltaba el RPL, y no hace falta "el mismo PL que el TSS": alcanza con EPL ≤ DPL.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 53</p></div>
+</section>
+<section id="s-tr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>El registro de tarea (TR)</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><div class="scroll"><table class="t">
+<tr><th>Parte</th><th>Contenido</th></tr>
+<tr><td>Visible</td><td>Selector de 16 bits del descriptor del TSS (TI = 0)</td></tr>
+<tr><td>Invisible</td><td>Base, límite y atributos, copiados del descriptor</td></tr>
+</table></div>
+<p style="margin-top:20px">El caché evita leer la GDT cada vez que el procesador necesita el TSS, por ejemplo ESP0 al entrar al núcleo.</p></div><div style="flex:6 1 0"><img class="fx" src="img/tr-mecanismo.png" style="max-height:460px" alt="El índice del TR más la base de la GDT seleccionan el descriptor del TSS; el procesador carga su base y su límite en el caché oculto del TR, que apuntan al TSS."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 53</p></div>
+</section>
+<section id="s-trpartes">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>Parte visible y parte invisible</h2>
+<div class="fitbox">
+<div class="grid2"><div><img class="fx" src="img/tr-visible.png" style="max-height:380px" alt="Parte visible del TR: selector con índice, TI (siempre 0 para un TSS) y RPL."></div><div><img class="fx" src="img/tr-invisible.png" style="max-height:380px" alt="Parte invisible del TR: dirección lineal de inicio de 32 bits, límite de 32 bits y 8 bits de atributos."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 53</p></div>
+</section>
+<section id="s-ltr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>LTR y STR</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Instrucción</th><th>Qué hace</th><th>¿Quién?</th></tr>
+<tr><td><code>LTR</code></td><td>Carga TR y su caché, y marca el TSS como <b>ocupado</b>. <b>No conmuta</b>.</td><td>Solo CPL 0, una vez al arrancar</td></tr>
+<tr><td><code>STR</code></td><td>Copia la parte visible de TR.</td><td>Cualquier nivel (salvo con UMIP)</td></tr>
+</table></div>
+<p>Después del arranque, el TR solo cambia por una conmutación.</p>
+<p class="note">Corrección: no son "las dos privilegiadas". Solo LTR lo es; STR, como SGDT, se ejecuta en el nivel 3. Lo vemos en la práctica.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 53</p></div>
+</section>
+<section id="s-wdesc">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Descriptor y TR</p>
+<h2>Probalo: armá el descriptor</h2>
+<div class="fitbox">
+<div class="widget" id="w-desc">
+<div class="lv" id="desc-lv"></div>
+<div id="desc-bits"></div>
+<div class="wcols" style="margin-top:16px"><div class="wc1"><div class="verdict" id="desc-out"></div></div><div class="wc2"><p class="note" id="desc-exp" style="margin:0;font-size:20px"></p></div></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 53</p></div>
+</section>
+<section id="parte-conm" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>La conmutación, paso a paso</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una sola instrucción que guarda una tarea entera y carga otra.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 53</p></div>
+</section>
+<section id="s-formas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>Las cuatro formas de conmutar</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>#</th><th>Causa</th><th>El TSS nuevo sale de…</th></tr>
+<tr><td>1</td><td><code>JMP</code> o <code>CALL</code> a un <b>descriptor de TSS</b> (GDT)</td><td>el selector de la instrucción</td></tr>
+<tr><td>2</td><td><code>JMP</code> o <code>CALL</code> a una <b>puerta de tarea</b> (GDT o LDT)</td><td>la puerta</td></tr>
+<tr><td>3</td><td>Interrupción o excepción con puerta de tarea en la <b>IDT</b></td><td>la puerta de la IDT</td></tr>
+<tr><td>4</td><td><code>IRET</code> con <b>NT = 1</b></td><td>el campo de enlace del TSS actual</td></tr>
+</table></div>
+<p class="note">Corrección: el caso 3 decía "puerta de tarea en la GDT"; las interrupciones van por la IDT.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 53</p></div>
+</section>
+<section id="s-etapas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>Las etapas</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><div class="steps one">
+<div class="step"><p class="n">1</p><p><code>JMP</code> o <code>CALL</code> al TSS nuevo.</p></div>
+<div class="step"><p class="n">2</p><p><b>Salva</b> el contexto en el TSS actual (el del TR).</p></div>
+<div class="step"><p class="n">3</p><p>Carga <b>TR</b> con el selector nuevo.</p></div>
+<div class="step"><p class="n">4</p><p><b>Carga</b> el contexto nuevo.</p></div>
+</div>
+<p class="note">Corrección: el original cargaba TR antes de salvar. Así se guardaría la tarea vieja en el TSS de la nueva. La figura ya está corregida.</p></div><div style="flex:4 1 0"><img class="fx" src="img/fases.png" style="max-height:600px" alt="Etapas: 1, JMP o CALL TR_NUEVO; 2, se salva el contexto actual; 3, TR toma TR_NUEVO; 4, se carga el contexto nuevo."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 53</p></div>
+</section>
+<section id="s-pasos1">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>En detalle (1 a 7): comprobar</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>#</th><th>Paso</th><th>Si falla</th></tr>
+<tr><td>1</td><td>Selector del TSS nuevo: instrucción, puerta o enlace</td><td>—</td></tr>
+<tr><td>2</td><td>Privilegio: JMP/CALL máx(CPL, RPL) ≤ DPL; <code>INT n</code> CPL ≤ DPL. HW, excepciones e IRET: no</td><td>#GP</td></tr>
+<tr><td>3</td><td>TSS nuevo presente, límite ≥ 67h</td><td>#NP / #TS</td></tr>
+<tr><td>4</td><td>Tarea nueva libre (B = 0); con IRET, ocupada</td><td>#GP / #TS</td></tr>
+<tr><td>5</td><td>TSS viejo, nuevo y descriptores en memoria</td><td>#PF</td></tr>
+<tr><td>6</td><td>JMP o IRET: B ← 0 en la vieja</td><td>—</td></tr>
+<tr><td>7</td><td>IRET: NT ← 0 en la copia de EFLAGS de la vieja</td><td>—</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 53</p></div>
+</section>
+<section id="s-pasos2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>En detalle (8 a 13): guardar y cargar</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>#</th><th>Paso</th></tr>
+<tr><td>8</td><td><b>Guarda</b> la vieja: registros, selectores, EFLAGS, EIP</td></tr>
+<tr><td>9</td><td>CALL, INT, excepción: NT ← 1 y enlace ← TSS viejo en la nueva</td></tr>
+<tr><td>10</td><td>B ← 1 en la nueva (con IRET ya estaba)</td></tr>
+<tr><td>11</td><td>Carga <b>TR</b> y su caché; CR0.TS ← 1</td></tr>
+<tr><td>12</td><td><b>Carga</b> LDTR, CR3, EFLAGS, EIP, registros, selectores</td></tr>
+<tr><td>13</td><td>Valida los descriptores y ejecuta la nueva</td></tr>
+</table></div>
+<p class="note">Un error en 1–11 se deshace y ocurre en la tarea vieja; desde 12, en la nueva. Corrección: con IRET, el NT nuevo sale del TSS, no de la pila.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 53</p></div>
+</section>
+<section id="s-resumen">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>Resumen por instrucción</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t cmp">
+<tr><th></th><th>JMP</th><th>CALL</th><th>INT / excepción</th><th>IRET (NT=1)</th></tr>
+<tr><td>Comprueba DPL</td><td>sí</td><td>sí</td><td>solo INT n</td><td>no</td></tr>
+<tr><td>Nueva debe estar</td><td>libre</td><td>libre</td><td>libre</td><td>ocupada</td></tr>
+<tr><td>B de la vieja</td><td>← 0</td><td>1</td><td>1</td><td>← 0</td></tr>
+<tr><td>B de la nueva</td><td>← 1</td><td>← 1</td><td>← 1</td><td>1</td></tr>
+<tr><td>NT de la nueva</td><td>su TSS</td><td>← 1</td><td>← 1</td><td>su TSS</td></tr>
+<tr><td>Enlace de la nueva</td><td>igual</td><td>← vieja</td><td>← vieja</td><td>igual</td></tr>
+<tr><td>¿Anida?</td><td>no</td><td>sí</td><td>sí</td><td>desanida</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 53</p></div>
+</section>
+<section id="s-detalles">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>Tres detalles</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Detalle</th><th>Explicación</th></tr>
+<tr><td>No se hereda el privilegio</td><td>La nueva arranca con el RPL del CS de su TSS</td></tr>
+<tr><td>Cambia el espacio de direcciones</td><td>Se cargan LDTR y CR3: cada tarea ve lo suyo</td></tr>
+<tr><td>CR0.TS = 1</td><td>La primera instrucción de FPU da #NM: el SO cambia la FPU solo si hace falta</td></tr>
+</table></div>
+<p class="note">Se vuelve a la tarea que hizo el CALL con <b>IRET</b>, no con RET. Y la conmutación por hardware guarda todo aunque no haga falta: por eso Linux la dejó (Parte VII).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 53</p></div>
+</section>
+<section id="s-sim">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La conmutación</p>
+<h2>Probalo: el simulador</h2>
+<div class="fitbox">
+<div class="widget wsw wcols" id="w-sw">
+<div class="wc1"><details class="cfg"><summary>Niveles y DPL</summary><div class="lv" id="sw-cfg" style="margin:0"></div></details>
+<div class="lv" id="sw-lv"></div>
+<div id="sw-tab"></div>
+<div class="verdict" id="sw-out" style="margin-top:12px"></div></div>
+<div class="wc2"><div id="sw-pasos"></div><p class="note" id="sw-exp" style="font-size:19px"></p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 53</p></div>
+</section>
+<section id="parte-pt" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>Puertas de tarea</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un acceso indirecto a un TSS, desde cualquier tabla de descriptores.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 53</p></div>
+</section>
+<section id="s-pt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>Para qué sirven</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><div class="scroll"><table class="t">
+<tr><th>Necesidad</th><th>La puerta…</th></tr>
+<tr><td>Acceso desde menos privilegio</td><td>tiene su propio DPL; el TSS sigue con DPL 0</td></tr>
+<tr><td>Acceso selectivo</td><td>en la LDT, solo la ve esa tarea</td></tr>
+<tr><td>Interrupción atendida por una tarea</td><td>en la IDT solo van puertas</td></tr>
+</table></div>
+<p class="note">PT2 y TSS2 están en la GDT: por eso van sobre la línea entre las tareas.</p></div><div style="flex:4 1 0"><img class="fx" src="img/pt-conmutacion.png" style="max-height:580px" alt="C12 de la tarea 1 usa la puerta PT2, que lleva al TSS2, y la tarea 2 empieza en C21."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 53</p></div>
+</section>
+<section id="s-ptdesc">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>El descriptor de la puerta de tarea</h2>
+<div class="fitbox">
+<img class="fx" src="img/desc-pt.png" style="max-height:130px;margin:0 auto 24px" alt="Descriptor de puerta de tarea: P, DPL, 0, TIPO 0101 y el selector del TSS; el resto reservado.">
+<div class="side"><div style="flex:6 1 0"><div class="scroll"><table class="t">
+<tr><th>Campo</th><th>Qué indica</th></tr>
+<tr><td>Selector del TSS</td><td>El descriptor de TSS de la GDT. Su RPL no se usa.</td></tr>
+<tr><td>P</td><td>Si la <b>puerta</b> es válida (P = 0 → #NP)</td></tr>
+<tr><td>DPL · S · TIPO</td><td>Quién la usa · 0 · <b>0101b</b></td></tr>
+<tr><td>Resto</td><td>Reservado: no hay desplazamiento</td></tr>
+</table></div>
+<p class="note">Corrección: P es de la puerta, no del segmento.</p></div><div style="flex:3 1 0"><img class="fx" src="img/desc-pt-intel.png" style="max-height:420px" alt="El descriptor de a bytes: selector en los bytes 2 y 3, P, DPL, S y 0101 en el byte 5."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 53</p></div>
+</section>
+<section id="s-ptmisma">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>Varias puertas, un solo bit B</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>Puertas en la LDT, la GDT y la IDT pueden apuntar al <b>mismo</b> descriptor de TSS.</p>
+<p>El bit <b>B</b> está en ese único descriptor: él decide si la tarea se puede usar.</p>
+<p>Muchos caminos, un solo descriptor por TSS.</p></div><div style="flex:6 1 0"><img class="fx" src="img/pt-misma-tarea.png" style="max-height:440px" alt="Puertas de tarea en la LDT, la GDT y la IDT apuntan al mismo descriptor de TSS."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 53</p></div>
+</section>
+<section id="s-ptmec">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>El mecanismo</h2>
+<div class="fitbox">
+<img class="fx" src="img/pt-mecanismo.png" style="max-height:600px" alt="JMP PUERTA-TAREA: la puerta da el selector, que va al TR; el TR apunta al descriptor del TSS nuevo; base y límite van al caché oculto; se carga el TSS nuevo y se salva el actual.">
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 53</p></div>
+</section>
+<section id="s-ptpasos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>El mecanismo, en orden</h2>
+<div class="fitbox">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>JMP o CALL a la puerta: <b>máx(CPL, RPL) ≤ DPL de la puerta</b>. El DPL del TSS <b>no</b> se revisa.</p></div>
+<div class="step"><p class="n">2</p><p>Selector del TSS desde la puerta: presente, límite ≥ 67h, B = 0.</p></div>
+<div class="step"><p class="n">3</p><p>Guarda el contexto en el TSS actual (el del TR).</p></div>
+<div class="step"><p class="n">4</p><p>Carga TR y el contexto nuevo: sigue en el CS:EIP de su TSS.</p></div>
+</div>
+<p class="note">La figura numera la carga del TR antes del "se salva"; el orden real es este.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 53</p></div>
+</section>
+<section id="s-ptreglas">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>Las reglas de protección</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Regla</th><th>Si falla</th></tr>
+<tr><td><b>EPL ≤ DPL de la puerta</b> (JMP, CALL, INT n)</td><td>#GP(selector de la puerta)</td></tr>
+<tr><td>Puerta presente; su selector, un TSS de la GDT</td><td>#NP o #GP</td></tr>
+<tr><td>TSS presente, límite ≥ 67h</td><td>#NP o #TS</td></tr>
+<tr><td>TSS libre (B = 0)</td><td>#GP(selector del TSS)</td></tr>
+</table></div>
+<p>Marcar B = 1 y poner CR0.TS = 1 son <b>efectos</b>, no comprobaciones.</p>
+<p class="note">Corrección: decía "DPL de la puerta ≤ EPL". Es al revés: EPL ≤ DPL. Una puerta con DPL 3 la usa cualquiera.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 53</p></div>
+</section>
+<section id="s-ptcomp">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Puertas de tarea</p>
+<h2>Una tarea al servicio de varias</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><p>La tarea 1 llega por PT1 y la 2 por PT2 a la <b>misma</b> tarea compartida, con un solo TSS.</p>
+<p>Corre con su propio espacio, su LDT y su nivel: un entorno seguro.</p>
+<p class="note">No es reentrante: mientras atiende a una (B = 1), otro pedido da #GP. El SO tiene que encolar.</p></div><div style="flex:4 1 0"><img class="fx" src="img/pt-compartida.png" style="max-height:600px" alt="La tarea 1 por PT1 y la tarea 2 por PT2 llegan al TSS de la tarea compartida, en el nivel 0."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 53</p></div>
+</section>
+<section id="parte-anid" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VI</p>
+<p class="eyebrow">Parte VI</p>
+<h1>Tareas anidadas</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una cadena de tareas que se llaman, y el IRET que la desarma.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 53</p></div>
+</section>
+<section id="s-anid">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Tareas anidadas</p>
+<h2>NT, el enlace y B</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Dato</th><th>Dónde</th><th>Qué dice</th></tr>
+<tr><td>NT = 1</td><td>EFLAGS de la llamada (bit 14)</td><td>"Mi IRET vuelve a otra tarea"</td></tr>
+<tr><td>Enlace</td><td>Desplazamiento 0 de su TSS</td><td>"Volvé a esta": el TSS de quien llamó</td></tr>
+<tr><td>B = 1</td><td>Descriptor de quien llamó</td><td>"Estoy esperando": nadie más me llama</td></tr>
+</table></div>
+<p class="note">NT no está protegida: POPF la cambia en el nivel 3. Los SO que anidan tareas tienen que cuidarla.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 53</p></div>
+</section>
+<section id="s-cadena">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Tareas anidadas</p>
+<h2>Una cadena: A → B → C</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tc">
+<tr><th>Momento</th><th>Corre</th><th>B (A, B, C)</th><th>NT (A, B, C)</th><th>Enlace (B, C)</th></tr>
+<tr><td>Al principio</td><td>A</td><td>1, 0, 0</td><td>0, 0, 0</td><td>—, —</td></tr>
+<tr><td>A: CALL B</td><td>B</td><td>1, 1, 0</td><td>0, 1, 0</td><td>A, —</td></tr>
+<tr><td>B: CALL C</td><td>C</td><td>1, 1, 1</td><td>0, 1, 1</td><td>A, B</td></tr>
+<tr><td>C: IRET</td><td>B</td><td>1, 1, 0</td><td>0, 1, 0</td><td>A, B</td></tr>
+<tr><td>B: IRET</td><td>A</td><td>1, 0, 0</td><td>0, 0, 0</td><td>A, B</td></tr>
+</table></div>
+<p class="note">El enlace no se borra; lo que manda es NT. JMP no anida, e IRET desanida: los dos ponen B = 0 en la vieja.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 53</p></div>
+</section>
+<section id="s-ej">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Tareas anidadas</p>
+<h2>Ejercicio: tres tareas</h2>
+<div class="fitbox">
+<div class="side" style="align-items:flex-start"><div style="flex:5 1 0"><div class="scroll"><table class="t tc">
+<tr><th>Sel.</th><th>Descriptor</th><th>DPL</th><th>Detalle</th></tr>
+<tr><td>28h</td><td>TSS de A</td><td>0</td><td>B = 1, CS RPL 3</td></tr>
+<tr><td>30h</td><td>TSS de B</td><td>0</td><td>B = 0, CS RPL 0</td></tr>
+<tr><td>38h</td><td>TSS de C</td><td>3</td><td>B = 0, CS RPL 3</td></tr>
+<tr><td>40h</td><td>Puerta de tarea</td><td>3</td><td>→ 30h (B)</td></tr>
+</table></div></div>
+<div style="flex:4 1 0"><p>Corre A con <b>CPL 3</b>. En orden:</p>
+<ul class="list sm">
+<li>a · A: <code>jmp 30h:0</code></li>
+<li>b · A: <code>call 40h:0</code></li>
+<li>c · B: <code>call 28h:0</code></li>
+<li>d · B: <code>iret</code></li>
+<li>e · A: <code>call 38h:0</code></li>
+<li>f · C: <code>jmp 30h:0</code></li>
+</ul></div></div>
+<p class="note">¿Conmuta o da excepción? ¿Quién corre después? ¿B, NT, enlace?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 53</p></div>
+</section>
+<section id="s-ejsol">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Tareas anidadas</p>
+<h2>Ejercicio: respuestas</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>Resultado</th><th>Por qué</th></tr>
+<tr><td>a</td><td>#GP(0030h), sigue A</td><td>3 &gt; DPL 0 del TSS de B</td></tr>
+<tr><td>b</td><td>Corre B, CPL 0</td><td>Puerta DPL 3; el TSS no se revisa. B: NT = 1, enlace 28h</td></tr>
+<tr><td>c</td><td>#GP(0028h)</td><td>A está ocupada (B = 1): no es reentrante</td></tr>
+<tr><td>d</td><td>Vuelve a A</td><td>NT = 1 → enlace 28h. B queda libre, con NT = 0</td></tr>
+<tr><td>e</td><td>Corre C</td><td>TSS de C con DPL 3. C: NT = 1, enlace 28h</td></tr>
+<tr><td>f</td><td>#GP(0030h)</td><td>CPL 3 &gt; 0; tendría que usar la puerta 40h</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 53</p></div>
+</section>
+<section id="parte-es" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VII</p>
+<p class="eyebrow">Parte VII</p>
+<h1>El mapa de bits de E/S</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un bit por puerto, para habilitar algunos sin habilitar todos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 53</p></div>
+</section>
+<section id="s-es">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Mapa de bits de E/S</p>
+<h2>Cómo funciona</h2>
+<div class="fitbox">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Si <b>CPL ≤ IOPL</b>, IN y OUT pasan <b>sin mirar el mapa</b> (Clase 07).</p></div>
+<div class="step"><p class="n">2</p><p>Si CPL &gt; IOPL: un bit por <b>puerto</b>. 0 = habilitado, 1 = prohibido.</p></div>
+<div class="step"><p class="n">3</p><p>Un acceso de 2 o 4 bytes revisa 2 o 4 bits. Alguno en 1: <b>#GP(0)</b>.</p></div>
+<div class="step"><p class="n">4</p><p>Puertos más allá del límite del TSS: prohibidos.</p></div>
+</div>
+<p class="note">Corrección: faltaba la condición CPL &gt; IOPL, y la excepción es #GP(0). Son <b>puertos</b> de E/S, no "puertas".</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 53</p></div>
+</section>
+<section id="s-esbase">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Mapa de bits de E/S</p>
+<h2>Dónde está el mapa</h2>
+<div class="fitbox">
+<img class="fx" src="img/tss-mapa.png" style="max-height:240px;margin:0 auto 20px" alt="Parte superior del TSS: base del mapa y bit T en 64h, parámetros del SO y el mapa de bits de E/S.">
+<div class="scroll"><table class="t">
+<tr><th>Si…</th><th>Entonces</th></tr>
+<tr><td>Base 68h, límite 68h + 2000h</td><td>Mapa completo: 8 KB y un byte final FFh</td></tr>
+<tr><td>Base ≥ límite</td><td>No hay mapa: toda E/S con CPL &gt; IOPL da #GP(0)</td></tr>
+</table></div>
+<p class="note">Corrección: la base (bytes 102–103) se cuenta desde el <b>comienzo del TSS</b>, no desde 67h. El procesador lee siempre 2 bytes: por eso el FFh final.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 53</p></div>
+</section>
+<section id="s-wio">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Mapa de bits de E/S</p>
+<h2>Probalo: ¿pasa la E/S?</h2>
+<div class="fitbox">
+<div class="widget" id="w-io">
+<div class="lv" id="io-lv"></div>
+<div id="io-map"></div>
+<div class="wcols"><div class="wc1"><div class="verdict" id="io-out"></div></div><div class="wc2"><p class="note" id="io-exp" style="margin:0;font-size:20px"></p></div></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 53</p></div>
+</section>
+<section id="s-hoy" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">¿Y hoy?</p>
+<h2>¿Y hoy?</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card sm"><p class="tag">Linux 2.2 → 2.4</p><p>Un TSS y una LDT por proceso en la GDT: tope de unas 4090 tareas. Linux 2.4 pasó a conmutar <b>por software</b>.</p></div>
+<div class="card sm"><p class="tag">Un TSS por CPU</p><p>LTR una vez al arrancar. Al cambiar de proceso, el núcleo guarda los registros, cambia CR3 y actualiza ESP0 y el mapa de E/S.</p></div>
+<div class="card sm"><p class="tag">La última puerta de tarea</p><p>Linux de 32 bits: la doble falta (#DF, vector 8) va a una tarea propia, con su pila.</p></div>
+<div class="card sm"><p class="tag">x86-64</p><p>Sin conmutación por hardware: IRET con NT = 1 da #GP. El TSS guarda RSP0–2, siete pilas IST y el mapa de E/S.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 53</p></div>
+</section>
+<section id="parte-lab" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VIII</p>
+<p class="eyebrow">Parte VIII</p>
+<h1>Manos a la obra en Linux</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">El TR de un proceso, la bandera NT, y cuánto cuesta cambiar de tarea por software.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 53</p></div>
+</section>
+<section id="s-lab">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>El programa de prueba</h2>
+<div class="fitbox">
+<p><b>tareas.c</b> mira las tareas desde tres lados: el TR y la LDT de un proceso, la bandera NT, y el costo de un cambio de contexto.</p>
+<pre class="code" data-lang="bash" style="font-size:19px">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/09-conmutacion-tareas/ejercicios/tareas.c
+gcc -O2 -o tareas tareas.c -pthread
+./tareas tr | nt | cambio</pre>
+<a class="dl" href="ejercicios/tareas.c" download>⬇ Descargar tareas.c</a>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>46 / 53</p></div>
+</section>
+<section id="s-lab1">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Paso 1 · El TR de un proceso</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./tareas tr" style="font-size:20px">  TR    = 0x0040  índice  8  TI 0 (GDT)  RPL 0
+  LDTR  = 0x0000  →  0x0050 después de modify_ldt()
+  MOV r16, DS (instrucción común)      32 ciclos
+  STR                                1428 ciclos
+  PID 830 en la CPU 0: TR = 0x0040
+  PID 833 en la CPU 3: TR = 0x0040</pre>
+<ul class="list sm">
+<li>STR tarda 45 veces más: con <b>UMIP</b> da #GP y Linux la <b>emula</b> (desde 5.10).</li>
+<li>El mismo TR en todos los procesos y CPU: un TSS por CPU, siempre en el índice 8. El TR no cambia al cambiar de proceso.</li>
+</ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>47 / 53</p></div>
+</section>
+<section id="s-lab2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Paso 2 · La bandera NT y el IRET</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./tareas nt" style="font-size:20px">  POPF con el bit 14 en 1
+  EFLAGS = 0x4202  NT = 1
+  después de una llamada al sistema: NT = 1
+  IRETQ con NT = 0, y NT = 1 en la imagen      se ejecutó
+  IRETQ con NT = 1                             SIGSEGV → excepción 13 (#GP), código de error 0</pre>
+<ul class="list sm">
+<li>NT no está protegida: el nivel 3 la cambia con POPF.</li>
+<li>Lo que decide es el NT <b>actual</b>, no el de la pila.</li>
+<li>Con NT = 1, IRET sería un retorno de tarea; en 64 bits no existe: <b>#GP(0)</b>.</li>
+</ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>48 / 53</p></div>
+</section>
+<section id="s-lab3">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Paso 3 · Cuánto cuesta cambiar de tarea</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./tareas cambio" style="font-size:20px">  Procesos (cambia CR3):                 0.89 µs por cambio
+  Hilos (mismo CR3):                     0.83 µs por cambio
+  Solo las 4 llamadas, sin cambio:       0.53 µs por vuelta
+  Descontando las llamadas: unos 0.63 µs entre procesos y 0.56 µs entre hilos.</pre>
+<ul class="list sm">
+<li>Dos tareas fijadas a la CPU 0 se pasan un byte por tuberías: cada pasada es un cambio de contexto.</li>
+<li>Menos de 1 µs por software, con planificador incluido.</li>
+<li>Procesos e hilos casi igual: con <b>PCID</b>, cambiar CR3 no vacía la TLB.</li>
+</ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>49 / 53</p></div>
+</section>
+<section id="s-lab4">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Paso 4 · Ahora vos: modificá y predecí</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Cambio en tareas.c</th><th>Predicción a verificar</th></tr>
+<tr><td>Agregar <code>LTR</code> en <code>modo_tr</code></td><td>#GP(0): es privilegiada, no se emula</td></tr>
+<tr><td><code>fork()</code> después de crear la LDT, y SLDT en el hijo</td><td>LDTR = 50h: fork copia la LDT</td></tr>
+<tr><td>La tarea <code>eco</code> en la CPU 1</td><td>~12 µs: ya no es un cambio de contexto sino un aviso entre CPU</td></tr>
+</table></div>
+<p class="note">Escribí la predicción antes de compilar. Las respuestas completas están en el artículo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>50 / 53</p></div>
+</section>
+<section id="s-llevar" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card sm"><p class="tag">TSS</p><p>104 bytes. Dinámicos: registros, EFLAGS, EIP, enlace. Estáticos: pilas 0–2, CR3, LDTR, T, base del mapa.</p></div>
+<div class="card sm"><p class="tag">Descriptor y TR</p><p>Solo en la GDT, TIPO 10B1, límite ≥ 67h. LTR privilegiada y no conmuta; STR no lo es.</p></div>
+<div class="card sm"><p class="tag">Conmutar</p><p>JMP/CALL a TSS o puerta, interrupción con puerta, IRET con NT = 1. Guarda con el TR viejo, después carga.</p></div>
+<div class="card sm"><p class="tag">Puertas de tarea</p><p>TIPO 0101 en GDT, LDT o IDT. Se revisa el DPL de la puerta, no el del TSS.</p></div>
+<div class="card sm"><p class="tag">Anidamiento</p><p>CALL e INT anidan (NT, enlace, B). IRET desanida. Sin reentrada.</p></div>
+<div class="card sm"><p class="tag">E/S y hoy</p><p>Mapa solo si CPL &gt; IOPL, base desde el inicio del TSS. Linux: un TSS por CPU, conmutación por software.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>51 / 53</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 13.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, vol. 3A, cap. 7 (gestión de tareas) y vol. 1, cap. 19 (E/S). En inglés.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Intel (1995)</p><p><b>Manual del desarrollador de la familia Pentium</b>, vol. 3, cap. 13. En inglés.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Brey</p><p>B. B. Brey. <b>Los microprocesadores Intel.</b> Pearson. La figura del TSS.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Linux</p><p>Código del núcleo: <code>umip.c</code>, <code>idt.c</code> y <code>processor.h</code> (arch/x86). En inglés.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>52 / 53</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>53 / 53</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="clase09.js"></script>
+</body>
+</html>

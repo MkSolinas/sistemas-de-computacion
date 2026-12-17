@@ -481,7 +481,7 @@
 <li>Permiten detectar si el programa corre en una máquina virtual, porque el hipervisor mueve esas tablas. Fue la técnica <i>Red Pill</i> (2004).</li>
 <li>Rompen la virtualización clásica: un SO invitado, corriendo sin privilegio, lee los valores reales del anfitrión en lugar de los suyos.</li>
 </ul>
-<p>Los procesadores recientes agregaron <b>UMIP</b> (<i>User-Mode Instruction Prevention</i>, bit 11 de CR4): con UMIP activo, esas instrucciones dan #GP si CPL &gt; 0. Linux lo activa desde la versión 4.15 (2018) y, para no romper programas viejos, <b>emula</b> SGDT, SIDT y SMSW devolviendo valores falsos. Al principio las emulaba solo para programas de 32 bits; para los de 64 bits, desde la versión 5.4 (2019), a pedido de Wine, que corre programas de Windows que las usan. SLDT y STR no se emulan: dan <code>SIGSEGV</code>.</p>
+<p>Los procesadores recientes agregaron <b>UMIP</b> (<i>User-Mode Instruction Prevention</i>, bit 11 de CR4): con UMIP activo, esas instrucciones dan #GP si CPL &gt; 0. Linux lo activa desde la versión 4.15 (2018) y, para no romper programas viejos, <b>emula</b> SGDT, SIDT y SMSW devolviendo valores falsos. Al principio las emulaba solo para programas de 32 bits; para los de 64 bits, desde la versión 5.4 (2019), a pedido de Wine, que corre programas de Windows que las usan. SLDT y STR se emulan desde 2020 (Linux 5.10): STR devuelve el selector del TSS y SLDT el de la LDT, valores fijos que el núcleo conoce. En núcleos anteriores daban <code>SIGSEGV</code>. Lo medimos en la <a href="../09-conmutacion-tareas/index.html#lab-tr">Clase 09</a>.</p>
 </article>
 
 <article class="sub" id="verificador-instr">

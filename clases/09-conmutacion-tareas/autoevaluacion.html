@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 09 · Conmutación de tareas</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 09 · Autoevaluación</p>
+    <h1>Conmutación de tareas</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "En una conmutación de tareas, ¿qué hace el procesador primero?", "o": ["Carga TR con el selector nuevo y después guarda la tarea vieja", "Guarda la tarea vieja en el TSS que apunta el TR actual, y después carga TR con el selector nuevo", "Carga la tarea nueva y después guarda la vieja", "Guarda la tarea vieja en la pila"], "a": 1, "e": "Guarda usando el TR actual, que todavía apunta al TSS viejo. Si cargara primero el TR, guardaría la tarea vieja en el TSS de la nueva."},
+ {"q": "¿Cuál de estos campos del TSS es estático (el procesador lo lee pero nunca lo escribe)?", "o": ["EIP", "EFLAGS", "CR3", "El enlace a la tarea anterior"], "a": 2, "e": "CR3, LDTR, las pilas de los niveles 0 a 2, el bit T y la base del mapa de E/S son estáticos. Los registros, EFLAGS, EIP y el enlace son dinámicos."},
+ {"q": "¿Dónde puede estar un descriptor de TSS?", "o": ["En la GDT, la LDT o la IDT", "Solo en la GDT", "En la GDT o la LDT", "Solo en la IDT"], "a": 1, "e": "Solo en la GDT, para que haya un único bit B por tarea. Las puertas de tarea sí pueden estar en la GDT, la LDT o la IDT."},
+ {"q": "Un código con CPL 3 hace CALL a una puerta de tarea con DPL 3 que lleva a un TSS con DPL 0 y B = 0. ¿Qué pasa?", "o": ["#GP, porque el TSS tiene DPL 0", "Conmuta: se revisa el DPL de la puerta, no el del TSS", "Conmuta, pero la tarea nueva hereda CPL 3", "#TS, porque el TSS es más privilegiado"], "a": 1, "e": "Con una puerta, el procesador revisa máx(CPL, RPL) ≤ DPL de la puerta. Es la forma de dar acceso a una tarea sin bajar el DPL de su TSS. La tarea nueva arranca con el CPL de su propio CS."},
+ {"q": "¿Qué instrucción de estas es privilegiada (solo CPL 0)?", "o": ["STR", "LTR", "Las dos", "Ninguna"], "a": 1, "e": "LTR exige CPL 0. STR se puede ejecutar en cualquier nivel desde el 386; solo UMIP la limita, y Linux la emula."},
+ {"q": "Una tarea A hace CALL a la tarea B. ¿Cómo quedan los bits?", "o": ["A: B = 0; B: B = 1, NT = 0", "A: B = 1; B: B = 1, NT = 1 y enlace = TSS de A", "A: B = 1; B: B = 0, NT = 1", "A: B = 0; B: B = 1, NT = 1"], "a": 1, "e": "CALL anida: A queda ocupada esperando, y B recibe NT = 1 y el selector del TSS de A en su enlace, para volver con IRET."},
+ {"q": "Desde B, que fue llamada por A con CALL, se ejecuta CALL al TSS de A. ¿Qué pasa?", "o": ["Conmuta a A", "#GP con el selector del TSS de A, porque A está ocupada", "Vuelve a A como un IRET", "#NP"], "a": 1, "e": "A tiene B = 1: está en la cadena de anidamiento. Las tareas no son reentrantes."},
+ {"q": "¿Qué decide si IRET hace un retorno de tarea?", "o": ["El NT de la imagen de EFLAGS en la pila", "El NT actual de EFLAGS, antes de ejecutar IRET", "El bit B de la tarea actual", "El campo de enlace, si no es cero"], "a": 1, "e": "Con NT = 1 en EFLAGS, IRET conmuta a la tarea del campo de enlace. En modo de 64 bits, IRET con NT = 1 da #GP(0)."},
+ {"q": "Una tarea con CPL 3 e IOPL 0 ejecuta IN AL, 80h. El bit del puerto 80h en su mapa vale 0. ¿Qué pasa?", "o": ["#GP(0), porque CPL > IOPL", "Se ejecuta: con CPL > IOPL se mira el mapa, y el bit vale 0", "Se ejecuta sin mirar el mapa", "#GP(0), porque el mapa solo vale en modo real"], "a": 1, "e": "El mapa se consulta solo cuando CPL > IOPL. Bit en 0: el puerto está habilitado."},
+ {"q": "La base del mapa de bits de E/S vale 68h. ¿Desde dónde se cuenta?", "o": ["Desde el campo de la base, en 66h", "Desde 67h, el final de la parte fija", "Desde el comienzo del TSS", "Desde el comienzo de la GDT"], "a": 2, "e": "Es un desplazamiento desde el comienzo del TSS. Con 68h, el mapa empieza justo después de los 104 bytes fijos."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

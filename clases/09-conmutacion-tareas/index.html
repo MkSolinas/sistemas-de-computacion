@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 09 · Conmutación de tareas · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: conmutación de tareas por hardware del Pentium (IA-32). Multitarea y contexto, el segmento de estado de la tarea (TSS) con sus campos dinámicos y estáticos, el descriptor del TSS y el bit B, el registro de tarea TR con LTR y STR, las cuatro formas de conmutar, los pasos del procesador, la puerta de tarea, tareas anidadas con NT y el campo de enlace, el mapa de bits de permisos de E/S, qué hacen hoy Linux y x86-64, y práctica en Linux con STR, SLDT, la bandera NT, IRET y la medición del cambio de contexto. Incluye tres simuladores: descriptores de TSS y de puerta de tarea, conmutación de tareas paso a paso y mapa de bits de E/S, y un ejercicio guiado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="clase09.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_09_conmutacion_de_tareas.md</p>
+    <p class="eyebrow">Clase 09</p>
+    <h1>Conmutación de <span class="hl">tareas</span></h1>
+    <p class="lead">Cómo guarda el procesador todo el estado de un programa para ejecutar otro, qué estructuras usa para hacerlo con una sola instrucción, cómo se anidan las tareas, cómo se reparten los puertos de E/S, y por qué los sistemas operativos de hoy prefieren hacerlo por software.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 30 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+    <li><a href="#obj">Objetivos de la clase</a></li>
+    <li><a href="#tareas">I. Tareas y contexto</a></li>
+    <li><a href="#tss">II. El segmento de estado</a></li>
+    <li><a href="#descriptor">III. Descriptor del TSS y TR</a></li>
+    <li><a href="#conmutar">IV. La conmutación</a></li>
+    <li><a href="#puerta">V. Puertas de tarea</a></li>
+    <li><a href="#anidadas">VI. Tareas anidadas</a></li>
+    <li><a href="#es">VII. Mapa de bits de E/S</a></li>
+    <li><a href="#practica">VIII. Manos a la obra en Linux</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Explicar qué es el <b>contexto</b> de una tarea y qué parte guarda el procesador en el <b>TSS</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Leer y armar un <b>descriptor de TSS</b> y una <b>puerta de tarea</b>, y explicar el papel del <b>TR</b>.</p></div>
+<div class="step"><p class="n">3</p><p>Seguir una conmutación <b>paso a paso</b>: qué comprueba el procesador, en qué orden, y qué pasa con B, NT y el enlace según la instrucción.</p></div>
+<div class="step"><p class="n">4</p><p>Decidir si una instrucción de E/S pasa, mirando el <b>IOPL</b> y el <b>mapa de bits</b> del TSS.</p></div>
+<div class="step"><p class="n">5</p><p>Explicar por qué Linux cambia de tarea <b>por software</b> y verlo en una máquina real.</p></div>
+</div>
+<p class="note">Esta clase usa lo visto en la <a href="../07-proteccion/index.html">Clase 07</a> (CPL, DPL, RPL e IOPL) y en la <a href="../08-puertas-llamada/index.html">Clase 08</a> (puertas de llamada, las pilas por nivel en el TSS y los alias). Acá no lo repetimos: lo usamos.</p>
+</article>
+</section>
+
+<!-- ===================================================== I -->
+<section class="chap" id="tareas">
+<header class="chap-head"><p class="roman">Parte I</p><h2>Tareas y contexto</h2><p class="chap-desc">Un solo procesador, varios programas, y la ilusión de que todos corren a la vez.</p></header>
+
+<article class="sub" id="multitarea">
+<h3>Multitarea</h3>
+<p><b>Multitarea</b> es la capacidad de atender varios programas a la vez, o al menos en apariencia. Con un solo núcleo, las tareas no se ejecutan al mismo tiempo: se turnan en fracciones de tiempo tan cortas que el usuario ve todas avanzando. Para que funcione, cada cambio tiene que ser rápido y no puede perder nada de la tarea que se suspende.</p>
+<p>Una <b>tarea</b> es un programa, o una parte de uno, que el SO decide ejecutar o suspender mientras se ejecuta otro código. Desde el 386, el procesador da soporte de hardware para cambiar de tarea con una sola instrucción, usando cuatro estructuras:</p>
+<div class="scroll"><table class="t">
+<tr><th>Estructura</th><th>Qué es</th><th>Dónde está</th></tr>
+<tr><td>TSS (<i>Task-State Segment</i>)</td><td>El segmento donde se guarda el estado de una tarea. Hay uno por tarea.</td><td>En memoria, descripto por su descriptor</td></tr>
+<tr><td>Descriptor de TSS</td><td>Base, límite y atributos del TSS, con el bit <b>B</b> (ocupada).</td><td>Solo en la GDT</td></tr>
+<tr><td>TR (<i>Task Register</i>)</td><td>El selector del TSS de la tarea en curso, con su caché oculto.</td><td>En el procesador</td></tr>
+<tr><td>Puerta de tarea</td><td>Un descriptor que apunta a un TSS, para dar acceso indirecto.</td><td>En la GDT, la LDT o la IDT</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="contexto">
+<h3>¿Qué hay que guardar? El contexto</h3>
+<div class="side">
+<div class="txt">
+<p><b>Conmutar</b> es dejar de ejecutar la tarea en curso (la <b>vieja</b>) para ejecutar o reanudar otra (la <b>nueva</b>). Para reanudar la vieja más tarde exactamente donde quedó, hay que guardar su <b>contexto</b>: todo lo que el procesador necesita para seguir.</p>
+<p>En la figura, el procesador <b>salva</b> el contexto de la tarea vieja en su TSS y <b>carga</b> el de la nueva desde el suyo.</p>
+</div>
+<div class="pic"><img class="fx" src="img/conmutacion.png" style="max-height:330px" alt="La CPU, con sus registros y los parámetros para reanudar la tarea, que forman el contexto de la tarea. En la memoria principal hay un TSS viejo con el contexto de la tarea vieja y un TSS nuevo con el de la nueva; la CPU salva su contexto en el viejo y carga el del nuevo."></div>
+</div>
+<div class="scroll"><table class="t">
+<tr><th>Parte del contexto</th><th>¿Quién la guarda y restaura al conmutar?</th></tr>
+<tr><td>Registros generales, de segmento, EFLAGS y EIP</td><td>El procesador: los <b>guarda</b> en el TSS viejo y los <b>carga</b> del nuevo.</td></tr>
+<tr><td>LDTR y CR3 (el espacio de direcciones de la tarea)</td><td>El procesador los <b>carga</b> del TSS nuevo, pero <b>no los guarda</b>: los escribe el SO al crear la tarea.</td></tr>
+<tr><td>SS:ESP de los niveles 0, 1 y 2</td><td>Solo se leen, al subir de nivel (<a href="../08-puertas-llamada/index.html#pila-nivel">Clase 08</a>).</td></tr>
+<tr><td>Registros de la FPU, MMX y SSE</td><td><b>Nadie</b>, automáticamente. El procesador solo pone CR0.TS = 1, y el SO los guarda cuando la tarea nueva intenta usarlos.</td></tr>
+<tr><td>Datos del SO (prioridad, archivos abiertos…)</td><td>El SO, en sus propias estructuras. El procesador no los conoce.</td></tr>
+</table></div>
+<p class="note">Corrección al original: la lista del contexto incluía "parámetros del SO", y daba a entender que el procesador los guarda junto con los registros. El procesador guarda solo lo que aparece en la parte fija del TSS. Lo demás (el estado de la FPU, la información de planificación) lo maneja el SO. Además, LDTR y CR3 forman parte del contexto, pero el procesador solo los <b>carga</b>: como una tarea no puede cambiar su propia LDT ni su directorio de páginas, no hace falta guardarlos.</p>
+</article>
+
+<article class="sub" id="como">
+<h3>Cuándo se conmuta</h3>
+<p>Una tarea puede empezar por una <b>interrupción</b>, una <b>excepción</b>, un <b>salto</b> (<code>JMP</code>), una <b>llamada</b> (<code>CALL</code>) o un <b>retorno</b> (<code>IRET</code>). Cuando una de esas transferencias de control apunta a un descriptor de un tipo especial (un descriptor de TSS o una puerta de tarea), el procesador no salta dentro de la tarea actual: guarda su estado y pasa a otra. Las cuatro formas exactas están en la <a href="#formas">Parte IV</a>.</p>
+</article>
+</section>
+
+<!-- ===================================================== II -->
+<section class="chap" id="tss">
+<header class="chap-head"><p class="roman">Parte II</p><h2>El segmento de estado de la tarea</h2><p class="chap-desc">104 bytes fijos con la foto del procesador, y lo que el SO quiera agregar.</p></header>
+
+<article class="sub" id="estructura">
+<h3>La estructura del TSS</h3>
+<div class="side">
+<div class="txt">
+<p>El TSS es un segmento del sistema que describe el estado de una tarea. En el 386 y sus sucesores tiene tres partes:</p>
+<div class="scroll"><table class="t">
+<tr><th>Parte</th><th>Tamaño</th><th>Quién la usa</th></tr>
+<tr><td>Registros y campos fijos</td><td>104 bytes (0 a 67h)</td><td>El procesador</td></tr>
+<tr><td>Datos del SO</td><td>Variable</td><td>Solo el SO</td></tr>
+<tr><td>Mapa de bits de permisos de E/S</td><td>Hasta 8 KB + 1 byte</td><td>El procesador, si CPL &gt; IOPL (<a href="#es">Parte VII</a>)</td></tr>
+</table></div>
+<p>Los campos de la parte fija se dividen en <b>dinámicos</b>, que el procesador actualiza en cada conmutación, y <b>estáticos</b>, que lee pero no escribe nunca.</p>
+</div>
+<div class="pic"><img class="fx" src="img/tss-estructura.png" style="max-height:600px" alt="Estructura del TSS de 32 bits, desde el desplazamiento 0: TR previo, ESP0, SS0, ESP1, SS1, ESP2, SS2, CR3, EIP, EFLAGS, EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI, ES, CS, SS, DS, FS, GS y LDTR hasta 60h; en 64h el bit T y en 66h la base del mapa de bits de E/S. Los 104 bytes llegan hasta 67h. Encima, parámetros del SO de longitud variable y el mapa de bits de permisos de E/S de 64 Kbits, señalado por la base del mapa."></div>
+</div>
+<div class="scroll"><table class="t">
+<tr><th>Desplazamiento</th><th>Campo</th><th>Tipo</th><th>Para qué</th></tr>
+<tr><td>00h</td><td>Enlace (TR previo)</td><td>dinámico</td><td>Selector del TSS de la tarea anterior. Lo escriben <code>CALL</code>, las interrupciones y las excepciones; lo usa <code>IRET</code> para volver.</td></tr>
+<tr><td>04h a 18h</td><td>ESP0:SS0, ESP1:SS1, ESP2:SS2</td><td>estático</td><td>Las pilas iniciales de los niveles 0, 1 y 2 (<a href="../08-puertas-llamada/index.html#pila-nivel">Clase 08</a>).</td></tr>
+<tr><td>1Ch</td><td>CR3 (PDBR)</td><td>estático</td><td>El directorio de páginas de la tarea (<a href="../06-paginacion/index.html">Clase 06</a>).</td></tr>
+<tr><td>20h, 24h</td><td>EIP, EFLAGS</td><td>dinámico</td><td>Dónde sigue la tarea y sus banderas, incluida NT.</td></tr>
+<tr><td>28h a 44h</td><td>EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI</td><td>dinámico</td><td>Los registros generales.</td></tr>
+<tr><td>48h a 5Ch</td><td>ES, CS, SS, DS, FS, GS</td><td>dinámico</td><td>Los selectores. El RPL del CS guardado es el CPL con que la tarea va a seguir.</td></tr>
+<tr><td>60h</td><td>LDTR</td><td>estático</td><td>El selector de la LDT de la tarea.</td></tr>
+<tr><td>64h, bit 0</td><td>T (trampa de depuración)</td><td>estático</td><td>Con T = 1, al entrar a la tarea se genera una excepción de depuración (#DB).</td></tr>
+<tr><td>66h</td><td>Base del mapa de E/S</td><td>estático</td><td>Dónde empieza el mapa de bits, contado desde el principio del TSS.</td></tr>
+</table></div>
+<p class="note">Aclaración: las pilas de los niveles 0 a 2 son estáticas porque guardan el valor <b>inicial</b> de cada pila. Cuando la tarea está dentro del núcleo y se conmuta, el ESP del nivel 0 en uso se guarda en el campo ESP (38h), no en ESP0. Por eso el procesador puede leer ESP0 de nuevo la próxima vez que la tarea entre al núcleo, sin que haya cambiado.</p>
+</article>
+
+<article class="sub" id="tss-intel">
+<h3>La versión del manual de Intel</h3>
+<div class="grid2">
+<div><img class="fx" src="img/tss-intel-arriba.png" style="max-height:420px" alt="La parte fija del TSS del 386, de 0 a 60h, con el campo BACK LINK en 0, las pilas para CPL 0, 1 y 2 y el estado de la tarea actual."></div>
+<div><img class="fx" src="img/tss-intel-abajo.png" style="max-height:420px" alt="El resto del TSS: en 64h el BIT_MAP_OFFSET y el bit T; el área disponible para el SO; y el mapa de bits de permisos de E/S, un bit por puerto, del 0 al 65535, terminado en un byte FFh. Abajo, el registro TR con su parte invisible (base, límite y derechos de acceso) y el descriptor del TSS en la GDT. Una nota dice que BIT_MAP_OFFSET debe ser menor o igual que DFFFh."></div>
+</div>
+<p class="cap">El TSS del 386, en el libro de Brey (figura 17-23, cortesía de Intel). Muestra el TSS entero, el TR y el descriptor del TSS.</p>
+<p class="note">Corrección a la figura: la nota decía "BIT_MAP_OFFSET must be ≥ DFFFH". Es al revés: <b>≤ DFFFh</b>, y la cuenta lo muestra. El desplazamiento es de 16 bits, así que todo el TSS tiene que caber en 64 KB (hasta FFFFh). Un mapa completo ocupa 2000h bytes más el byte final FFh, y FFFFh − 2000h = DFFFh: si la base fuera mayor, el mapa se saldría del segmento. Ya está corregido en la figura.</p>
+</article>
+</section>
+
+<!-- ===================================================== III -->
+<section class="chap" id="descriptor">
+<header class="chap-head"><p class="roman">Parte III</p><h2>El descriptor del TSS y el registro de tarea</h2><p class="chap-desc">Cómo encuentra el procesador el TSS, y cómo sabe si una tarea está ocupada.</p></header>
+
+<article class="sub" id="desc-tss">
+<h3>El descriptor del TSS</h3>
+<img class="fx" src="img/desc-tss.png" style="max-height:110px;margin:6px auto 16px" alt="Descriptor de TSS: doble palabra alta con base 31-24, G, 0, 0, AVL, límite 19-16, P, DPL, 0 y TIPO 1 0 B 1, y base 23-16; doble palabra baja con base 15-0 y límite 15-0.">
+<p>Como todo segmento, el TSS tiene su descriptor, con base, límite, G, DPL y P, que funcionan igual que en un segmento de datos. Lo propio está en el <b>TIPO</b>, con S = 0 (descriptor del sistema):</p>
+<div class="scroll"><table class="t tc">
+<tr><th>TIPO</th><th>Significado</th></tr>
+<tr><td>1001b (9)</td><td>TSS de 32 bits, <b>disponible</b> (B = 0)</td></tr>
+<tr><td>1011b (Bh)</td><td>TSS de 32 bits, <b>ocupado</b> (B = 1)</td></tr>
+<tr><td>0001b / 0011b</td><td>TSS de 16 bits (286), disponible u ocupado. Su parte fija mide 44 bytes (límite ≥ 2Bh).</td></tr>
+</table></div>
+<p>Reglas del descriptor:</p>
+<div class="scroll"><table class="t">
+<tr><th>Regla</th><th>Por qué</th><th>Si no se cumple</th></tr>
+<tr><td>Solo puede estar en la <b>GDT</b>.</td><td>Así cualquier tarea lo puede nombrar, y hay un único lugar donde está el bit B.</td><td>Un selector con TI = 1 (LDT) da #GP; en la IDT no se aceptan descriptores de TSS.</td></tr>
+<tr><td>Límite ≥ <b>67h</b> (104 bytes).</td><td>El procesador lee y escribe toda la parte fija.</td><td>#TS con el selector del TSS, al conmutar.</td></tr>
+<tr><td>Un solo descriptor por TSS.</td><td>Si hubiera dos, cada uno tendría su bit B y la tarea podría quedar "ocupada" por uno y "disponible" por el otro.</td><td>No lo detecta el procesador: es responsabilidad del SO.</td></tr>
+</table></div>
+<p class="note">Aclaración sobre B: B = 1 no quiere decir solo "se está ejecutando". También vale 1 para las tareas que quedaron <b>suspendidas en una cadena de anidamiento</b>, esperando que la tarea que llamaron vuelva con <code>IRET</code> (<a href="#anidadas">Parte VI</a>). Una tarea que se abandonó con <code>JMP</code>, en cambio, queda con B = 0, aunque todavía no haya terminado. Como las tareas no son reentrantes, el procesador usa B para impedir que se llame a una tarea que ya está en la cadena.</p>
+<p class="note">Corrección al original: decía que en una conmutación el procesador "no verifica límites mayores de 67h". Lo que verifica es que el límite sea <b>al menos</b> 67h; lo que haya después (datos del SO, el mapa de E/S) no lo toca al conmutar, y solo lo mira al ejecutar instrucciones de E/S.</p>
+</article>
+
+<article class="sub" id="dpl-tss">
+<h3>Quién puede conmutar a un TSS</h3>
+<p>Un <code>CALL</code> o un <code>JMP</code> directo a un descriptor de TSS exige la misma regla que un acceso a datos: <b>máx(CPL, RPL) ≤ DPL</b> del descriptor del TSS. Casi todos los SO ponen DPL = 0, para que solo el código privilegiado pueda conmutar. Si el SO quiere que una aplicación pueda llamar a una tarea, tiene dos opciones: poner DPL 3 en ese TSS, o mejor, darle una <b>puerta de tarea</b> con DPL 3 (<a href="#puerta">Parte V</a>).</p>
+<p>Tener acceso al descriptor del TSS no permite leer ni escribir el TSS: el selector solo sirve para conmutar. Para modificar un TSS, el SO usa un <b>descriptor alias</b> de datos con la misma base y límite (<a href="../08-puertas-llamada/index.html#alias">Clase 08</a>).</p>
+<p class="note">Corrección al original: decía que puede conmutar "cualquier programa cuyo CPL sea igual o menor numéricamente al DPL". Falta el RPL del selector: la regla es máx(CPL, RPL) ≤ DPL. Y otra diapositiva decía que <code>JMP</code> y <code>CALL</code> se hacen "desde segmentos de código que deben tener el mismo PL que el TSS". No hace falta que sea el mismo: alcanza con que el nivel efectivo sea igual o más privilegiado (menor o igual en número).</p>
+</article>
+
+<article class="sub" id="tr">
+<h3>El registro de tarea (TR)</h3>
+<div class="side">
+<div class="txt">
+<p>El procesador usa el TR para saber dónde está el TSS de la tarea en curso. Como los registros de segmento (<a href="../05-memoria-segmentada/index.html">Clase 05</a>), tiene dos partes:</p>
+<div class="scroll"><table class="t">
+<tr><th>Parte</th><th>Contenido</th></tr>
+<tr><td>Visible (16 bits)</td><td>El <b>selector</b> del descriptor del TSS en la GDT (TI = 0).</td></tr>
+<tr><td>Invisible (caché oculto)</td><td><b>Base</b> de 32 bits, <b>límite</b> de 32 bits y atributos, copiados del descriptor.</td></tr>
+</table></div>
+<p>Gracias al caché, el procesador no tiene que leer la GDT cada vez que necesita el TSS, por ejemplo para tomar ESP0 al entrar al núcleo.</p>
+</div>
+<div class="pic"><img class="fx" src="img/tr-mecanismo.png" style="max-height:300px" alt="Mecanismo de direccionamiento del TSS: el índice de 13 bits del TR, con TI = 0, más la base de la GDT que da el GDTR, seleccionan el descriptor del TSS en la GDT. El procesador carga automáticamente la base y el límite en el registro caché oculto del TR, que apuntan al TSS."></div>
+</div>
+<div class="grid2">
+<div><img class="fx" src="img/tr-visible.png" style="max-height:230px" alt="Parte visible del TR: un selector de TSS con índice de la tabla en los bits 15 a 3, TI en el bit 2 (0, global, siempre 0 para un TSS) y RPL en los bits 1 y 0."></div>
+<div><img class="fx" src="img/tr-invisible.png" style="max-height:230px" alt="Parte invisible del TR: dirección lineal de inicio de 32 bits, límite de 32 bits y 8 bits de atributos."></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table class="t">
+<tr><th>Instrucción</th><th>Qué hace</th><th>¿Quién la puede ejecutar?</th></tr>
+<tr><td><code>LTR r/m16</code></td><td>Carga TR con un selector y su caché con el descriptor, y marca ese TSS como <b>ocupado</b>. <b>No</b> conmuta: solo le dice al procesador dónde guardar la tarea en curso la próxima vez.</td><td>Solo CPL 0. Se usa una vez, al arrancar.</td></tr>
+<tr><td><code>STR r/m16</code></td><td>Copia la parte visible de TR.</td><td>Cualquier nivel… salvo con UMIP activo (Clase 07), que la reserva al nivel 0.</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que <code>LTR</code> y <code>STR</code> son "instrucciones privilegiadas". Solo <code>LTR</code> lo es. <code>STR</code>, como <code>SGDT</code> y <code>SIDT</code>, se puede ejecutar en el nivel 3 desde el 386; recién UMIP le pone un límite. Lo vas a ver en la <a href="#lab-tr">práctica</a>, que además muestra que en Linux el TR vale siempre lo mismo. Después del arranque, el TR solo cambia por una conmutación de tareas.</p>
+</article>
+
+<article class="sub" id="armar">
+<h3>Probalo: armá el descriptor</h3>
+<p>Elegí un descriptor de TSS o una puerta de tarea y completá sus campos. El widget arma los 8 bytes, como los escribiría el SO en la GDT, y te dice si sirve para conmutar.</p>
+<div class="widget" id="w-desc">
+<div class="lv" id="desc-lv"></div>
+<div id="desc-bits"></div>
+<div class="verdict" id="desc-out" style="margin-top:14px"></div>
+<p class="note" id="desc-exp"></p>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== IV -->
+<section class="chap" id="conmutar">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>La conmutación, paso a paso</h2><p class="chap-desc">Una sola instrucción que guarda una tarea entera y carga otra.</p></header>
+
+<article class="sub" id="formas">
+<h3>Las cuatro formas de conmutar</h3>
+<div class="scroll"><table class="t">
+<tr><th>#</th><th>Causa</th><th>De dónde sale el TSS nuevo</th></tr>
+<tr><td>1</td><td><code>JMP</code> o <code>CALL</code> lejano a un <b>descriptor de TSS</b> (en la GDT)</td><td>El selector de la instrucción. El desplazamiento se ignora.</td></tr>
+<tr><td>2</td><td><code>JMP</code> o <code>CALL</code> lejano a una <b>puerta de tarea</b> (en la GDT o en la LDT)</td><td>El selector que guarda la puerta.</td></tr>
+<tr><td>3</td><td>Una interrupción o excepción cuyo vector, en la <b>IDT</b>, tiene una puerta de tarea</td><td>El selector que guarda la puerta de la IDT.</td></tr>
+<tr><td>4</td><td><code>IRET</code> con <b>NT = 1</b> en EFLAGS</td><td>El campo de enlace del TSS actual.</td></tr>
+</table></div>
+<p class="note">Corrección al original: el caso 3 decía que la interrupción o la excepción apunta a una puerta de tarea "en la GDT". Las interrupciones y excepciones se buscan en la <b>IDT</b>; la puerta de tarea tiene que estar ahí.</p>
+</article>
+
+<article class="sub" id="etapas">
+<h3>Las etapas</h3>
+<div class="side">
+<div class="txt">
+<p>En grandes rasgos, toda conmutación sigue cuatro etapas:</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>La tarea en curso ejecuta <code>JMP</code> o <code>CALL</code> al TSS nuevo (o llega una interrupción, o un <code>IRET</code>).</p></div>
+<div class="step"><p class="n">2</p><p>El procesador <b>salva</b> el contexto en el TSS actual, el que apunta el TR.</p></div>
+<div class="step"><p class="n">3</p><p>Carga en <b>TR</b> el selector del TSS nuevo.</p></div>
+<div class="step"><p class="n">4</p><p><b>Carga</b> el contexto del TSS nuevo y sigue ejecutando la tarea nueva.</p></div>
+</div>
+</div>
+<div class="pic narrow"><img class="fx" src="img/fases.png" style="max-height:330px" alt="Etapas de la conmutación: 1, el Pentium ejecuta JMP o CALL TR_NUEVO; 2, se salva el contexto actual en el TSS actual; 3, TR toma el valor TR_NUEVO; 4, se carga el contexto nuevo desde el TSS nuevo."></div>
+</div>
+<p class="note">Corrección al original: el orden decía 2) cargar TR con el selector nuevo y 3) salvar el contexto. Es al revés: el procesador guarda la tarea vieja <b>usando el TR actual</b>, que todavía apunta al TSS viejo, y recién después carga el TR nuevo. Si cargara primero el TR, guardaría la tarea vieja en el TSS de la nueva y la pisaría. La figura ya tiene los números corregidos.</p>
+</article>
+
+<article class="sub" id="pasos">
+<h3>Lo que hace el procesador, en detalle</h3>
+<p>El manual de Intel describe la conmutación en este orden:</p>
+<div class="scroll"><table class="t">
+<tr><th>#</th><th>Paso</th><th>Si falla</th></tr>
+<tr><td>1</td><td>Obtiene el selector del TSS nuevo: de la instrucción, de una puerta de tarea o del campo de enlace (con <code>IRET</code>).</td><td>—</td></tr>
+<tr><td>2</td><td>Comprueba el privilegio: con <code>JMP</code> y <code>CALL</code>, máx(CPL, RPL) ≤ DPL del TSS o de la puerta. Con <code>INT n</code>, CPL ≤ DPL de la puerta de la IDT. Las interrupciones de hardware, las excepciones e <code>IRET</code> no se comprueban.</td><td>#GP(selector)</td></tr>
+<tr><td>3</td><td>Comprueba que el descriptor del TSS nuevo esté presente y que su límite sea ≥ 67h.</td><td>#NP o #TS</td></tr>
+<tr><td>4</td><td>Comprueba que la tarea nueva esté <b>libre</b> (B = 0) con <code>JMP</code>, <code>CALL</code>, interrupciones y excepciones, u <b>ocupada</b> (B = 1) con <code>IRET</code>.</td><td>#GP o #TS</td></tr>
+<tr><td>5</td><td>Comprueba que el TSS viejo, el nuevo y los descriptores que va a usar estén en memoria (paginados).</td><td>#PF</td></tr>
+<tr><td>6</td><td>Con <code>JMP</code> o <code>IRET</code>, pone B = 0 en la tarea vieja. Con <code>CALL</code>, interrupciones y excepciones, B queda en 1.</td><td>—</td></tr>
+<tr><td>7</td><td>Con <code>IRET</code>, pone NT = 0 en la copia de EFLAGS que va a guardar.</td><td>—</td></tr>
+<tr><td>8</td><td><b>Guarda</b> el estado de la tarea vieja en su TSS: registros generales, selectores, EFLAGS y EIP.</td><td>—</td></tr>
+<tr><td>9</td><td>Con <code>CALL</code>, interrupciones y excepciones, pone NT = 1 en el EFLAGS de la tarea nueva y guarda en su campo de enlace el selector del TSS viejo.</td><td>—</td></tr>
+<tr><td>10</td><td>Con <code>CALL</code>, <code>JMP</code>, interrupciones y excepciones, pone B = 1 en la tarea nueva. Con <code>IRET</code>, B ya estaba en 1.</td><td>—</td></tr>
+<tr><td>11</td><td>Carga <b>TR</b> con el selector y el descriptor del TSS nuevo, y pone CR0.TS = 1.</td><td>—</td></tr>
+<tr><td>12</td><td><b>Carga</b> el estado de la tarea nueva: LDTR, CR3, EFLAGS, EIP, registros generales y selectores.</td><td>—</td></tr>
+<tr><td>13</td><td>Carga y valida los descriptores de los segmentos. Empieza a ejecutar la tarea nueva.</td><td>Excepción en la tarea <b>nueva</b></td></tr>
+</table></div>
+<p>Si algo falla en los pasos 1 a 11, el procesador vuelve todo atrás y la excepción ocurre en la tarea vieja, como si la instrucción no se hubiera ejecutado. A partir del paso 12 la conmutación ya está hecha: un error al cargar un selector se atiende en el contexto de la tarea nueva.</p>
+<p class="note">Correcciones al original: (1) con <code>IRET</code>, el NT de la tarea nueva <b>no</b> sale de "la imagen temporal de EFLAGS almacenada en la pila": sale del EFLAGS guardado en su TSS, como con <code>JMP</code>. Una conmutación no usa la pila. (2) La comprobación de privilegio no se hace siempre: las interrupciones de hardware y las excepciones conmutan sin mirar ningún DPL, porque no las pide el programa.</p>
+</article>
+
+<article class="sub" id="resumen-instr">
+<h3>Resumen por instrucción</h3>
+<div class="scroll"><table class="t cmp">
+<tr><th></th><th><code>JMP</code></th><th><code>CALL</code></th><th>Interrupción o excepción</th><th><code>IRET</code> (NT = 1)</th></tr>
+<tr><td>Comprueba el DPL</td><td>sí</td><td>sí</td><td>solo <code>INT n</code></td><td>no</td></tr>
+<tr><td>La tarea nueva tiene que estar</td><td>libre</td><td>libre</td><td>libre</td><td>ocupada</td></tr>
+<tr><td>B de la tarea vieja</td><td>← 0</td><td>queda en 1</td><td>queda en 1</td><td>← 0</td></tr>
+<tr><td>B de la tarea nueva</td><td>← 1</td><td>← 1</td><td>← 1</td><td>sigue en 1</td></tr>
+<tr><td>NT de la tarea nueva</td><td>el de su TSS</td><td>← 1</td><td>← 1</td><td>el de su TSS</td></tr>
+<tr><td>Enlace de la tarea nueva</td><td>no cambia</td><td>← TSS viejo</td><td>← TSS viejo</td><td>no cambia</td></tr>
+<tr><td>¿Anida?</td><td>no</td><td>sí</td><td>sí</td><td>desanida</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="detalles">
+<h3>Tres detalles que importan</h3>
+<div class="scroll"><table class="t">
+<tr><th>Detalle</th><th>Explicación</th></tr>
+<tr><td>El privilegio no se hereda</td><td>La tarea nueva arranca con el CPL que diga el RPL del CS cargado de su TSS, sea cual sea el de la tarea vieja. Una tarea del nivel 3 puede llamar a una del nivel 0, si el SO se lo permite con el DPL, y viceversa.</td></tr>
+<tr><td>Cambia el espacio de direcciones</td><td>Como se cargan LDTR y CR3, la tarea nueva ve sus propios segmentos locales y sus propias páginas. Es lo que aísla una tarea de otra.</td></tr>
+<tr><td>CR0.TS = 1</td><td>Después de cada conmutación, la primera instrucción de punto flotante da #NM. El SO aprovecha esa excepción para guardar los registros de la FPU de la tarea anterior y cargar los de la nueva, solo si hace falta.</td></tr>
+</table></div>
+<p class="note">Aclaración: el original decía que la conmutación dura "pocos microsegundos". En un Pentium de la época era así; lo que conviene saber es que hoy es más lenta que hacerlo por software, porque guarda y valida todo, aunque el SO no lo necesite. Por eso Linux nunca la usó para su planificador desde la versión 2.4 (ver <a href="#hoy">¿Y hoy?</a>), y en la <a href="#lab-cambio">práctica</a> medimos cuánto tarda el cambio por software. Y el regreso a la tarea que hizo el <code>CALL</code> se hace con <code>IRET</code>, no con <code>RET</code>.</p>
+</article>
+
+<article class="sub" id="simulador">
+<h3>Probalo: el simulador de conmutación</h3>
+<p>Tres tareas, A, B y C, con sus TSS en la GDT (28h, 30h y 38h). La puerta de tarea 40h de la GDT lleva a B, y el vector 50h de la IDT tiene una puerta de tarea que lleva a C. Empieza ejecutándose A. Elegí una instrucción, ejecutala y seguí los pasos; después probá otra desde la tarea nueva, y volvé con <code>IRET</code>.</p>
+<div class="widget" id="w-sw">
+<details class="cfg"><summary>Niveles de las tareas y DPL de los descriptores</summary><div class="lv" id="sw-cfg" style="margin:0"></div></details>
+<div class="lv" id="sw-lv"></div>
+<div id="sw-tab"></div>
+<div class="verdict" id="sw-out" style="margin-top:12px"></div>
+<div id="sw-pasos"></div>
+<p class="note" id="sw-exp"></p>
+</div>
+<p>Algunas cosas para probar: un <code>JMP</code> de A a B (A queda libre, sin enlace); un <code>CALL</code> de A a B (no pasa: B tiene DPL 0), y en cambio el <code>CALL</code> por la puerta 40h (sí pasa); desde B, un <code>CALL</code> a A (A está ocupada); una interrupción de hardware desde cualquier tarea, y <code>INT 50h</code> desde el nivel 3.</p>
+</article>
+</section>
+
+<!-- ===================================================== V -->
+<section class="chap" id="puerta">
+<header class="chap-head"><p class="roman">Parte V</p><h2>Puertas de tarea</h2><p class="chap-desc">Un acceso indirecto a un TSS, desde cualquier tabla de descriptores.</p></header>
+
+<article class="sub" id="pt-que">
+<h3>Para qué sirven</h3>
+<div class="side">
+<div class="txt">
+<p>Una <b>puerta de tarea</b> (PT) es un descriptor del sistema que apunta a un descriptor de TSS. Puede estar en la <b>GDT</b>, en la <b>LDT</b> o en la <b>IDT</b>. Sirve para tres cosas:</p>
+<div class="scroll"><table class="t">
+<tr><th>Necesidad</th><th>Cómo la resuelve la puerta</th></tr>
+<tr><td>Dar acceso a una tarea a código menos privilegiado, sin bajar el DPL del TSS</td><td>La puerta tiene su propio DPL. El SO pone DPL 3 en la puerta y deja DPL 0 en el TSS.</td></tr>
+<tr><td>Que solo algunas tareas puedan llamar a otra</td><td>Si la puerta está en la LDT de una tarea, solo esa tarea la ve.</td></tr>
+<tr><td>Atender una interrupción o excepción con una tarea propia</td><td>En la IDT solo pueden ir puertas, nunca un descriptor de TSS.</td></tr>
+</table></div>
+</div>
+<div class="pic narrow"><img class="fx" src="img/pt-conmutacion.png" style="max-height:340px" alt="Dos conos de privilegio, de la tarea 1 a la derecha y de la tarea 2 a la izquierda, separados por una línea que es el área global. El código C12 de la tarea 1, en el nivel 2, usa la puerta PT2, que lleva al TSS2 en el nivel 0, y la tarea 2 empieza en su código C21 del nivel 1."></div>
+</div>
+<p>En la figura, PT2 y TSS2 están en el área global (la GDT), por eso se dibujan sobre la línea entre las dos tareas. El código C<sub>12</sub> de la tarea 1 usa PT2, y la tarea 2 empieza en C<sub>21</sub>.</p>
+</article>
+
+<article class="sub" id="pt-desc">
+<h3>El descriptor de la puerta de tarea</h3>
+<img class="fx" src="img/desc-pt.png" style="max-height:110px;margin:6px auto 16px" alt="Descriptor de puerta de tarea: doble palabra alta con los bits 31 a 16 reservados, P, DPL, 0 y TIPO 0101, y los bits 7 a 0 reservados; doble palabra baja con el selector del TSS y los bits 15 a 0 reservados.">
+<div class="side">
+<div class="txt">
+<div class="scroll"><table class="t">
+<tr><th>Campo</th><th>Qué indica</th></tr>
+<tr><td>Selector del TSS</td><td>El descriptor de TSS de la GDT al que lleva la puerta. Su RPL no se usa.</td></tr>
+<tr><td>P</td><td>Si la <b>puerta</b> es válida. Con P = 0, usarla da #NP.</td></tr>
+<tr><td>DPL</td><td>El nivel menos privilegiado que puede usarla.</td></tr>
+<tr><td>S · TIPO</td><td>S = 0 (sistema), TIPO = <b>0101b</b>.</td></tr>
+<tr><td>Resto</td><td>Reservado. No hay desplazamiento: la tarea sigue donde diga el EIP de su TSS.</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que P es el "bit de segmento presente". En una puerta, P dice si es válida la <b>puerta</b>; el TSS tiene su propio descriptor y su propio bit P (lo mismo que vimos con las puertas de llamada en la <a href="../08-puertas-llamada/index.html#descriptor">Clase 08</a>).</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/desc-pt-intel.png" style="max-height:340px" alt="El mismo descriptor visto de a bytes: los bytes 2 y 3 tienen el selector del TSS; el byte 5 tiene P, DPL, S y 0101; los bytes 0, 1, 4, 6 y 7 están reservados."></div>
+</div>
+</article>
+
+<article class="sub" id="pt-acceso">
+<h3>Varias puertas, un solo bit B</h3>
+<div class="side">
+<div class="txt">
+<p>Un mismo descriptor de TSS puede estar referenciado por varias puertas a la vez: una en la GDT, otra en la LDT de una tarea y otra en la IDT. Todas llevan a la misma tarea, y como el bit <b>B</b> está en el único descriptor del TSS, es ese bit el que decide si la tarea se puede usar.</p>
+<p>Así se cumple la regla de un solo descriptor por TSS, aunque haya muchos caminos para llegar.</p>
+</div>
+<div class="pic"><img class="fx" src="img/pt-misma-tarea.png" style="max-height:260px" alt="Tres puertas de tarea, una en la LDT, otra en la GDT y otra en la IDT, apuntan al mismo descriptor de TSS de la GDT, que apunta al TSS."></div>
+</div>
+</article>
+
+<article class="sub" id="pt-mecanismo">
+<h3>El mecanismo</h3>
+<img class="fx" src="img/pt-mecanismo.png" style="max-height:420px;margin:6px auto 16px" alt="Mecanismo de conmutación con una puerta de tarea: 1, el programa en curso ejecuta JMP PUERTA-TAREA, que apunta a la puerta en la tabla de descriptores; 2, el selector de la puerta pasa al TR; 3, el TR apunta al descriptor del TSS nuevo; 4, la base y el límite se cargan en el registro caché oculto del TR; 5, se carga el TSS nuevo. El TSS actual, referenciado por su descriptor, se salva.">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El programa ejecuta <code>JMP</code> o <code>CALL</code> con el selector de la puerta. El procesador comprueba <b>máx(CPL, RPL) ≤ DPL de la puerta</b>. El DPL del TSS de destino <b>no</b> se comprueba.</p></div>
+<div class="step"><p class="n">2</p><p>Toma de la puerta el selector del TSS nuevo y revisa su descriptor: TSS presente, límite ≥ 67h y B = 0.</p></div>
+<div class="step"><p class="n">3</p><p>Guarda el contexto en el TSS actual, el que apunta el TR.</p></div>
+<div class="step"><p class="n">4</p><p>Carga el selector del TSS nuevo en TR (y la base y el límite en su caché), y carga el contexto nuevo: la tarea sigue en el CS:EIP de su TSS, con su LDT y su CR3.</p></div>
+</div>
+<p class="note">Aclaración sobre la figura: numera la carga del TR (2º y 3º) antes del "se salva", que no lleva número. El orden real es el de arriba: primero se guarda el TSS actual (el TR todavía apunta a él) y después se carga el TR nuevo. Y el original decía que la tarea nueva arranca "con la instrucción direccionada por la LDT y CS:EIP": la dirección la dan CS:EIP del TSS nuevo; la LDT solo interviene si ese CS es un selector local.</p>
+</article>
+
+<article class="sub" id="pt-reglas">
+<h3>Las reglas de protección</h3>
+<div class="scroll"><table class="t">
+<tr><th>Regla</th><th>Si falla</th></tr>
+<tr><td><b>máx(CPL, RPL) ≤ DPL de la puerta</b> (con <code>JMP</code>, <code>CALL</code> e <code>INT n</code>).</td><td>#GP con el selector de la puerta</td></tr>
+<tr><td>La puerta presente (P = 1) y su selector, un TSS de la GDT.</td><td>#NP o #GP</td></tr>
+<tr><td>El TSS nuevo presente, con límite ≥ 67h.</td><td>#NP o #TS</td></tr>
+<tr><td>El TSS nuevo libre (B = 0).</td><td>#GP con el selector del TSS</td></tr>
+</table></div>
+<p>Si todo se cumple, el procesador marca el TSS nuevo como ocupado (B = 1) y pone CR0.TS = 1. Esas dos cosas son <b>efectos</b> de la conmutación, no comprobaciones.</p>
+<p class="note">Corrección al original: la regla 1 decía "el PL de la puerta de tarea tiene que ser igual o <b>menor</b> que el EPL (numéricamente)". Es al revés: el DPL de la puerta tiene que ser <b>mayor o igual</b> que el EPL en número, o sea EPL ≤ DPL. Una puerta con DPL 3 la puede usar cualquiera; una con DPL 0, solo el nivel 0. Además, la lista mezclaba comprobaciones con efectos (marcar B y poner TS), y le faltaba la comprobación de que la tarea esté libre.</p>
+</article>
+
+<article class="sub" id="pt-compartida">
+<h3>Una tarea al servicio de varias</h3>
+<div class="side">
+<div class="txt">
+<p>Las puertas de tarea sirven cuando un mismo código tiene que dar servicio a varias tareas. En la figura, la tarea 1 llega a la <b>tarea compartida</b> por PT1 y la tarea 2 por PT2. Cada una tiene su puerta, pero el TSS es uno solo (TSSC).</p>
+<p>La tarea compartida corre con su propio espacio de direcciones, su propia LDT y su propio nivel. No ve los segmentos locales de quien la llamó, así que un error en ella no puede corromper a las otras, ni al revés: es un entorno seguro.</p>
+<p class="note">Aclaración: la tarea compartida no es reentrante. Mientras atiende a la tarea 1 (B = 1), un pedido de la tarea 2 da #GP. El SO tiene que ordenar los pedidos, por ejemplo con una cola.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/pt-compartida.png" style="max-height:360px" alt="Tres sectores: tarea 1, tarea compartida y tarea 2. La tarea 1, con sus segmentos C12, D12 y S12 en el nivel 2, usa la puerta PT1; la tarea 2, con C22, D22 y S22, usa PT2. Las dos puertas llevan al TSS de la tarea compartida, arriba en el nivel 0."></div>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== VI -->
+<section class="chap" id="anidadas">
+<header class="chap-head"><p class="roman">Parte VI</p><h2>Tareas anidadas</h2><p class="chap-desc">Una cadena de tareas que se llaman, y el IRET que la desarma.</p></header>
+
+<article class="sub" id="cadena">
+<h3>NT, el enlace y B</h3>
+<p>Cuando una tarea llega por <code>CALL</code>, por una interrupción o por una excepción, queda <b>anidada</b> en la que la llamó. Tres datos forman la cadena:</p>
+<div class="scroll"><table class="t">
+<tr><th>Dato</th><th>Dónde</th><th>Qué dice</th></tr>
+<tr><td>NT = 1</td><td>EFLAGS de la tarea llamada (bit 14)</td><td>"Esta tarea está anidada: mi <code>IRET</code> tiene que volver a otra tarea."</td></tr>
+<tr><td>Enlace</td><td>Desplazamiento 0 del TSS de la llamada</td><td>"Volvé a esta tarea": el selector del TSS de quien llamó.</td></tr>
+<tr><td>B = 1</td><td>Descriptor del TSS de quien llamó</td><td>"Estoy esperando en una cadena": nadie más puede llamarme.</td></tr>
+</table></div>
+<p>Un ejemplo: A llama a B con <code>CALL</code>, y B llama a C. Después C y B vuelven con <code>IRET</code>:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>Momento</th><th>Corre</th><th>B de A, B, C</th><th>NT de A, B, C</th><th>Enlace de B, C</th></tr>
+<tr><td>Al principio</td><td>A</td><td>1, 0, 0</td><td>0, 0, 0</td><td>—, —</td></tr>
+<tr><td>A: <code>CALL</code> B</td><td>B</td><td>1, 1, 0</td><td>0, 1, 0</td><td>A, —</td></tr>
+<tr><td>B: <code>CALL</code> C</td><td>C</td><td>1, 1, 1</td><td>0, 1, 1</td><td>A, B</td></tr>
+<tr><td>C: <code>IRET</code></td><td>B</td><td>1, 1, 0</td><td>0, 1, 0</td><td>A, B</td></tr>
+<tr><td>B: <code>IRET</code></td><td>A</td><td>1, 0, 0</td><td>0, 0, 0</td><td>A, B</td></tr>
+</table></div>
+<p>El enlace no se borra al volver: queda escrito hasta el próximo <code>CALL</code>. Lo que importa es NT, que <code>IRET</code> pone en 0 en la tarea que abandona.</p>
+<p class="note">Aclaración: el original decía que en la conmutación "no anidada" el procesador pone B = 0 en la tarea vieja. Eso es lo que hace <code>JMP</code>, que no anida. Hay otro caso que pone B = 0: el <code>IRET</code> que <b>desanida</b>, porque la tarea que vuelve ya no está en la cadena.</p>
+<p class="note">Aclaración: como NT está en EFLAGS, un programa puede ponerla en 1 con <code>POPF</code>, sin privilegio. Si después ejecutara <code>IRET</code> para volver de una interrupción, el procesador haría un retorno de tarea a un enlace cualquiera. Los SO que usan tareas anidadas tienen que cuidar NT; lo vas a ver en la <a href="#lab-nt">práctica</a>.</p>
+</article>
+
+<article class="sub" id="ejercicio">
+<h3>Ejercicio guiado: tres tareas</h3>
+<p>Una GDT con tres TSS y una puerta de tarea. Se está ejecutando la tarea A, con <b>CPL 3</b>:</p>
+<div class="scroll"><table class="t gdt">
+<tr><th>Selector</th><th>Descriptor</th><th>DPL</th><th>Detalle</th></tr>
+<tr><td>28h</td><td>TSS de A</td><td>0</td><td>B = 1 (en ejecución); su CS tiene RPL 3</td></tr>
+<tr><td>30h</td><td>TSS de B</td><td>0</td><td>B = 0; su CS tiene RPL 0</td></tr>
+<tr><td>38h</td><td>TSS de C</td><td>3</td><td>B = 0; su CS tiene RPL 3</td></tr>
+<tr><td>40h</td><td>Puerta de tarea</td><td>3</td><td>→ 0030h (B)</td></tr>
+</table></div>
+<p>Para cada instrucción, en orden, decidí si conmuta o da excepción (¿cuál, y con qué código de error?), qué tarea queda ejecutándose y cómo quedan B, NT y el enlace. El <a href="#simulador">simulador</a> tiene esta misma configuración: podés verificar.</p>
+<div class="steps one"><div class="step"><p class="n">a</p><p>Desde A: <code>jmp 0030h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>#GP(0030h)</b>. máx(3, 3) = 3 &gt; 0, el DPL del TSS de B. La excepción ocurre en A, que sigue ejecutándose: no se guardó nada.</p></details>
+<div class="steps one"><div class="step"><p class="n">b</p><p>Desde A: <code>call 0040h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Conmuta a <b>B</b>. La puerta tiene DPL 3 ≥ 3, y el DPL 0 del TSS de B no se revisa. A queda con B = 1 (suspendida). B queda con B = 1, NT = 1 y enlace = 0028h, y corre con <b>CPL 0</b>, el de su CS: no hereda el 3 de A.</p></details>
+<div class="steps one"><div class="step"><p class="n">c</p><p>Desde B: <code>call 0028h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>#GP(0028h)</b>. El privilegio pasa (máx(0, 0) ≤ 0), pero A tiene B = 1: está esperando en la cadena. Si se permitiera, el <code>CALL</code> pisaría el estado guardado de A y la cadena quedaría en un círculo.</p></details>
+<div class="steps one"><div class="step"><p class="n">d</p><p>Desde B: <code>iret</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Vuelve a <b>A</b>. NT = 1, así que es un retorno de tarea al enlace (0028h). A tiene que estar ocupada, y lo está. B queda con B = 0 y NT = 0 en su EFLAGS guardado. A sigue después de su <code>CALL</code>, con CPL 3.</p></details>
+<div class="steps one"><div class="step"><p class="n">e</p><p>Desde A: <code>call 0038h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Conmuta a <b>C</b>, directo, sin puerta: el TSS de C tiene DPL 3 ≥ 3. C queda con B = 1, NT = 1 y enlace = 0028h.</p></details>
+<div class="steps one"><div class="step"><p class="n">f</p><p>Desde C: <code>jmp 0030h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>#GP(0030h)</b>. C corre con CPL 3 y el TSS de B tiene DPL 0. Para llegar a B, C tendría que usar la puerta 40h. Si lo hiciera con <code>JMP</code> (puerta 40h), C quedaría libre (B = 0) y la cadena seguiría desde B: B tendría NT = 0, así que su <code>IRET</code> no volvería a A.</p></details>
+</article>
+</section>
+
+<!-- ===================================================== VII -->
+<section class="chap" id="es">
+<header class="chap-head"><p class="roman">Parte VII</p><h2>El mapa de bits de permisos de E/S</h2><p class="chap-desc">Un bit por puerto, para habilitar algunos sin habilitar todos.</p></header>
+
+<article class="sub" id="es-mapa">
+<h3>Cómo funciona</h3>
+<p>En la <a href="../07-proteccion/index.html#iopl">Clase 07</a> vimos que las instrucciones de E/S son <b>protegidas</b>: se ejecutan si <b>CPL ≤ IOPL</b>. El IOPL es todo o nada. El mapa de bits del TSS permite habilitar puertos <b>de a uno</b>, y cada tarea tiene el suyo.</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Si CPL ≤ IOPL, <code>IN</code>, <code>OUT</code>, <code>INS</code> y <code>OUTS</code> se ejecutan <b>sin mirar el mapa</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Si CPL &gt; IOPL (o en modo virtual 8086), el procesador mira el mapa: un bit por <b>puerto</b> de 8 bits. Bit en 0: el puerto está habilitado. Bit en 1: prohibido.</p></div>
+<div class="step"><p class="n">3</p><p>Un acceso de 2 o 4 bytes toca 2 o 4 puertos seguidos, y revisa un bit por cada uno. Si alguno vale 1, da <b>#GP(0)</b>.</p></div>
+<div class="step"><p class="n">4</p><p>Los puertos que el mapa no alcanza, porque el TSS termina antes, cuentan como prohibidos.</p></div>
+</div>
+<p class="note">Corrección al original: decía que si el bit es 1 se produce una excepción "al intentar acceder" al puerto. Falta la condición: el mapa solo se consulta cuando <b>CPL &gt; IOPL</b>. El núcleo, con CPL 0 ≤ IOPL, accede a cualquier puerto sin importar el mapa. Y la excepción es la #GP(0), no una "interrupción de denegación de permiso". Un detalle de vocabulario: lo que el mapa protege son los <b>puertos</b> de E/S, no "puertas" (las puertas son las de llamada, de tarea y de interrupción).</p>
+</article>
+
+<article class="sub" id="es-base">
+<h3>Dónde está el mapa</h3>
+<img class="fx" src="img/tss-mapa.png" style="max-height:220px;margin:6px auto 16px" alt="Parte superior del TSS: en 64h, la base del mapa de bits de permisos de E/S y el bit T; encima, los parámetros del sistema operativo, de longitud variable, y más arriba el mapa de bits de permisos de E/S, de 64 Kbits, señalado por la base del mapa. La parte fija termina en 67h.">
+<p>La <b>base del mapa</b> está en los bytes 102 y 103 del TSS (desplazamiento 66h). Es un desplazamiento de 16 bits <b>desde el comienzo del TSS</b>. El mapa empieza ahí y llega hasta el límite del segmento:</p>
+<div class="scroll"><table class="t">
+<tr><th>Si…</th><th>Entonces</th></tr>
+<tr><td>Base = 68h y límite = 68h + 2000h</td><td>Mapa completo, justo después de la parte fija: 8 KB para los 65 536 puertos y un byte final.</td></tr>
+<tr><td>El límite corta el mapa antes</td><td>Solo los primeros puertos tienen bit; los demás quedan prohibidos.</td></tr>
+<tr><td>Base ≥ límite del TSS</td><td>No hay mapa: con CPL &gt; IOPL, toda instrucción de E/S da #GP(0).</td></tr>
+</table></div>
+<p>El procesador lee siempre <b>dos bytes</b> del mapa, para cubrir los accesos que cruzan de un byte al siguiente. Por eso, después del último byte útil tiene que haber un byte con todos los bits en 1 (FFh), dentro del límite.</p>
+<p class="note">Corrección al original: decía que la base es "el desplazamiento que hay que añadir a la posición que ocupa este campo, o sea 67h". La base se cuenta desde el <b>comienzo</b> del TSS, no desde 67h. Con base = 68h, el mapa empieza justo después de la parte fija; con una base mayor, queda lugar en el medio para los datos del SO.</p>
+</article>
+
+<article class="sub" id="es-widget">
+<h3>Probalo: ¿pasa la instrucción de E/S?</h3>
+<p>Elegí el CPL, el IOPL, la instrucción y el puerto. El mapa del ejemplo habilita solo los puertos 80h a 83h. Hacé clic en los bits para cambiarlos, o mové la base y el límite del TSS.</p>
+<div class="widget" id="w-io">
+<div class="lv" id="io-lv"></div>
+<div id="io-map"></div>
+<div class="verdict" id="io-out"></div>
+<p class="note" id="io-exp"></p>
+</div>
+<p>Probá: <code>IN AX</code> en el puerto 83h (toca 83h y 84h, y 84h está prohibido); el puerto FFFFh con el límite del TSS en 2067h (el procesador lee dos bytes, y el segundo queda fuera del límite); y una base mayor que el límite, como hace Linux con los procesos que no pidieron puertos.</p>
+</article>
+
+<article class="sub dark" id="hoy">
+<h3>¿Y hoy?</h3>
+<div class="grid2 g4">
+<div class="card"><p class="tag">Linux 2.2 → 2.4</p><p>Linux usó la conmutación por hardware, con un TSS y una LDT por proceso en la GDT. Como la GDT tiene 8192 entradas, el sistema no podía pasar de unas 4090 tareas. Linux 2.4 pasó a cambiar de tarea <b>por software</b>, con un solo TSS por CPU.</p></div>
+<div class="card"><p class="tag">Un TSS por CPU</p><p>El TR se carga una vez al arrancar, con <code>LTR</code>, y no cambia más. Al cambiar de proceso, el núcleo guarda los registros en sus propias estructuras, cambia CR3 y actualiza ESP0 y el mapa de E/S en el TSS de esa CPU.</p></div>
+<div class="card"><p class="tag">La última puerta de tarea</p><p>Linux de 32 bits todavía tiene una: el vector 8 de la IDT, la doble falta (#DF), lleva a una tarea propia con su pila. Así, si la pila del núcleo está rota, el manejador igual puede correr y mostrar qué pasó.</p></div>
+<div class="card"><p class="tag">x86-64</p><p>En modo de 64 bits no hay conmutación por hardware: no hay puertas de tarea y un <code>IRET</code> con NT = 1 da #GP. El TSS sigue existiendo, pero solo guarda RSP0 a RSP2, siete pilas para interrupciones (IST) y el mapa de E/S.</p></div>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== VIII -->
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte VIII</p><h2>Manos a la obra: las tareas en Linux</h2><p class="chap-desc">El TR de un proceso, la bandera NT, y cuánto cuesta cambiar de tarea por software.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p>En la <a href="../07-proteccion/index.html#practica">Clase 07</a> vimos fallar las instrucciones privilegiadas y probamos <code>ioperm</code>, y en la <a href="../08-puertas-llamada/index.html#practica">Clase 08</a> hicimos <code>CALL</code> lejanos y vimos que un salto a un TSS en modo de 64 bits da #GP. Ahora <a href="ejercicios/tareas.c">tareas.c</a> mira las tareas desde tres lados:</p>
+<p><a class="dl" href="ejercicios/tareas.c" download>⬇ Descargar tareas.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/09-conmutacion-tareas/ejercicios/tareas.c
+gcc -O2 -o tareas tareas.c -pthread
+./tareas tr        <span class="c"># STR y SLDT: qué TSS y qué LDT usa el proceso</span>
+./tareas nt        <span class="c"># la bandera NT y el IRET de una tarea anidada</span>
+./tareas cambio    <span class="c"># cuánto tarda un cambio de contexto</span></pre>
+<p class="note">Las salidas de esta parte son de una corrida real en Linux 6.18 sobre x86-64, en una máquina virtual con 4 CPU. Los tiempos del paso 3 van a ser distintos en tu máquina.</p>
+</article>
+
+<article class="sub" id="lab-tr">
+<h3>Paso 1 · El TR de un proceso</h3>
+<pre class="code" data-lang="./tareas tr">1) STR y SLDT leen la parte visible de TR y de LDTR:
+  STR                                          se ejecutó
+  SLDT                                         se ejecutó
+  TR    = 0x0040  índice  8  TI 0 (GDT)  RPL 0
+  LDTR  = 0x0000  índice  0  TI 0 (GDT)  RPL 0
+
+2) Creo una LDT con modify_ldt() y vuelvo a leer LDTR:
+  modify_ldt = 0
+  LDTR  = 0x0050  índice 10  TI 0 (GDT)  RPL 0
+
+3) ¿Cuánto tarda STR? (ciclos del contador de tiempo, mediana de 1000)
+  MOV r16, DS (instrucción común)      32 ciclos
+  STR                                1428 ciclos
+
+4) Cuatro procesos, uno en cada CPU, leen su TR:
+  PID 830 en la CPU 0: TR = 0x0040
+  PID 831 en la CPU 1: TR = 0x0040
+  PID 832 en la CPU 2: TR = 0x0040
+  PID 833 en la CPU 3: TR = 0x0040</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>TR = 40h</td><td>Índice 8 de la GDT: es el descriptor del TSS en la GDT de Linux de 64 bits. TI = 0, como tiene que ser para un TSS.</td></tr>
+<tr><td>LDTR = 0, y 50h después de <code>modify_ldt</code></td><td>Sin LDT, LDTR tiene el selector nulo. Cuando el proceso crea una, Linux pone un descriptor de LDT en el índice 10 de la GDT y lo carga en LDTR (<a href="../08-puertas-llamada/index.html#lab-ldt">Clase 08</a>).</td></tr>
+<tr><td>STR tarda 1428 ciclos</td><td>Una instrucción así debería tardar unos pocos ciclos. Tarda 45 veces más que el <code>MOV</code> porque esta CPU tiene <b>UMIP</b>: <code>STR</code> da #GP, el núcleo la atrapa y <b>emula</b> el resultado.</td></tr>
+<tr><td>El mismo TR en todas las CPU y todos los procesos</td><td>Linux tiene un TSS por CPU, cada uno en su propia GDT, siempre en el índice 8. El TR no cambia cuando cambia el proceso: la conmutación es por software.</td></tr>
+</table></div>
+<p class="note">Aclaración: con UMIP, Linux devuelve para <code>STR</code> un valor fijo, el índice del TSS en la GDT (8 × 8 = 40h), y para <code>SLDT</code>, 50h si el proceso tiene LDT y 0 si no. Esos valores son también los reales. Esta emulación se agregó en 2020 (Linux 5.10), a pedido de Wine. La <a href="../07-proteccion/index.html#umip">Clase 07</a> dice que <code>SLDT</code> y <code>STR</code> dan <code>SIGSEGV</code>: eso era cierto en los núcleos anteriores.</p>
+</article>
+
+<article class="sub" id="lab-nt">
+<h3>Paso 2 · La bandera NT y el IRET</h3>
+<pre class="code" data-lang="./tareas nt">1) NT no está protegida: POPF la cambia desde el nivel 3.
+  EFLAGS = 0x0246  NT = 0
+  POPF con el bit 14 en 1
+  EFLAGS = 0x4202  NT = 1
+  después de una llamada al sistema: NT = 1
+
+2) IRET con NT = 0 en EFLAGS: retorno común.
+  IRETQ con NT = 0                             se ejecutó
+  IRETQ con NT = 0, y NT = 1 en la imagen      se ejecutó
+  NT = 1: IRET solo cargó EFLAGS desde la pila.
+
+3) IRET con NT = 1 en EFLAGS: en modo protegido sería volver a la tarea
+   anterior (la del campo de enlace del TSS). En modo de 64 bits:
+  IRETQ con NT = 1                             SIGSEGV → excepción 13 (#GP), código de error 0</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>NT = 1 con <code>POPF</code></td><td>A diferencia de IOPL e IF, NT no está protegida: un programa la puede cambiar sin privilegio. La llamada al sistema la deja intacta: al volver, el núcleo restaura los EFLAGS que tenía el programa.</td></tr>
+<tr><td>IRET con NT = 1 solo en la imagen</td><td>Lo que decide si <code>IRET</code> es un retorno de tarea es el NT <b>actual</b>, antes de ejecutarlo, no el de la pila. Por eso este <code>IRET</code> fue común, y dejó NT = 1.</td></tr>
+<tr><td>IRET con NT = 1 en EFLAGS: #GP(0)</td><td>En modo protegido de 32 bits, este <code>IRET</code> conmutaría a la tarea del campo de enlace. En modo de 64 bits no hay conmutación por hardware, y el procesador da #GP(0).</td></tr>
+</table></div>
+<p class="note">Aclaración: ¿y si una interrupción llega mientras el programa tiene NT = 1? No pasa nada malo: al entrar por una puerta de interrupción, el procesador pone NT = 0, así que el <code>IRET</code> del núcleo es un retorno común, que devuelve el EFLAGS del programa, con su NT = 1.</p>
+</article>
+
+<article class="sub" id="lab-cambio">
+<h3>Paso 3 · Cuánto cuesta cambiar de tarea</h3>
+<pre class="code" data-lang="./tareas cambio">Dos tareas en la misma CPU se pasan un byte por tuberías 200000 veces.
+Cada ida y vuelta son 2 cambios de contexto (y 4 llamadas al sistema).
+
+  Procesos (cambia CR3):                 0.89 µs por cambio   (esta tarea se bloqueó 200000 veces)
+  Hilos (mismo CR3):                     0.83 µs por cambio   (esta tarea se bloqueó 200000 veces)
+  Solo las 4 llamadas, sin cambio:       0.53 µs por vuelta
+
+  Descontando las llamadas: unos 0.63 µs por cambio entre procesos
+  y 0.56 µs entre hilos.</pre>
+<ul class="list">
+<li>Cada tarea escribe un byte en una tubería y se bloquea leyendo la otra. Como las dos están fijadas a la CPU 0, cada pasada obliga al núcleo a cambiar de tarea. <code>/proc/self/status</code> lo confirma: la tarea se bloqueó una vez por vuelta.</li>
+<li>El cambio por software tarda menos de un microsegundo, contando el planificador, que elige a quién darle la CPU. La conmutación por hardware no elige nada: solo guarda y carga.</li>
+<li>Entre procesos hay que cambiar CR3; entre hilos del mismo proceso, no. La diferencia es chica en esta CPU, porque tiene PCID: la TLB guarda las traducciones de varios espacios de direcciones a la vez y no hay que vaciarla (<a href="../06-paginacion/index.html">Clase 06</a>).</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-ejercicios">
+<h3>Paso 4 · Ahora vos: modificá y predecí</h3>
+<p>Cada ejercicio cambia una o dos líneas de <code>tareas.c</code>. Antes de compilar, escribí qué esperás ver. Después corré y compará. Las respuestas son de corridas reales.</p>
+<div class="steps one"><div class="step"><p class="n">1</p><p>En <code>modo_tr</code>, después de <code>SLDT</code>, agregá <code>PROBAR("LTR con 0x40", { uint16_t x = 0x40; __asm__ volatile("ltr %0" :: "m"(x)); });</code>. ¿Linux la emula, como a <code>STR</code>?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>No: <b>#GP con código 0</b>, <code>SIGSEGV</code>. <code>LTR</code> es privilegiada (exige CPL 0) desde el 386; no tiene nada que ver con UMIP, y no hay nada que emular. Si un programa pudiera cargar el TR, podría hacer que el procesador tomara ESP0 de cualquier lugar al entrar al núcleo.</p></details>
+<div class="steps one"><div class="step"><p class="n">2</p><p>En <code>modo_tr</code>, después de crear la LDT, hacé un <code>fork()</code> y que el hijo ejecute <code>SLDT</code> y lo imprima. ¿El hijo tiene LDT?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Sí: el hijo también ve <b>LDTR = 50h</b>. <code>fork</code> copia la LDT del padre al hijo. Cada uno tiene su propia copia, pero las dos están en el mismo índice de la GDT de cada CPU, como el TSS.</p></details>
+<div class="steps one"><div class="step"><p class="n">3</p><p>En <code>eco</code>, fijá la tarea que responde a otra CPU: <code>fijar_cpu(1);</code>. ¿Qué pasa con los tiempos?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Suben mucho: unos <b>12 µs</b> por pasada en lugar de 0,9. Ahora no hay cambio de contexto en una CPU, sino un aviso entre dos: la CPU 0 tiene que despertar a la CPU 1 con una interrupción entre procesadores, y en una máquina virtual eso es caro. Medir un cambio de contexto exige que las dos tareas compitan por la misma CPU.</p></details>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">TSS</p><p>104 bytes fijos con el estado de la tarea. Dinámicos: registros, EFLAGS, EIP y el enlace. Estáticos: pilas 0 a 2, CR3, LDTR, T y la base del mapa de E/S.</p></div>
+<div class="card"><p class="tag">Descriptor y TR</p><p>Descriptor del TSS solo en la GDT, TIPO 10B1, límite ≥ 67h. TR: selector más caché; LTR es privilegiada y no conmuta, STR no lo es.</p></div>
+<div class="card"><p class="tag">Conmutar</p><p>JMP o CALL a un TSS o a una puerta, una interrupción con puerta de tarea, o IRET con NT = 1. Primero se guarda (con el TR viejo), después se carga TR y el estado nuevo.</p></div>
+<div class="card"><p class="tag">Puertas de tarea</p><p>TIPO 0101, en la GDT, la LDT o la IDT. Se comprueba el DPL de la puerta, no el del TSS. Varias puertas, un solo bit B.</p></div>
+<div class="card"><p class="tag">Anidamiento</p><p>CALL e interrupciones anidan: NT = 1, enlace y B = 1 en quien llamó. IRET desanida. Las tareas no son reentrantes.</p></div>
+<div class="card"><p class="tag">E/S y hoy</p><p>El mapa de bits se mira solo si CPL &gt; IOPL; su base se cuenta desde el inicio del TSS. Linux conmuta por software, con un TSS por CPU.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 13, sobre la conmutación de tareas.</p></div>
+<div class="card sm"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, volumen 3A, capítulo 7: gestión de tareas (TSS, TR, puertas de tarea, conmutación y anidamiento). Volumen 1, capítulo 19: entrada y salida, con el mapa de bits. En inglés, en el sitio de Intel.</p></div>
+<div class="card sm"><p class="tag">Intel (1995)</p><p><b>Manual del desarrollador de la familia de procesadores Pentium</b>, volumen 3: arquitectura y programación. Capítulo 13, multitarea. En inglés.</p></div>
+<div class="card sm"><p class="tag">Brey</p><p>B. B. Brey. <b>Los microprocesadores Intel.</b> Pearson. Capítulo sobre el 80386 y el 80486, de donde sale la figura del TSS.</p></div>
+<div class="card sm"><p class="tag">Linux</p><p>Código fuente del núcleo: <code>arch/x86/kernel/umip.c</code> (emulación de STR y SLDT), <code>arch/x86/kernel/idt.c</code> (la puerta de tarea de la doble falta) y <code>arch/x86/include/asm/processor.h</code> (el TSS por CPU y el mapa de E/S). En inglés.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../08-puertas-llamada/index.html"><p class="tag">← Clase 08</p><h4>Puertas de llamada</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
+  <div class="card soon"><p class="tag">Clase 10 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="clase09.js"></script>
+</body>
+</html>
