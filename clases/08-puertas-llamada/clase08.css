@@ -51,3 +51,11 @@ table.tc td,table.tc th{text-align:center}
 .dl:hover{background:var(--yellow)}
 svg.edfig{width:100%;height:auto;max-width:620px;display:block;margin:0 auto}
 @media (max-width:600px){.bits>span{font-size:9px}.bits small{font-size:7px}}
+ol.pasos{margin:10px 0 0;padding-left:22px;font:14px/1.55 'JetBrains Mono',monospace;color:var(--ink)}
+ol.pasos li{margin:0 0 4px}
+ol.pasos li:last-child{background:#FFF7C2}
+/* Ejercicio guiado */
+table.gdt td,table.gdt th{text-align:center}
+details.sol{border:2px solid var(--ink);background:var(--card);padding:10px 14px;margin:10px 0 20px}
+details.sol summary{cursor:pointer;font:700 15px 'JetBrains Mono',monospace;color:var(--dgreen)}
+details.sol[open] summary{margin-bottom:10px}

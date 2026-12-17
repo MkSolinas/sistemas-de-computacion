@@ -63,11 +63,11 @@
   const wc = document.getElementById('w-call');
   if (wc) {
     const lv = document.getElementById('call-lv'), out = document.getElementById('call-out'), stk = document.getElementById('call-stk'), exp = document.getElementById('call-exp');
-    const st = { op: 'call', cpl: 3, rpl: 3, gdpl: 3, tdpl: 0, c: false, wc: 2 };
+    const st = { op: 'call', cpl: 3, rpl: 3, gdpl: 3, tdpl: 0, c: false, wc: 2, paso: 0 };
     const run = () => {
       const { op, cpl, rpl, gdpl, tdpl, c, wc: n } = st;
       lv.innerHTML = grupo('cpl', 'CPL', st) + grupo('rpl', 'RPL selector', st) + grupo('gdpl', 'DPL puerta', st) + grupo('tdpl', 'DPL destino', st) + grupo('c', 'C ajustable', st, SINO) + grupo('wc', 'WC', st, [0, 1, 2, 3]);
-      enganchar(lv, st, run);
+      enganchar(lv, st, () => { st.paso = 0; run(); });
       const epl = Math.max(cpl, rpl), p1 = epl <= gdpl;
       const p2 = op === 'call' ? tdpl <= cpl : (c ? tdpl <= cpl : tdpl === cpl);
       const ok = p1 && p2, cambia = ok && op === 'call' && !c && tdpl < cpl, nuevo = cambia ? tdpl : cpl;
@@ -76,22 +76,37 @@
         F('2 · ¿El destino sirve? (' + r2 + ')', 'DPL ' + tdpl + (op === 'call' || c ? (p2 ? ' ≤ ' : ' > ') : (p2 ? ' = ' : ' ≠ ')) + 'CPL ' + cpl, p1 ? (p2 ? 'ok' : 'no') : '') +
         F('Resultado', ok ? '✓ ' + op.toUpperCase() + ' permitido' : '✗ #GP(' + (p1 ? 'selector del código' : 'selector de la puerta') + ')', ok ? 'ok' : 'no') +
         (ok ? F('CPL después', nuevo) + F('Pila', cambia ? 'cambia a la del nivel ' + tdpl + ' (SS' + tdpl + ':ESP' + tdpl + ' del TSS)' : 'la misma') : '');
-      // Pilas
-      let h = '';
+      // Pilas, y el RET n paso a paso
+      const pz = st.paso, nb = 4 * n;
       const params = k => { const a = []; for (let i = k; i >= 1; i--) a.push('parámetro ' + i); return a; };
-      if (!ok) h = '';
-      else if (op === 'jmp') {
+      const pilaHTML = (titulo, filas, esp) => '<div><p class="tt">' + titulo + '</p><div class="stack">' + filas.map((x, i) =>
+        celda('+' + 4 * i, x[0], i === esp ? '← ESP' : '', (x[1] || '') + (x[2] ? ' free' : ''))).join('') + '</div></div>';
+      let h = '', pasos = [];
+      if (ok && op === 'jmp') {
         h = '<div><p class="tt">Pila del nivel ' + cpl + '</p><div class="stack">' + celda('', 'sin cambios: JMP no apila nada', '← ESP') + '</div></div>';
-      } else if (cambia) {
-        const vieja = params(n).map((p, i) => celda('+' + 4 * i, p, i === 0 ? '← ESP' : '')).join('') || celda('', '(nada)', '← ESP');
-        const pn = [['EIP de retorno', '← ESP'], ['CS de retorno (RPL ' + cpl + ')', '']].concat(params(n).map(p => [p + ' (copia)', ''])).concat([['ESP viejo', ''], ['SS viejo (RPL ' + cpl + ')', '']]);
-        h = '<div><p class="tt">Pila vieja · nivel ' + cpl + '</p><div class="stack">' + vieja + '</div></div>' +
-          '<div><p class="tt">Pila nueva · nivel ' + tdpl + '</p><div class="stack">' + pn.map((x, i) => celda('+' + 4 * i, x[0], x[1], i < 2 ? 'on' : x[0].includes('copia') ? 'fr' : 'nw')).join('') + '</div></div>';
-      } else {
-        const pn = [['EIP de retorno', '← ESP'], ['CS de retorno (RPL ' + cpl + ')', '']].concat(params(n).map(p => [p, '']));
-        h = '<div><p class="tt">La misma pila · nivel ' + cpl + '</p><div class="stack">' + pn.map((x, i) => celda('+' + 4 * i, x[0], x[1], i < 2 ? 'on' : '')).join('') + '</div></div>';
+      } else if (ok && cambia) {
+        pasos = ['Desapila EIP y CS de retorno. El RPL del CS apilado (' + cpl + ') es mayor que el CPL (' + tdpl + '): es un retorno hacia afuera.',
+          'Descarta ' + nb + ' bytes en la pila nueva: los parámetros copiados.',
+          'Desapila ESP y SS viejos: vuelve a la pila del nivel ' + cpl + '.',
+          'Descarta ' + nb + ' bytes también en la pila vieja: los parámetros originales.',
+          'Pone el selector nulo en DS, ES, FS y GS si apuntan a segmentos que el nivel ' + cpl + ' no puede usar. CPL = ' + cpl + '.'];
+        const vieja = params(n).map(p => [p, '', pz >= 4]).concat([['datos de quien llamó', '']]);
+        const nueva = [['EIP de retorno', 'on', pz >= 1], ['CS de retorno (RPL ' + cpl + ')', 'on', pz >= 1]].concat(params(n).map(p => [p + ' (copia)', 'fr', pz >= 2])).concat([['ESP viejo', 'nw', pz >= 3], ['SS viejo (RPL ' + cpl + ')', 'nw', pz >= 3]]);
+        const espN = pz === 0 ? 0 : pz === 1 ? 2 : pz === 2 ? 2 + n : -1, espV = pz < 3 ? -1 : pz === 3 ? 0 : n;
+        h = pilaHTML('Pila vieja · nivel ' + cpl + (pz >= 3 ? ' (activa)' : ''), vieja, espV) + pilaHTML('Pila nueva · nivel ' + tdpl + (pz < 3 ? ' (activa)' : ''), nueva, espN);
+      } else if (ok) {
+        pasos = ['Desapila EIP y CS de retorno: mismo nivel, misma pila.', 'Descarta ' + nb + ' bytes: los parámetros que apiló quien llamó.'];
+        const f = [['EIP de retorno', 'on', pz >= 1], ['CS de retorno (RPL ' + cpl + ')', 'on', pz >= 1]].concat(params(n).map(p => [p, '', pz >= 2])).concat([['datos de quien llamó', '']]);
+        h = pilaHTML('La misma pila · nivel ' + cpl, f, pz === 0 ? 0 : pz === 1 ? 2 : 2 + n);
+      }
+      if (pasos.length) {
+        h += '<div style="flex-basis:100%"><div class="ctrl"><button type="button" id="ret-paso"' + (pz >= pasos.length ? ' disabled' : '') + '>RET ' + nb + ' · paso ' + Math.min(pz + 1, pasos.length) + ' de ' + pasos.length + ' ▶</button><button type="button" id="ret-reset"' + (pz ? '' : ' disabled') + '>Volver al CALL</button></div>' +
+          (pz ? '<ol class="pasos">' + pasos.slice(0, pz).map(t => '<li>' + t + '</li>').join('') + '</ol>' : '') + '</div>';
       }
       stk.innerHTML = h;
+      const bp = document.getElementById('ret-paso'), br = document.getElementById('ret-reset');
+      if (bp) bp.addEventListener('click', () => { st.paso++; run(); });
+      if (br) br.addEventListener('click', () => { st.paso = 0; run(); });
       exp.textContent = !p1 ? 'La puerta tiene DPL ' + gdpl + ' y quien llama tiene nivel efectivo ' + epl + ': el SO no habilitó esta puerta para ese nivel.'
         : !p2 ? (op === 'jmp' && !c && tdpl < cpl ? 'Un JMP por puerta nunca cambia de nivel: no apila dirección de retorno, así que no habría forma de volver. Para subir hace falta CALL.' : 'Una puerta lleva a código del mismo nivel o más privilegiado, nunca a uno menos privilegiado: para bajar está RET.')
         : op === 'jmp' ? 'JMP por puerta: se usa el punto de entrada fijo de la puerta, pero el CPL no cambia y no se apila nada. WC se ignora.'
@@ -100,7 +115,7 @@
         : 'CALL por puerta dentro del mismo nivel: misma pila, y los parámetros ya están ahí (WC se ignora). Se vuelve con RET ' + 4 * n + '.';
     };
     wc.querySelectorAll('button[data-op]').forEach(b => b.addEventListener('click', () => {
-      st.op = b.dataset.op;
+      st.op = b.dataset.op; st.paso = 0;
       wc.querySelectorAll('button[data-op]').forEach(x => x.classList.toggle('sel', x === b));
       run();
     }));
@@ -112,9 +127,9 @@
   if (we) {
     const lv = document.getElementById('ed-lv'), bar = document.getElementById('ed-bar'), out = document.getElementById('ed-out'), exp = document.getElementById('ed-exp');
     const TOP = 0x10000;
-    const st = { ed: 1, lim: 0xDFFF, sp: 0xF000, msg: '', bad: false };
+    const st = { ed: 1, lim: 0xDFFF, sp: 0xF000, top: 0x10000, msg: '', bad: false };
     const valido = o => st.ed ? o > st.lim && o <= 0xFFFF : o >= 0 && o <= st.lim;
-    const reset = () => { if (st.ed) { st.lim = 0xDFFF; st.sp = 0xF000; } else { st.lim = 0x3FFF; st.sp = 0x3000; } st.msg = ''; st.bad = false; };
+    const reset = () => { if (st.ed) { st.lim = 0xDFFF; st.sp = 0xF000; st.top = TOP; } else { st.lim = 0x3FFF; st.sp = 0x3000; st.top = 0x4000; } st.msg = ''; st.bad = false; };
     const run = () => {
       lv.innerHTML = grupo('ed', 'Segmento', st, [[0, 'convencional (ED = 0)'], [1, 'expand-down (ED = 1)']]) +
         '<div class="g"><button type="button" data-a="push">PUSH × 1024</button><button type="button" data-a="pop">POP × 1024</button><button type="button" data-a="grow">Ampliar 4 KB</button><button type="button" data-a="reset">Reiniciar</button></div>';
@@ -122,13 +137,13 @@
       lv.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', () => accion(b.dataset.a)));
       const pct = o => (100 * o / TOP) + '%';
       const lo = st.ed ? st.lim + 1 : 0, hi = st.ed ? TOP : st.lim + 1;
-      const usadoIni = st.ed ? TOP : st.lim + 1;
+      const usadoIni = st.top; // tope fijo: donde arrancó la pila
       bar.innerHTML = '<div class="ok" style="left:' + pct(lo) + ';width:' + pct(hi - lo) + '"></div>' +
         '<div class="used" style="left:' + pct(st.sp) + ';width:' + pct(Math.max(0, usadoIni - st.sp)) + '"></div>' +
         '<div class="mk t" style="left:' + pct(st.lim + 1) + '"><span>límite ' + hx(st.lim, 4) + '</span></div>' +
         '<div class="mk b" style="left:' + pct(st.sp) + '"><span>SP ' + hx(st.sp, 4) + '</span></div>';
       out.innerHTML = F('Desplazamientos válidos', st.ed ? hx(st.lim + 1, 4) + ' … FFFF' : '0000 … ' + hx(st.lim, 4)) +
-        F('SP', hx(st.sp, 4)) + F('Pila usada', (usadoIni - st.sp) + ' bytes') + (st.msg ? F('Último paso', st.msg, st.bad ? 'no' : 'ok') : '');
+        F('SP', hx(st.sp, 4)) + F('Pila usada', Math.max(0, usadoIni - st.sp) + ' bytes') + (st.msg ? F('Último paso', st.msg, st.bad ? 'no' : 'ok') : '');
       exp.textContent = st.ed
         ? 'Expand-down: el límite marca el borde de abajo. La pila crece hacia el límite, y para darle más lugar alcanza con bajarlo: la base no se mueve y ninguna dirección guardada en la pila cambia. Así funciona el paso 7 de la práctica.'
         : 'Convencional: los desplazamientos válidos van de 0 al límite, y la pila crece hacia el 0. Subir el límite agranda el segmento por arriba, donde la pila no lo necesita. Para crecer hacia abajo habría que mover todo el contenido y cambiaría cada desplazamiento guardado (ESP, EBP, punteros a variables locales).';

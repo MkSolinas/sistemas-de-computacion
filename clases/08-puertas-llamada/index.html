@@ -76,7 +76,7 @@
 <tr><td><code>JMP</code> lejano</td><td>Salta y no guarda nada.</td><td><code>EA</code> + desplazamiento (4 bytes) + selector (2 bytes): <b>7 bytes</b>. O indirecto, con el puntero en memoria.</td></tr>
 <tr><td><code>CALL</code> lejano</td><td>Apila CS y EIP de retorno, y salta.</td><td><code>9A</code> + desplazamiento + selector: también <b>7 bytes</b>. O indirecto.</td></tr>
 <tr><td><code>RET</code> lejano</td><td>Desapila EIP y CS.</td><td><code>CB</code>: <b>1 byte</b>. <code>CA n</code>: 3 bytes, y además descarta <i>n</i> bytes de parámetros.</td></tr>
-<tr><td><code>INT n</code>, excepciones</td><td>Apilan EFLAGS, CS y EIP, y entran por la IDT.</td><td><code>CD n</code>: 2 bytes.</td></tr>
+<tr><td><code>INT n</code>, excepciones</td><td>Entran por la IDT. Apilan EFLAGS, CS y EIP; si cambian de nivel, antes apilan SS y ESP, y algunas excepciones agregan un código de error.</td><td><code>CD n</code>: 2 bytes.</td></tr>
 <tr><td><code>IRET</code></td><td>Desapila EIP, CS y EFLAGS.</td><td><code>CF</code>: 1 byte.</td></tr>
 </table></div>
 <p>El formato del <code>JMP</code> o <code>CALL</code> lejano directo, en el orden en que queda en memoria:</p>
@@ -237,6 +237,35 @@
 <p class="note" id="call-exp"></p>
 </div>
 </article>
+
+<article class="sub" id="ejercicio">
+<h3>Ejercicio guiado: una GDT de ejemplo</h3>
+<p>Un programa corre con <b>CS = 0013h</b> (índice 2, RPL 3), o sea con <b>CPL 3</b>. La GDT tiene estos descriptores:</p>
+<div class="scroll"><table class="t gdt">
+<tr><th>Índice</th><th>Selector</th><th>Descriptor</th><th>DPL</th><th>Detalle</th></tr>
+<tr><td>1</td><td>08h</td><td>Código normal (C = 0): el núcleo</td><td>0</td><td>—</td></tr>
+<tr><td>2</td><td>10h</td><td>Código normal: la aplicación</td><td>3</td><td>—</td></tr>
+<tr><td>3</td><td>18h</td><td>Puerta de llamada (TIPO Ch)</td><td>3</td><td>→ 0008h:00001000h, WC = 2</td></tr>
+<tr><td>4</td><td>20h</td><td>Puerta de llamada</td><td>0</td><td>→ 0008h:00002000h, WC = 0</td></tr>
+<tr><td>5</td><td>28h</td><td>Código ajustable (C = 1): una biblioteca</td><td>0</td><td>—</td></tr>
+<tr><td>6</td><td>30h</td><td>Puerta de llamada</td><td>3</td><td>→ 0010h:00003000h, WC = 1</td></tr>
+</table></div>
+<p>Para cada instrucción, decidí si pasa o da excepción (¿con qué código de error?), con qué CPL queda y si cambia la pila. Probá antes de abrir la respuesta; el <a href="#simulador">simulador</a> te ayuda a verificar.</p>
+<div class="steps one">
+<div class="step"><p class="n">a</p><p><code>call 001Bh:00000000h</code></p></div>
+</div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Pasa. 1Bh es la puerta 3 con RPL 3: máx(3, 3) = 3 ≤ 3. El destino (08h) tiene DPL 0 ≤ 3. Sube a <b>CPL 0</b> en 0008h:00001000h: el desplazamiento 0 de la instrucción se ignora. Cambia a SS0:ESP0 y copia 2 dobles palabras. La rutina tiene que volver con <code>RET 8</code>.</p></details>
+<div class="steps one"><div class="step"><p class="n">b</p><p><code>call 0023h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>#GP(0020h)</b>. 23h es la puerta 4, que tiene DPL 0: máx(3, 3) = 3 &gt; 0. El SO reservó ese servicio para el nivel 0. El código de error es el selector de la puerta, con los dos bits bajos en 0.</p></details>
+<div class="steps one"><div class="step"><p class="n">c</p><p><code>jmp 001Bh:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>#GP(0008h)</b>. La puerta se puede usar (como en a), pero un JMP exige DPL<sub>destino</sub> = CPL y el destino tiene DPL 0. Esta vez el código de error es el selector del <b>código</b>, porque falló la segunda comprobación.</p></details>
+<div class="steps one"><div class="step"><p class="n">d</p><p><code>call 002Bh:00005000h</code> (sin puerta)</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Pasa, pero <b>sigue en CPL 3</b>. 28h es código ajustable con DPL 0 ≤ CPL 3: se puede llamar directo y se ejecuta con el nivel de quien llama. No hay cambio de pila, y el CS cargado queda 002Bh (el procesador pone el CPL en el RPL).</p></details>
+<div class="steps one"><div class="step"><p class="n">e</p><p><code>call 0008h:00001000h</code> (sin puerta)</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>#GP(0008h)</b>. Es el mismo punto de entrada que en a, pero sin puerta: un CALL directo a código normal exige DPL = CPL, y 0 ≠ 3. La puerta es la única entrada.</p></details>
+<div class="steps one"><div class="step"><p class="n">f</p><p><code>call 0033h:00000000h</code></p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Pasa, en el <b>mismo nivel</b>. La puerta 6 (DPL 3) lleva a 10h, código con DPL 3 = CPL. No cambia el CPL ni la pila, y WC se ignora: el parámetro ya está en la pila de quien llama. Se vuelve con <code>RET 4</code>.</p></details>
+</article>
 </section>
 
 <!-- ===================================================== IV -->
@@ -267,7 +296,7 @@
 <div class="txt">
 <p>Cuando un <code>CALL</code> por puerta sube de nivel (por ejemplo del 3 al 0):</p>
 <div class="steps one">
-<div class="step"><p class="n">1</p><p>Lee SS0:ESP0 del TSS y verifica la pila nueva: DPL = nuevo CPL, de datos y escribible. Si no, #TS; si no está presente, #SS.</p></div>
+<div class="step"><p class="n">1</p><p>Lee SS0:ESP0 del TSS y verifica la pila nueva: RPL y DPL del SS nuevo iguales al nuevo CPL, de datos y escribible. Si no, #TS; si no está presente, #SS.</p></div>
 <div class="step"><p class="n">2</p><p>Carga SS:ESP nuevos y apila el <b>SS y ESP viejos</b>.</p></div>
 <div class="step"><p class="n">3</p><p>Copia <b>WC</b> parámetros de la pila vieja a la nueva, en el mismo orden.</p></div>
 <div class="step"><p class="n">4</p><p>Apila el <b>CS y EIP de retorno</b>, y carga CS:EIP desde la puerta.</p></div>
@@ -346,6 +375,7 @@
     ...
     pop   ebp
     retf  4                 <span class="c">; RET lejano: saca el parámetro de las dos pilas</span></pre>
+<p class="note">Aclaración sobre <code>jz</code>: después de <code>ARPL</code> el selector ya quedó seguro, porque su RPL refleja a quien llamó. Saltar a <code>intento_sospechoso</code> no hace falta para la protección: es una decisión del SO, por ejemplo para registrar el intento o devolver un error en lugar de dejar que ocurra #GP.</p>
 <p class="note">Correcciones al código original: (1) usaba desplazamientos de 16 bits (BP+4, BP+6), que corresponden a una puerta de 286; con la puerta de 32 bits que presenta la clase (TIPO Ch) cada valor ocupa 4 bytes: EIP en [EBP+4], CS en [EBP+8], el parámetro en [EBP+12], y se vuelve con <code>RETF 4</code>. (2) <code>ARPL AX, [BP+4]</code> no existe: el <b>origen</b> de ARPL tiene que ser un registro, y el destino puede ser registro o memoria. (3) La consulta de ZF tiene que estar <b>después de ARPL</b> y antes de usar el selector, no después de <code>MOV DS, AX</code>. Además, la figura decía "CPL = 1" para el selector a ajustar: es su <b>RPL</b>; ya está corregido.</p>
 </article>
 
@@ -356,7 +386,7 @@
 <tr><td><code>ARPL</code></td><td>Rebaja el selector recibido al nivel de quien llamó. Es la defensa principal.</td></tr>
 <tr><td><code>VERR</code>, <code>VERW</code>, <code>LAR</code>, <code>LSL</code></td><td>Preguntan, sin provocar excepciones, si un selector se puede leer o escribir con el CPL y RPL actuales, sus derechos y su límite. Sirven para validar antes de usar.</td></tr>
 <tr><td>Segmentos ajustables</td><td>No son una defensa: son una <b>alternativa</b> cuando el servicio no necesita privilegio. Como corren con el CPL de quien llama (<a href="../07-proteccion/index.html#conforming">Clase 07</a>), no tienen privilegio para prestar.</td></tr>
-<tr><td>x86-64 y Linux</td><td>Con segmentos planos, el problema se mudó a los <b>punteros</b>. El núcleo nunca usa directamente un puntero de la aplicación: <code>copy_from_user</code> y <code>copy_to_user</code> revisan que la dirección sea de usuario y atrapan los fallos, y SMAP hace que el procesador lo exija. Lo vas a ver en la <a href="#lab-troya">práctica</a>.</td></tr>
+<tr><td>x86-64 y Linux</td><td>Con segmentos planos, el problema se mudó a los <b>punteros</b>. El núcleo nunca usa directamente un puntero de la aplicación: <code>copy_from_user</code> y <code>copy_to_user</code> revisan por software (<code>access_ok</code>) que la dirección sea de usuario y atrapan los fallos. SMAP agrega una red del procesador: el núcleo no puede tocar páginas de usuario fuera de esas rutinas de copia, ni siquiera por error. Lo vas a ver en la <a href="#lab-troya">práctica</a>.</td></tr>
 </table></div>
 <p class="note">Corrección al original: presentaba los segmentos ajustables como un recurso "para añadir seguridad y evitar este escenario", y les atribuía una "degradación del PL" mientras la puerta está activa. Un segmento ajustable no cambia el CPL: se ejecuta con el nivel de quien llama, se entre o no por una puerta. Por eso no le sirve al caballo de Troya, pero tampoco evita el problema en una rutina que sí necesita privilegio. Lo que se "degrada" es el código del SO, que no puede usar su propio nivel mientras corre como ajustable.</p>
 <div class="side">
@@ -398,7 +428,7 @@
 <div class="side" style="margin-top:14px">
 <div class="txt">
 <p>Para escribir en las tablas, el SO pone en la GDT alias de datos de la propia GDT, de la IDT y de cada LDT. Como están en la GDT, se pueden usar desde cualquier tarea.</p>
-<p class="note">Aclaración: un alias es poderoso y peligroso. El que tenga un alias escribible de la GDT puede crear cualquier descriptor, incluida una puerta a su gusto. Por eso esos alias tienen DPL 0. Hoy la idea sobrevive en la paginación: dos entradas de página que apuntan al mismo marco con permisos distintos, como hacen algunos compiladores JIT que escriben código por una vista y lo ejecutan por otra.</p>
+<p class="note">Aclaración: un alias es poderoso y peligroso. El que tenga un alias escribible de la GDT puede crear cualquier descriptor, incluida una puerta a su gusto. Por eso esos alias tienen DPL 0. Hoy la idea sobrevive en la paginación: dos entradas de página que apuntan al mismo marco con permisos distintos, como el JIT de Android (ART) o la máquina virtual de Dart, que escriben el código generado por una vista escribible y lo ejecutan por otra, ejecutable.</p>
 </div>
 <div class="pic"><img class="fx" src="img/alias-gdt.png" style="max-height:220px" alt="La GDT tiene un descriptor de la LDT y alias de datos de la IDT y de la propia GDT. La LDT, a su vez, tiene un alias de sí misma. Cada alias apunta a la memoria de la tabla correspondiente."></div>
 </div>
@@ -560,7 +590,7 @@ CALL 0020:004013cc (mismo segmento, pero con RPL 0 en el selector):
 <tr><th>Selector</th><th>Por qué falla</th></tr>
 <tr><td>10h, 08h</td><td>Código del núcleo con DPL 0, sin puerta: CPL 3 ≠ DPL 0. Es la regla que obliga a pasar por una puerta.</td></tr>
 <tr><td>2Bh</td><td>Es un segmento de datos: falla el control de <b>tipo</b>. El código de error es el selector con los 2 bits bajos en 0 (28h): en el código de error esos bits no son el RPL, sino banderas (TI está en el bit 2).</td></tr>
-<tr><td>40h</td><td>Un TSS: en modo de 32 bits un salto a un TSS sería un cambio de tarea, pero el DPL es 0 (y en modo largo no existe el cambio de tarea por hardware).</td></tr>
+<tr><td>40h</td><td>Un descriptor de TSS. El CALL sale de código de 64 bits, y en modo largo no existe el cambio de tarea por hardware: un salto a un TSS da #GP siempre, tenga el DPL que tenga. (En modo protegido de 32 bits sería un cambio de tarea, y además fallaría por DPL 0.)</td></tr>
 <tr><td>0</td><td>El selector nulo no se puede cargar en CS.</td></tr>
 <tr><td>F8h</td><td>El índice 31 está más allá del límite de la GDT de Linux.</td></tr>
 </table></div>
@@ -583,7 +613,7 @@ CALL 0020:004013cc (mismo segmento, pero con RPL 0 en el selector):
   CALL 000f:s_info                             SIGSEGV → excepción 13 (#GP), código de error 0xc</pre>
 <ul class="list">
 <li>Los 8 bytes del descriptor se leen igual que en la <a href="../05-memoria-segmentada/index.html">Clase 05</a>: F3h en el byte de acceso es P = 1, DPL = 3, S = 1 y TIPO = 3 (datos, lectura y escritura, accedido). Linux arma el descriptor: el proceso solo pide base, límite y unas banderas.</li>
-<li>No hay manera de pedir una puerta, ni un DPL distinto de 3. Linux incluso rechaza los segmentos de código <b>ajustables</b> presentes, con <code>EINVAL</code>. Así se cumple lo que dice la teoría: solo el SO crea puertas.</li>
+<li>No hay manera de pedir una puerta, ni un DPL distinto de 3. Linux incluso rechaza los segmentos de código <b>ajustables</b> con <code>EINVAL</code>: con la interfaz vieja (<code>modify_ldt(1, …)</code>, la del programa) siempre, y con la nueva (<code>0x11</code>) solo los acepta marcados como no presentes (P = 0), así que nunca se pueden ejecutar. Lo probás en el <a href="#lab-ejercicios">paso 8</a>. Así se cumple lo que dice la teoría: solo el SO crea puertas.</li>
 <li>Saltar a un segmento de datos de la LDT da #GP con código de error 0Ch: índice 1 con TI = 1 (bit 2).</li>
 </ul>
 </article>
@@ -668,6 +698,19 @@ Cargo SS con ese selector, ESP = 0x00010000, y apilo 1024 dobles palabras (4 KB)
 <li>Al volver, el procesador <b>reintenta</b> el mismo <code>PUSH</code>, que ahora entra. Tres ampliaciones después, los 4 KB están apilados y el programa nunca se enteró.</li>
 </ul>
 <p class="note">Aclaración: el código de error de estos #SS es 0, porque son desbordamientos comunes, no una pila ausente ni un cambio de nivel. Es el procedimiento de la diapositiva original, funcionando de verdad.</p>
+</article>
+
+<article class="sub" id="lab-ejercicios">
+<h3>Paso 8 · Ahora vos: modificá y predecí</h3>
+<p>Cada ejercicio cambia una o dos líneas de <code>puertas.c</code>. Antes de compilar, escribí qué esperás ver: excepción, código de error, cantidad de ampliaciones. Después corré y compará. Las respuestas son de corridas reales.</p>
+<div class="steps one"><div class="step"><p class="n">1</p><p>En <code>modo_alias</code>, achicá el alias R/W: <code>ldt_poner(1, b, 0x7FF, 0, 0, 0)</code>. En el último acceso, escribí en <code>v_off = 0x800</code> en lugar de <code>0x1000</code>. ¿Qué pasa con ese acceso? ¿Y con la escritura del código en GS:0?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>La escritura en GS:0 sigue funcionando (0 ≤ 7FFh). El acceso a GS:800h da <b>#GP con código 0</b>: pasa el límite del alias, aunque la página tiene 4 KB y el descriptor de solo lectura (con límite FFFh) sí llegaría. Cada descriptor tiene su propio límite, aunque cubran la misma memoria.</p></details>
+<div class="steps one"><div class="step"><p class="n">2</p><p>En <code>agrandar</code>, ampliá de a 256 bytes: <code>limite_pila -= 256;</code>. ¿Cuántas excepciones #SS hay para apilar los mismos 4 KB?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>12</b>. La pila arranca con 1 KB válido y hacen falta 3 KB más: 3072 / 256 = 12. El ESP final y el límite final son los mismos (F000h y EFFFh): solo cambia cuántas veces interviene el "SO". Es el compromiso real del crecimiento a demanda: ampliar de a poco ahorra memoria, pero cuesta más excepciones.</p></details>
+<div class="steps one"><div class="step"><p class="n">3</p><p>En <code>modo_alias</code>, hacé legible el descriptor de código: <code>ldt_poner(3, b, 0xFFF, 2, 0, 0)</code> (el quinto argumento es <code>read_exec_only</code>). ¿Qué pasa ahora al cargar GS con 001Fh?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>Funciona</b>: el programa imprime "se ejecutó (no debería)", porque el texto asume el descriptor original. Un segmento de código con R = 1 se puede cargar en un registro de datos y leer, pero nunca escribir. Con R = 0 era solo ejecutable y daba #GP(1Ch).</p></details>
+<div class="steps one"><div class="step"><p class="n">4</p><p>En <code>modo_ldt</code>, pedí el código ajustable con la interfaz nueva y no presente: <code>d.seg_not_present = 1;</code> y <code>syscall(SYS_modify_ldt, 0x11, &amp;d, sizeof d)</code>. Si lo acepta, llamalo con <code>llamar(SEL_LDT(2), s_info, "…")</code>. ¿Qué devuelve <code>modify_ldt</code>? ¿Qué excepción da el CALL, y con qué código?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><code>modify_ldt</code> devuelve <b>0</b>: con la interfaz nueva, Linux acepta un código ajustable solo si está marcado como no presente. El CALL da <b>#NP con código 14h</b> (excepción 11; Linux manda <code>SIGBUS</code>): índice 2 de la LDT (2 × 8 + 4 = 14h). Así Linux conserva la compatibilidad sin dejar ejecutar nunca un segmento ajustable.</p></details>
 </article>
 </section>
 
