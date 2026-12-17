@@ -1,0 +1,95 @@
+/* Componentes propios de la clase 10 (artículo) */
+.fx{display:block;width:100%;object-fit:contain;height:auto;margin:0 auto;border:0;background:transparent}
+.side{display:flex;flex-wrap:wrap;gap:28px;align-items:center;margin:0 0 12px}
+.side>.txt{flex:1 1 320px}
+.side>.pic{flex:1.3 1 360px}
+.side>.pic.narrow{flex:0 1 300px}
+.steps.one{grid-template-columns:1fr}
+table.tc td,table.tc th{text-align:center}
+.calc{display:block;margin:12px 0 16px}
+.calc .eq{display:inline-block}
+.grid2.g4{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+@media (min-width:900px){.grid2.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Formatos por campos: instrucción y descriptor de puerta */
+.bits{display:grid;border:2px solid var(--ink);font-family:'JetBrains Mono',monospace;margin:6px 0 4px}
+.bits>span{text-align:center;padding:8px 2px;font-weight:700;font-size:13px;border-right:1px solid var(--ink);min-width:0;overflow:hidden}
+.bits>span:last-child{border-right:0}
+.bits small{display:block;font-size:10px;font-weight:400;color:var(--mute)}
+.bits .k{background:#B9D7F0}.bits .p{background:#F2F23A}.bits .g{background:var(--green)}.bits .z{background:#EEE;color:var(--mute)}
+.bits.ins{grid-template-columns:1fr 4fr 2fr;max-width:520px}
+.bits.gate{grid-template-columns:16fr 1fr 2fr 1fr 4fr 3fr 5fr}
+.bits.gate2{grid-template-columns:16fr 16fr}
+.bitlbl{display:flex;justify-content:space-between;font:11px 'JetBrains Mono',monospace;color:var(--mute);margin:8px 0 0}
+/* Widgets */
+.widget button.sel{background:var(--yellow)}
+.lv{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 14px}
+.lv .g{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lv .g .k{font:12px 'Silkscreen',monospace;color:var(--dgreen);min-width:6.5em}
+.lv .g button{min-width:2.2em;padding:4px 8px;box-shadow:2px 2px 0 var(--ink)}
+.lv .g button.on{background:var(--yellow)}
+.lv .g input{width:7.5em}
+.lv .g input[type=range]{width:220px;min-height:0;padding:0;border:0;background:none}
+.verdict{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+.verdict .f{border:2px solid var(--ink);background:var(--card);padding:8px 12px;flex:1 1 150px}
+.verdict .f .k{font:12px 'Silkscreen',monospace;color:var(--dgreen);margin:0 0 4px}
+.verdict .f .v{font:700 17px 'JetBrains Mono',monospace;color:var(--ink);margin:0;word-break:break-word}
+.verdict .f.ok{background:var(--green)}
+.verdict .f.no{background:#F2B8A8}
+.pilas{display:flex;flex-wrap:wrap;gap:18px;margin:4px 0 10px}
+.pilas>div{flex:1 1 240px;min-width:0}
+.pilas .tt{font:12px 'Silkscreen',monospace;color:var(--dgreen);margin:0 0 6px}
+.stack .cell.nw{background:#FFF7C2}
+/* Barra de desplazamientos de un segmento de pila */
+.segbar{position:relative;height:56px;border:2px solid var(--ink);background:#F2B8A8;margin:24px 0 30px}
+.segbar .ok{position:absolute;top:0;bottom:0;background:var(--green)}
+.segbar .used{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#4C7A22 0 6px,#93C572 6px 12px)}
+.segbar .mk{position:absolute;top:-22px;bottom:-22px;width:2px;background:var(--ink)}
+.segbar .mk span{position:absolute;white-space:nowrap;font:11px 'JetBrains Mono',monospace;transform:translateX(-50%);left:1px}
+.segbar .mk.t span{top:0}.segbar .mk.b span{bottom:0}
+.segaxis{display:flex;justify-content:space-between;font:11px 'JetBrains Mono',monospace;color:var(--mute);margin:-24px 0 12px}
+.dl{display:inline-block;font:700 15px 'JetBrains Mono',monospace;background:var(--green);color:var(--ink)!important;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px 16px;text-decoration:none}
+.dl:hover{background:var(--yellow)}
+svg.edfig{width:100%;height:auto;max-width:620px;display:block;margin:0 auto}
+@media (max-width:600px){.bits>span{font-size:9px}.bits small{font-size:7px}}
+ol.pasos{margin:10px 0 0;padding-left:22px;font:14px/1.55 'JetBrains Mono',monospace;color:var(--ink)}
+ol.pasos li{margin:0 0 4px}
+ol.pasos li:last-child{background:#FFF7C2}
+/* Ejercicio guiado */
+table.gdt td,table.gdt th{text-align:center}
+details.sol{border:2px solid var(--ink);background:var(--card);padding:10px 14px;margin:10px 0 20px}
+details.sol summary{cursor:pointer;font:700 15px 'JetBrains Mono',monospace;color:var(--dgreen)}
+details.sol[open] summary{margin-bottom:10px}
+/* Clase 10 */
+.dl{display:inline-block;font:700 15px 'JetBrains Mono',monospace;background:var(--green);color:var(--ink)!important;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px 16px;text-decoration:none}
+table.cmp td,table.cmp th{text-align:center}
+table.cmp td:first-child{text-align:left}
+table.vec td:nth-child(1),table.vec td:nth-child(2),table.vec td:nth-child(4),table.vec td:nth-child(5){text-align:center;white-space:nowrap}
+table.vec tr.res td{color:var(--mute)}
+.cl-f{background:#B9D7F0}.cl-t{background:#CFE6BC}.cl-a{background:#F2B8A8}.cl-i{background:#F2F2A8}
+/* Registros del 8259 */
+.picregs{display:grid;grid-template-columns:auto repeat(8,minmax(0,1fr));gap:4px;align-items:stretch;font-family:'JetBrains Mono',monospace;margin:0 0 14px;max-width:680px}
+.picregs .rn{font:12px 'Silkscreen',monospace;color:var(--dgreen);display:flex;align-items:center;padding-right:8px}
+.picregs .hd{text-align:center;font-size:11px;color:var(--mute)}
+.widget .picregs button.pb{min-height:0;min-width:0;padding:6px 0 4px;font:700 17px 'JetBrains Mono',monospace;background:var(--card);box-shadow:2px 2px 0 var(--ink)}
+.widget .picregs button.pb.uno{background:var(--yellow)}
+.widget .picregs button.pb.msk{background:#F2B8A8}
+.picregs span.pb{display:block;text-align:center;border:2px solid var(--ink);padding:6px 0 4px;font:700 17px 'JetBrains Mono',monospace;background:var(--card)}
+.picregs span.pb.uno{background:var(--green)}
+.picregs .st{font-size:10px;text-align:center;line-height:1.25;color:var(--mute);padding-top:2px}
+.picregs .st.ok{color:var(--dgreen);font-weight:700}
+.picregs .st.blk{color:#B5651D}
+.prio{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:13px 'JetBrains Mono',monospace;margin:0 0 12px}
+.prio span{border:2px solid var(--ink);padding:2px 7px;background:var(--card)}
+.prio span.hi{background:var(--green);font-weight:700}
+.prio span.lo{background:#EEE;color:var(--mute)}
+.wlog{font:13px/1.5 'JetBrains Mono',monospace;background:var(--ink);color:#CFE6BC;padding:10px 12px;max-height:190px;overflow:auto;margin:0;white-space:pre-wrap}
+.wlog b{color:var(--yellow);font-weight:700}
+.picbtns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.picbtns select{font:15px 'JetBrains Mono',monospace;border:2px solid var(--ink);min-height:44px;background:var(--card);padding:0 6px}
+.stack .cell.err{background:#F2B8A8}
+.stack .cell.new{background:#FFF7C2}
+.bits.tg{grid-template-columns:16fr 1fr 2fr 5fr 3fr 5fr}
+.bits.ig{grid-template-columns:16fr 1fr 2fr 5fr 3fr 5fr}
+.bits.ec{grid-template-columns:16fr 13fr 1fr 1fr 1fr}
+.bits.pf{grid-template-columns:16fr 9fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr}
+@media (max-width:600px){.picregs button.pb,.picregs span.pb{font-size:13px}}

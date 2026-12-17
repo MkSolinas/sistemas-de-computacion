@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 10 · Interrupciones y excepciones</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 10 · Autoevaluación</p>
+    <h1>Interrupciones y excepciones</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "Un manejador de #PF trae la página del disco y vuelve con IRET. ¿Dónde sigue el programa?", "o": ["En la misma instrucción que falló, que se repite", "En la instrucción siguiente a la que falló", "En la rutina del SO", "Donde diga CR2"], "a": 0, "e": "El fallo de página es una falta: el EIP apilado es el de la instrucción que falló, así que se repite y ahora funciona. Es lo que hace posible la memoria virtual."},
+ {"q": "En modo real, el vector 9 está en…", "o": ["0000:0009", "0000:0048", "0000:0090", "0000:0024"], "a": 3, "e": "Cada vector ocupa 4 bytes (IP y CS): 9 × 4 = 36 = 24h. En la IDT del modo protegido estaría en la base + 48h (8 × 9)."},
+ {"q": "¿Quién da el número de vector de una interrupción de hardware que llega por el 8259?", "o": ["El periférico que pidió", "El 8259: la base programada en ICW2 más el número de línea", "El procesador, según la línea INTR", "El BIOS, en cada interrupción"], "a": 1, "e": "El periférico solo activa su IRQ. En el segundo INTA, el 8259 pone en el bus base + línea: el teclado (IRQ 1) es 09h con el BIOS y 31h en el Linux actual."},
+ {"q": "Un 8259 en el modo anidado completo tiene ISR = 08h (IR3 en servicio). ¿Qué pedidos pueden activar INT?", "o": ["Solo IR0, IR1 e IR2", "Todos menos IR3", "Solo IR4 a IR7", "Ninguno hasta el EOI"], "a": 0, "e": "Un bit del ISR bloquea las líneas de igual y menor prioridad. Las de mayor prioridad (IR0 a IR2) pasan, aunque la CPU las acepta solo si IF = 1."},
+ {"q": "Una rutina de la IRQ 12 (en el esclavo de un PC/AT) termina. ¿Qué EOI tiene que mandar?", "o": ["Uno al maestro", "Uno al esclavo", "Uno al esclavo y otro al maestro", "Ninguno: IRET lo hace solo"], "a": 2, "e": "El pedido quedó marcado en el ISR de los dos: en el bit 4 del esclavo y en el bit 2 (cascada) del maestro."},
+ {"q": "¿Qué diferencia hay entre una puerta de interrupción y una de trampa?", "o": ["La de trampa pone IF = 1", "La de trampa conmuta de tarea", "La de interrupción no pone TF en 0", "La de interrupción pone IF = 0; la de trampa no cambia IF"], "a": 3, "e": "Difieren en un bit del TIPO (Eh y Fh). Las dos ponen TF = NT = 0; solo la de interrupción pone IF = 0. La de trampa deja IF como estaba."},
+ {"q": "Un programa con CPL 3 ejecuta INT 0Eh, y la puerta de ese vector tiene DPL 0. ¿Qué pasa?", "o": ["#GP con código de error 72h", "Entra al manejador del fallo de página", "#PF con código 0", "Se ignora"], "a": 0, "e": "Para INT n, el procesador exige CPL ≤ DPL de la puerta. Falla: #GP con el código 0Eh × 8 + 2 = 72h (IDT = 1). Así un programa no puede fingir una excepción."},
+ {"q": "¿Cuál de estas excepciones apila un código de error?", "o": ["#DE, división por cero", "#BP, punto de ruptura", "#GP, protección general", "#UD, código inválido"], "a": 2, "e": "Apilan código #DF, #TS, #NP, #SS, #GP, #PF, #AC y #CP. Ni la división por cero, ni el desbordamiento, ni ninguna INT n."},
+ {"q": "Una interrupción entra por una puerta de interrupción, de CPL 3 al nivel 0. ¿Qué queda en la pila del nivel 0, de arriba hacia abajo?", "o": ["EIP, CS, EFLAGS", "SS, ESP, EFLAGS, CS, EIP", "EFLAGS, CS, EIP, SS, ESP", "CS, EIP, EFLAGS"], "a": 1, "e": "Con cambio de nivel, el procesador toma SS0:ESP0 del TSS y apila primero la pila vieja (SS y ESP) y después EFLAGS, CS y EIP. El código de error, si lo hay, va al final."},
+ {"q": "En un PC actual con Linux, /proc/interrupts muestra la placa de red como PCI-MSI-X. ¿Qué quiere decir?", "o": ["Que entra por la IRQ 2 del 8259 maestro", "Que comparte una línea PIRQ con otros dispositivos", "Que pide la interrupción escribiendo un mensaje en memoria que va directo al APIC local", "Que usa sondeo"], "a": 2, "e": "Con MSI, el dispositivo escribe en una dirección especial (FEExxxxxh) con el vector en el dato. No usa patitas ni el IO-APIC, y no comparte líneas."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

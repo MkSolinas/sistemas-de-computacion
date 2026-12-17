@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 10 · Interrupciones y excepciones · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas de la clase sobre interrupciones y excepciones del Pentium y x86-64: interrupciones de hardware y de software, excepciones (faltas, trampas y abortos), la tabla de vectores del modo real, el controlador 8259 (IRR, IMR, ISR, INTA, EOI, ICW y OCW, cascada y modos de prioridad), IO-APIC, APIC local y MSI, la IDT, las puertas de tarea, de interrupción y de trampa, la pila de la interrupción, el código de error, la prioridad entre eventos simultáneos y práctica en Linux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.side{display:flex;gap:56px;align-items:center}
+.desc{display:grid;grid-template-columns:8fr 1fr 1.4fr 1fr 1.4fr 4fr 1fr 2fr 1fr 4fr 8fr;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 28px}
+.desc>span{text-align:center;padding:14px 2px;font-weight:700;font-size:24px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.desc>span:last-child{border-right:0}
+.desc small{display:block;font-size:16px;font-weight:400;color:#5A665A}
+.desc .b{background:#E4ECD9;color:#5A665A}.desc .z{background:#EEE}.desc .k{background:#B9D7F0}.desc .k.p{background:#F2F23A}
+.widget .ctrl{flex-wrap:wrap;align-items:center}
+.widget button.sel{background:#F2F23A}
+.lv{display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 20px}
+.lv .g{display:flex;align-items:center;gap:10px}
+.lv .g .k{font:18px 'Silkscreen',monospace;color:#4C7A22}
+.lv .g button{font-size:24px;padding:6px 14px;box-shadow:3px 3px 0 #0F1A0F}
+.lv .g button.on{background:#F2F23A}
+.verdict{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 16px}
+.verdict .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px;flex:1 1 200px}
+.verdict .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.verdict .f .v{font:700 26px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.verdict .f.ok{background:#93C572}.verdict .f.no{background:#F2B8A8}
+table.ins td{font-size:20px;padding:6px 14px}
+table.ins td:first-child,table.ins td:nth-child(2){white-space:nowrap;font-family:'JetBrains Mono',monospace;font-weight:700}
+table.ins tr.ok td:nth-child(2){background:#CFE6BC}
+table.ins tr.no td:nth-child(2){background:#F2B8A8}
+table.ins tr.ig td:nth-child(2){background:#F2F2A8}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px;align-self:flex-start}
+.bits{display:grid;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 10px}
+.bits>span{text-align:center;padding:12px 2px;font-weight:700;font-size:22px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.bits>span:last-child{border-right:0}
+.bits small{display:block;font-size:15px;font-weight:400;color:#5A665A}
+.bits .k{background:#B9D7F0}.bits .p{background:#F2F23A}.bits .g{background:#93C572}.bits .z{background:#EEE;color:#5A665A}
+.bits.ins{grid-template-columns:1fr 4fr 2fr;max-width:900px}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 3fr 5fr}
+.bits.gate2{grid-template-columns:16fr 16fr}
+.bitlbl{display:flex;justify-content:space-between;font:16px 'JetBrains Mono',monospace;color:#5A665A;margin:10px 0 0}
+.lv .g input{font-size:24px;width:7em}
+.pilas{display:flex;gap:28px;margin:4px 0 12px}.pilas>div{flex:1;min-width:0}
+.pilas .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.stack .cell.nw{background:#FFF7C2}
+.segbar{position:relative;height:80px;border:3px solid #0F1A0F;background:#F2B8A8;margin:36px 0 44px}
+.segbar .ok{position:absolute;top:0;bottom:0;background:#93C572}
+.segbar .used{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#4C7A22 0 8px,#93C572 8px 16px)}
+.segbar .mk{position:absolute;top:-32px;bottom:-32px;width:3px;background:#0F1A0F}
+.segbar .mk span{position:absolute;white-space:nowrap;font:18px 'JetBrains Mono',monospace;transform:translateX(-50%);left:1px}
+.segbar .mk.t span{top:0}.segbar .mk.b span{bottom:0}
+.segaxis{display:flex;justify-content:space-between;font:18px 'JetBrains Mono',monospace;color:#5A665A;margin:-36px 0 18px}
+svg.edfig{width:100%;height:auto;display:block}
+.bib .card{flex:none}
+.wcols{display:flex;gap:28px;align-items:flex-start}.wcols .wc1{flex:1.15 1 0;min-width:0}.wcols .wc2{flex:1 1 0;min-width:0}
+.wcols .pilas{flex-direction:column;gap:14px}
+.wcols .verdict .f{flex:1 1 160px}
+ol.pasos{margin:12px 0 0;padding-left:30px;font:20px/1.45 'JetBrains Mono',monospace;color:#0F1A0F}
+ol.pasos li:last-child{background:#FFF7C2}
+.stack .cell.free .val{color:#AAB5AA}
+.bits.dtss{grid-template-columns:8fr 1fr 2fr 1fr 4fr 1fr 2fr 1fr 4fr 8fr}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 8fr}
+.cfg{border:3px dashed #0F1A0F;padding:10px 16px;margin:0 0 14px;background:#FCFCF7}
+.cfg summary{cursor:pointer;font:700 20px 'JetBrains Mono',monospace;color:#4C7A22}
+.cfg .lv{gap:8px 28px}.cfg .lv .g button{font-size:20px;padding:2px 10px}.cfg .lv .g .k{font-size:15px}
+table.sw td,table.sw th{font-size:20px;padding:6px 10px;text-align:center}
+table.sw tr.run td{background:#93C572}
+table.sw td.b1{color:#B5651D}
+ol.pasos li.mal,ol.pasos li.mal:last-child{background:#F2B8A8}
+.wsw .lv .g button{font-size:19px;padding:4px 10px}
+.wsw .verdict .f .v{font-size:21px}
+.wsw ol.pasos{font-size:17px;max-height:400px;overflow:auto}
+.iomap{display:flex;flex-wrap:wrap;gap:28px;margin:4px 0 16px}
+.iobyte .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.iobyte.fl .tt{color:#B5651D}
+.iobits{display:flex;gap:6px}
+.widget .iobits button.iob{min-width:2.4em;padding:6px 6px 4px;font:700 24px 'JetBrains Mono',monospace;background:#FCFCF7;box-shadow:3px 3px 0 #0F1A0F;border:3px solid #0F1A0F}
+.widget .iobits button.iob.uno{background:#F2B8A8}
+.widget .iobits button.iob.sel{outline:4px solid #0F1A0F;outline-offset:2px;background:#F2F23A}
+.widget .iobits button.iob.sel.uno{background:#E86F4F;color:#fff}
+.iobits button small{display:block;font-size:13px;font-weight:400}
+table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:left}
+.lv .g input{font-size:22px;width:6em}
+.picregs{display:grid;grid-template-columns:auto repeat(8,minmax(0,1fr));gap:6px;font-family:'JetBrains Mono',monospace;margin:0 0 14px}
+.picregs .rn{font:18px 'Silkscreen',monospace;color:#4C7A22;display:flex;align-items:center;padding-right:10px}
+.picregs .hd{text-align:center;font-size:17px;color:#5A665A}
+.widget .picregs button.pb{padding:6px 0 4px;font:700 26px 'JetBrains Mono',monospace;background:#FCFCF7;box-shadow:3px 3px 0 #0F1A0F}
+.widget .picregs button.pb.uno{background:#F2F23A}.widget .picregs button.pb.msk{background:#F2B8A8}
+.picregs span.pb{display:block;text-align:center;border:3px solid #0F1A0F;padding:6px 0 4px;font:700 26px 'JetBrains Mono',monospace;background:#FCFCF7}
+.picregs span.pb.uno{background:#93C572}
+.picregs .st{font-size:15px;text-align:center;line-height:1.2;color:#5A665A}.picregs .st.ok{color:#4C7A22;font-weight:700}.picregs .st.blk{color:#B5651D}
+.prio{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:20px 'JetBrains Mono',monospace;margin:0 0 14px}
+.prio span{border:3px solid #0F1A0F;padding:2px 10px;background:#FCFCF7}.prio span.hi{background:#93C572;font-weight:700}.prio span.lo{background:#EEE;color:#5A665A}
+.wlog{font:18px/1.45 'JetBrains Mono',monospace;background:#0F1A0F;color:#CFE6BC;padding:12px 16px;max-height:250px;overflow:auto;margin:0;white-space:pre-wrap}
+.wlog b{color:#F2F23A}
+.picbtns{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+.picbtns select{font:24px 'JetBrains Mono',monospace;border:3px solid #0F1A0F;background:#FCFCF7;padding:8px}
+.wpic .lv .g button{font-size:20px;padding:4px 10px}.wpic .picbtns button{font-size:20px;padding:8px 12px}
+.wpic .verdict .f .v{font-size:21px}
+.stack .cell.err{background:#F2B8A8}.stack .cell.new{background:#FFF7C2}
+.widi .lv .g button{font-size:19px;padding:4px 10px}.widi .verdict .f .v{font-size:20px}.widi ol.pasos{font-size:18px}
+.widi .stack{font-size:20px}.widi .stack .cell{min-height:44px;grid-template-columns:90px minmax(0,1fr) 170px}
+.bits.tg{grid-template-columns:16fr 1.6fr 2fr 5fr 3fr 5fr}
+.bits.ec{grid-template-columns:16fr 13fr 1.4fr 1.4fr 1.4fr}
+.bits.pf{grid-template-columns:16fr 9fr 1.3fr 1.3fr 1.3fr 1.3fr 1.3fr 1.3fr 1.3fr}
+.cl-f{background:#B9D7F0}.cl-t{background:#CFE6BC}.cl-a{background:#F2B8A8}.cl-i{background:#F2F2A8}
+table.vec td{font-size:19px;padding:4px 10px}table.vec th{font-size:19px}
+</style>
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer la clase como artículo">Artículo</a>
+  <span class="vtitle">Clase 10 · Interrupciones y excepciones</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 63</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat clase_10_interrupciones.md</p>
+<p class="eyebrow">Sistemas de Computación · Clase 10</p>
+<h1 style="margin-top:24px">Interrupciones y <span class="hl">excepciones</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>01 / 63</p></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Objetivos de la clase</p>
+<h2>Objetivos de la clase</h2>
+<div class="fitbox">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Distinguir interrupciones de hardware, de software y <b>excepciones</b>: faltas, trampas, abortos.</p></div>
+<div class="step"><p class="n">2</p><p>Encontrar una rutina en la <b>tabla del modo real</b> y en la <b>IDT</b>.</p></div>
+<div class="step"><p class="n">3</p><p>Seguir un pedido por el <b>8259</b>: IRR, IMR, ISR, INTA, EOI, prioridades.</p></div>
+<div class="step"><p class="n">4</p><p>Entrar por una <b>puerta</b> de interrupción, trampa o tarea: pila y banderas.</p></div>
+<div class="step"><p class="n">5</p><p>Leer un <b>código de error</b> y verlo todo en Linux.</p></div>
+</div>
+<p class="note">Usa las Clases 07 (privilegios), 08 (puertas y pilas) y 09 (TSS, NT, IRET).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 63</p></div>
+</section>
+<section id="parte-intro" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>Interrupciones y excepciones</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Algo pasa afuera o adentro del procesador, y el flujo del programa se desvía.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 63</p></div>
+</section>
+<section id="s-tipos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Interrupciones y excepciones</p>
+<h2>Cuatro orígenes</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Tipo</th><th>La provoca</th><th>Sincrónica</th><th>Ejemplo</th></tr>
+<tr><td>Hardware enmascarable</td><td>Un dispositivo, por <b>INTR</b></td><td><b>No</b></td><td>Teclado, temporizador, red</td></tr>
+<tr><td>NMI</td><td>Error grave, por la patita <b>NMI</b></td><td>No</td><td>Paridad de memoria, <i>watchdog</i></td></tr>
+<tr><td>Software</td><td><code>INT n</code>, <code>INT3</code>, <code>INTO</code></td><td><b>Sí</b></td><td><code>INT 10h</code>, <code>INT 80h</code></td></tr>
+<tr><td>Excepción</td><td>El procesador, al ejecutar</td><td><b>Sí</b></td><td>División por cero, fallo de página</td></tr>
+</table></div>
+<p>256 <b>vectores</b>; cada entrada de la tabla dice dónde está la rutina.</p>
+<p class="note">Corrección: no "son todas asíncronas". Solo las de hardware lo son.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 63</p></div>
+</section>
+<section id="s-clases">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Interrupciones y excepciones</p>
+<h2>Faltas, trampas y abortos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Clase</th><th>EIP apilado</th><th>¿Se sigue?</th><th>Ejemplos</th></tr>
+<tr><td class="cl-f"><b>Falta</b></td><td>La <b>misma</b> instrucción</td><td>Sí: se <b>repite</b> si la rutina corrige la causa</td><td>#PF, #GP, #DE, #UD</td></tr>
+<tr><td class="cl-t"><b>Trampa</b></td><td>La <b>siguiente</b></td><td>Sí, sin repetir</td><td>#BP, #OF, paso a paso</td></tr>
+<tr><td class="cl-a"><b>Aborto</b></td><td>No confiable</td><td>No</td><td>#DF, #MC</td></tr>
+</table></div>
+<p>Que #PF sea una falta hace posible la memoria virtual.</p>
+<p class="note">Aclaración: "internas" y "reservadas", del original, no es la clasificación de Intel.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 63</p></div>
+</section>
+<section id="s-vector">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Interrupciones y excepciones</p>
+<h2>¿De dónde sale el vector?</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Origen</th><th>El vector lo da…</th></tr>
+<tr><td>Excepción</td><td>El procesador: fijo (#DE = 0, #PF = 14)</td></tr>
+<tr><td><code>INT n</code></td><td>El operando</td></tr>
+<tr><td>Hardware</td><td>El <b>controlador</b>: base programada + línea. Con MSI, el mensaje.</td></tr>
+<tr><td>NMI</td><td>Fijo: 2</td></tr>
+</table></div>
+<p class="note">Corrección: no lo envía "el periférico". El teclado es el 09h con el BIOS y el 31h en Linux.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 63</p></div>
+</section>
+<section id="s-proceso">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Interrupciones y excepciones</p>
+<h2>El proceso, en orden</h2>
+<div class="fitbox">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Detectar el evento y obtener el <b>vector</b> (por prioridad, si hay varios).</p></div>
+<div class="step"><p class="n">2</p><p><b>Consultar la IDT</b>: base + 8 × vector.</p></div>
+<div class="step"><p class="n">3</p><p><b>Verificar privilegios</b> con esa puerta (solo <code>INT n</code>).</p></div>
+<div class="step"><p class="n">4</p><p>Cambiar de pila si hace falta; apilar <b>EFLAGS, CS, EIP</b> [y el error].</p></div>
+<div class="step"><p class="n">5</p><p>TF = NT = 0 (IF = 0 si es de interrupción) y saltar. <code>IRET</code> vuelve.</p></div>
+</div>
+<p class="note">Corrección: la IDT se consulta <b>antes</b> de verificar y apilar: el DPL y el destino están en la puerta.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 63</p></div>
+</section>
+<section id="parte-real" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>Modo real: la tabla de vectores</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">256 direcciones de 4 bytes en el primer kilobyte.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 63</p></div>
+</section>
+<section id="s-ivt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>Un vector: desplazamiento y segmento</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>Cada entrada: <b>IP</b> y después <b>CS</b>, en <i>little endian</i>.</p><p>Vector 0 en 0000:0000 → <b>F032:8A50</b>.</p><p>Física: F032h × 16 + 8A50h = <b>F8D70h</b>.</p><p><b>¿Cuánto ocupa?</b> 256 × 4 = <b>1 KB</b>, de 00000h a 003FFh.</p></div><div style="flex:5 1 0"><img class="fx" src="img/ivt-int0.png" style="max-height:420px" alt="El vector de la INT 0 en la memoria: bytes 50 8A de desplazamiento y 32 F0 de segmento, F032:8A50."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 63</p></div>
+</section>
+<section id="s-tabla">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>La tabla del 8086</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:6 1 0"><div class="scroll"><table class="t">
+<tr><th>Vector</th><th>Uso</th></tr><tr><td>0</td><td>Error de división</td></tr><tr><td>1</td><td>Paso a paso (TF = 1)</td></tr><tr><td>2</td><td>NMI</td></tr><tr><td>3</td><td><code>INT3</code> (un byte)</td></tr><tr><td>4</td><td><code>INTO</code> si OF = 1</td></tr><tr><td>5–31</td><td>Reservados por Intel</td></tr><tr><td>32–255</td><td>Libres</td></tr></table></div>
+<p class="note">IBM no respetó la reserva: IRQ 0–7 en 08h–0Fh. En modo protegido, 0Dh es #GP y también la IRQ 5: hay que reprogramar el 8259.</p></div><div style="flex:2 1 0"><img class="fx" src="img/tabla-vectores.png" style="max-height:620px" alt="Tabla de vectores, de INT 0 a INT 255."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 63</p></div>
+</section>
+<section id="s-ivt-acc">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>El acceso en modo real</h2>
+<div class="fitbox">
+<img class="fx" src="img/ivt-modo-real.png" style="max-height:440px" alt="IDTR, la tabla de la entrada 0 a la 255 con CS e IP, y el cálculo CS × 16 + IP de 20 bits."><p>Tras el RESET, el <b>procesador</b> carga IDTR = base 0, límite 3FFh. Entrada n en base + 4 × n.</p>
+<p class="note">Corrección: no lo carga el software. Y con <code>LIDT</code> la tabla se puede mover también en modo real.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 63</p></div>
+</section>
+<section id="s-ivt-w">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>Probalo: buscá la rutina</h2>
+<div class="fitbox">
+<div class="widget" id="w-ivt"><div class="lv" id="ivt-lv"></div><div class="verdict" id="ivt-out"></div><p class="note" id="ivt-exp" style="font-size:22px"></p></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 63</p></div>
+</section>
+<section id="s-comunes">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Modo real</p>
+<h2>Vectores comunes a los dos modos</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><img class="fx" src="img/vectores-comunes.png" style="max-height:520px" alt="Vectores comunes entre el modo real y el protegido."></div><div style="flex:4 1 0"><p>Mismos 256 vectores; menos <b>excepciones</b>: sin descriptores ni paginación no hay #TS, #NP, #PF.</p><p class="note">Corrección: no "menos vectores". Y "puno de parada" es punto de ruptura.</p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 63</p></div>
+</section>
+<section id="parte-hw" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>Interrupciones de hardware: el 8259</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una sola patita INTR, muchos dispositivos, y un chip que pone orden.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 63</p></div>
+</section>
+<section id="s-pines">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>Tres patitas, muchos dispositivos</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><div class="scroll"><table class="t"><tr><th>Patita</th><th>Para qué</th></tr>
+<tr><td><b>INTR</b></td><td>Entrada; se atiende si IF = 1</td></tr><tr><td><b>NMI</b></td><td>Entrada; vector 2; IF no la frena</td></tr><tr><td><b>INTA#</b></td><td>Salida: reconoce y pide el vector</td></tr></table></div>
+<p>¿Cómo sabe la CPU quién pidió?</p></div><div style="flex:5 1 0"><img class="fx" src="img/int-sin-pic.png" style="max-height:420px" alt="Varios dispositivos y un signo de pregunta antes de la entrada INTR de la CPU."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 63</p></div>
+</section>
+<section id="s-pic">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>El PIC 8259 y la cascada</h2>
+<div class="fitbox">
+<img class="fx" src="img/int-pic.png" style="max-height:220px;margin-bottom:22px" alt="Un 8259 con IRQ0 a IRQ7 conectado a la CPU por INTR."><img class="fx" src="img/int-cascada.png" style="max-height:260px" alt="Esclavo en la IRQ2 del maestro."><p>PC/XT: un 8259. PC/AT: maestro + esclavo en la IRQ 2 → <b>15 líneas</b>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 63</p></div>
+</section>
+<section id="s-irqs">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>Las IRQ del PC/AT</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Maestro</th><th>Uso</th><th>Esclavo</th><th>Uso</th></tr>
+<tr><td>0</td><td>PIT (temporizador)</td><td>8</td><td>RTC</td></tr>
+<tr><td>1</td><td>Teclado</td><td>9</td><td>Libre (ACPI)</td></tr>
+<tr><td>2</td><td><b>Cascada</b></td><td>10, 11</td><td>Libres</td></tr>
+<tr><td>3</td><td>COM2/COM4</td><td>12</td><td>Ratón PS/2</td></tr>
+<tr><td>4</td><td>COM1/COM3</td><td>13</td><td>Error de la FPU</td></tr>
+<tr><td>5</td><td>LPT2 (sonido)</td><td>14</td><td>IDE primario</td></tr>
+<tr><td>6</td><td>Disquete</td><td>15</td><td>IDE secundario</td></tr>
+<tr><td>7</td><td>LPT1</td><td></td><td></td></tr>
+</table></div>
+<p class="note">Prioridad real: 0, 1, 8–15, 3–7.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 63</p></div>
+</section>
+<section id="s-regs">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>Por dentro: IRR, IMR, ISR</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><div class="scroll"><table class="t"><tr><th>Registro</th><th>Bit n en 1</th></tr>
+<tr><td><b>IRR</b></td><td>La línea n pide</td></tr><tr><td><b>IMR</b></td><td>La línea n está enmascarada</td></tr><tr><td><b>ISR</b></td><td>La rutina de n está en servicio</td></tr></table></div>
+<p>El resolvedor de prioridad decide si activar INT.</p></div><div style="flex:5 1 0"><img class="fx" src="img/arquitectura-8259.png" style="max-height:520px" alt="Arquitectura del 8259 con IRR, ISR, IMR, resolvedor de prioridad, buffer de datos, lógica de control y cascada."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 63</p></div>
+</section>
+<section id="s-regs2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>El registro de máscara</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><img class="fx" src="img/registros-8259.png" style="max-height:460px" alt="IRR, árbitro de prioridades, ISR e IMR."></div><div style="flex:4 1 0"><p>El IMR actúa sobre el IRR, el árbitro y el ISR.</p><p>Puerto <b>21h</b> en el maestro, <b>A1h</b> en el esclavo (OCW1).</p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 63</p></div>
+</section>
+<section id="s-ciclo">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>El ciclo de una interrupción</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><ol class="pasos" style="font-size:24px"><li>El periférico pide: bit en el <b>IRR</b>.</li><li>Si pasa la máscara y la prioridad: <b>INT</b>.</li><li>Si IF = 1: primer <b>INTA</b>.</li><li>Bit al <b>ISR</b>, se borra del IRR.</li><li>Segundo <b>INTA</b>.</li><li>El 8259 pone el <b>vector</b> en el bus.</li><li>Empieza la rutina.</li></ol></div><div style="flex:4 1 0"><img class="fx" src="img/irr-solicita.png" style="max-height:200px;margin-bottom:24px" alt="La IRQ3 activa el bit 3 del IRR: 00001000."><img class="fx" src="img/irr-isr.png" style="max-height:150px" alt="En el primer INTA el bit 3 pasa del IRR al ISR."></div></div><p class="note">Corrección: la IRQ 3 es el bit 3 (00001000), no el 4. Y el 8259 pone un <b>número de vector</b> (base + línea), no un puntero.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 63</p></div>
+</section>
+<section id="s-eoi">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>Fin de la interrupción (EOI)</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Forma</th><th>Cómo</th></tr>
+<tr><td><b>AEOI</b></td><td>ICW4: se borra solo en el segundo INTA (pierde el anidamiento)</td></tr>
+<tr><td><b>EOI no específico</b></td><td>20h al puerto 20h: borra el de <b>mayor</b> prioridad</td></tr>
+<tr><td><b>EOI específico</b></td><td>60h + n: borra el bit n</td></tr></table></div>
+<img class="fx" src="img/eoi.png" style="max-height:150px;margin:10px 0" alt="ISR 00010100 con las líneas en servicio bloqueadas."><p>Antes del <code>IRET</code>. En cascada: <b>dos</b> EOI (A0h y 20h).</p>
+<p class="note">La figura muestra el modo de máscara especial. En el anidado completo se bloquean también las de menor prioridad.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 63</p></div>
+</section>
+<section id="s-icw">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · El 8259</p>
+<h2>Programación: ICW y OCW</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Palabra</th><th>Puerto</th><th>Programa</th></tr>
+<tr><td>ICW1</td><td>20h</td><td>Inicio: flanco/nivel, cascada, ICW4</td></tr>
+<tr><td>ICW2</td><td>21h</td><td><b>Base del vector</b> (múltiplo de 8)</td></tr>
+<tr><td>ICW3</td><td>21h</td><td>Cascada (04h en el maestro, 02h en el esclavo)</td></tr>
+<tr><td>ICW4</td><td>21h</td><td>8086, AEOI, SFNM</td></tr>
+<tr><td>OCW1 / 2 / 3</td><td>21h / 20h / 20h</td><td>IMR / EOI y rotación / máscara especial, sondeo, leer IRR o ISR</td></tr>
+</table></div>
+<p>BIOS: 08h y 70h. Linux i386: 20h y 28h. Linux hoy: 30h y 38h.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 63</p></div>
+</section>
+<section id="parte-prio" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>Gestión de prioridades</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Quién gana cuando piden varios, y quién puede interrumpir a quién.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 63</p></div>
+</section>
+<section id="s-modos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Los modos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Modo</th><th>Prioridad</th><th>Para qué</th></tr>
+<tr><td><b>Anidado completo</b></td><td>Fija, IR0 &gt; … &gt; IR7</td><td>Por omisión</td></tr>
+<tr><td><b>Anidado completo especial</b></td><td>Fija</td><td>El maestro en cascada</td></tr>
+<tr><td><b>Rotación automática</b></td><td>La atendida pasa al final</td><td>Igual importancia</td></tr>
+<tr><td><b>Rotación específica</b></td><td>El programa fija la menor</td><td>Cambiar el orden</td></tr>
+<tr><td><b>Máscara especial</b></td><td>El ISR bloquea solo su línea</td><td>Dejar pasar a las menores</td></tr>
+<tr><td><b>Sondeo</b></td><td>La CPU pregunta</td><td>Sin interrupción</td></tr></table></div>
+<p class="note">Corrección: lo que usa el maestro en cascada es el anidado completo <b>especial</b>, no la rotación específica.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 63</p></div>
+</section>
+<section id="s-fnm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Anidado completo</h2>
+<div class="fitbox">
+<ul class="list"><li>Modo por omisión. IR0 la mayor, IR7 la menor.</li>
+<li>Se atiende el de mayor prioridad; su bit del ISR queda en 1 hasta el EOI.</li>
+<li>Un bit del ISR bloquea las de <b>igual y menor</b> prioridad.</li>
+<li>Una de mayor prioridad activa INT, pero entra solo si <b>IF = 1</b>: la rutina tiene que hacer <code>STI</code>.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 63</p></div>
+</section>
+<section id="s-sfnm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Anidado completo especial y cascada</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>El maestro ve al esclavo como una sola línea. Con SFNM deja pasar un pedido de una línea <b>ya en servicio</b>: así se respeta la prioridad dentro del esclavo.</p><p>EOI al esclavo; si su ISR quedó en 0, EOI al maestro.</p></div><div style="flex:6 1 0"><img class="fx" src="img/modo-cascada.png" style="max-height:600px" alt="Modo cascada con un maestro y dos esclavos en sus IRQ 2 y 5."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 63</p></div>
+</section>
+<section id="s-rot">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Rotación y máscara especial</h2>
+<div class="fitbox">
+<div class="grid2"><div class="card sm"><p class="tag">Automática</p><p>Se atendió IR4: el orden queda IR5, IR6, IR7, IR0 … IR4.</p></div>
+<div class="card sm"><p class="tag">Específica</p><p>IR6 la menor: IR7, IR0 … IR6.</p></div></div>
+<div class="card sm" style="margin-top:28px"><p class="tag">Máscara especial</p><p>Un bit del ISR bloquea solo su propia línea: la rutina puede ser interrumpida por las de <b>menor</b> prioridad.</p></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 63</p></div>
+</section>
+<section id="s-poll">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Sondeo</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>Sin usar INT: OCW3 (0Ch) y leer el puerto 20h. Bit 7 = hay pedido; bits 2–0 = la línea.</p>
+<div class="scroll"><table class="t"><tr><th>Ventajas</th><th>Desventajas</th></tr><tr><td>No interrumpe; rutina común; más de 64 líneas</td><td>Sondeo largo: espera. Corto: tiempo perdido</td></tr></table></div></div><div style="flex:5 1 0"><img class="fx" src="img/poll-word.png" style="max-height:380px" alt="Palabra de sondeo: I y W2 a W0."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 63</p></div>
+</section>
+<section id="s-pic-sim">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Probalo: el simulador del 8259</h2>
+<div class="fitbox">
+<div class="widget wpic" id="w-pic"><div class="lv" id="pic-lv"></div><div class="prio" id="pic-prio"></div><div class="picregs" id="pic-regs"></div><div class="picbtns" id="pic-btns"></div><div class="verdict" id="pic-out"></div><pre class="wlog" id="pic-log"></pre></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 63</p></div>
+</section>
+<section id="s-ej">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · Prioridades del 8259</p>
+<h2>Ejercicio guiado</h2>
+<div class="fitbox">
+<p>Base 08h, anidado completo, IMR = <b>20h</b>, IF = 1, <code>STI</code> en cada rutina.</p>
+<div class="scroll"><table class="t"><tr><th>Evento</th><th>¿Qué pasa?</th></tr>
+<tr><td>a) piden IR4 e IR5</td><td>Vector 0Ch; IR5 espera enmascarada</td></tr>
+<tr><td>b) pide IR1</td><td>Interrumpe a IR4: vector 09h, ISR = 12h</td></tr>
+<tr><td>c) pide IR6</td><td>Espera</td></tr>
+<tr><td>d), e) dos EOI</td><td>ISR = 0; se atiende IR6: 0Eh</td></tr>
+<tr><td>f) IMR = 00h</td><td>IR5 interrumpe a IR6: 0Dh</td></tr></table></div>
+<p class="note">Las explicaciones completas están en el artículo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 63</p></div>
+</section>
+<section id="parte-apic" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>Del PIC al APIC</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cuando 15 líneas y un solo procesador ya no alcanzan.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 63</p></div>
+</section>
+<section id="s-pir">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Del PIC al APIC</p>
+<h2>PCI y el enrutador PIR</h2>
+<div class="fitbox">
+<p>ISA: las IRQ no se comparten. PCI: más dispositivos que líneas, pero <b>compartibles</b>. El PIR agrupa los PCI en líneas PIRQ; el SO pregunta a cada dispositivo de la línea.</p><img class="fx" src="img/pic-pir.png" style="max-height:400px" alt="Dispositivos PCI en el PIR, que genera PIRQA a PIRQD hacia el 8259 esclavo.">
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 63</p></div>
+</section>
+<section id="s-ioapic">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Del PIC al APIC</p>
+<h2>IO-APIC y APIC local</h2>
+<div class="fitbox">
+<ul class="list sm"><li><b>LAPIC</b> en cada núcleo: prioriza, recibe el EOI, tiene su temporizador y manda IPI.</li><li><b>IO-APIC</b>: 24 entradas (16 ISA + PIRQ A–H), reparte entre procesadores.</li></ul><img class="fx" src="img/ioapic-lapic.png" style="max-height:440px" alt="PIR al IO-APIC, bus APIC, y los LAPIC de CPU0 y CPU1.">
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 63</p></div>
+</section>
+<section id="s-msi">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Del PIC al APIC</p>
+<h2>Hoy: MSI</h2>
+<div class="fitbox">
+<p>En PCIe el dispositivo <b>escribe un mensaje</b> (dirección FEExxxxxh, dato = vector) que va directo a un LAPIC. Sin patitas, sin compartir.</p>
+<div class="scroll"><table class="t"><tr><th>Generación</th><th>Vector</th><th>Líneas</th><th>CPU</th></tr>
+<tr><td>8259 (XT)</td><td>Base + línea</td><td>8</td><td>1</td></tr><tr><td>2 × 8259 (AT)</td><td>Base + línea</td><td>15</td><td>1</td></tr>
+<tr><td>IO-APIC + LAPIC</td><td>Tabla del IO-APIC</td><td>24 c/u</td><td>Varias</td></tr><tr><td>MSI / MSI-X</td><td>En el mensaje</td><td>—</td><td>Varias</td></tr></table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 63</p></div>
+</section>
+<section id="parte-idt" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VI</p>
+<p class="eyebrow">Parte VI</p>
+<h1>Modo protegido: la IDT</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Las mismas 256 entradas, ahora con descriptores de 8 bytes.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 63</p></div>
+</section>
+<section id="s-idt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · La IDT</p>
+<h2>IDT e IDTR</h2>
+<div class="fitbox">
+<img class="fx" src="img/idtr.png" style="max-height:300px" alt="IDTR con base de 32 bits y límite de 16, apuntando a la IDT de hasta 2 KB."><ul class="list sm" style="margin-top:20px"><li>Puertas de <b>8 bytes</b>: 256 × 8 = <b>2 KB</b>. Entrada n en base + <b>8 × n</b>.</li>
+<li><code>LIDT</code> privilegiada; <code>SIDT</code> no (UMIP, Clase 07).</li><li>En 64 bits: puertas de 16 bytes, 4 KB.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 63</p></div>
+</section>
+<section id="s-idt2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · La IDT</p>
+<h2>La tabla en memoria</h2>
+<div class="fitbox">
+<div class="grid2"><div><img class="fx" src="img/idtr-idt.png" style="max-height:440px" alt="IDTR e IDT con puertas para las INT 1, 2, 3 y n."></div><div><img class="fx" src="img/idt-modo-protegido.png" style="max-height:440px" alt="IDT de descriptores tipo 0 a 255, 2 KB."></div></div><p class="note">La figura de la izquierda numera desde 1: la puerta del vector n está en 8 × n.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 63</p></div>
+</section>
+<section id="s-vec">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · La IDT</p>
+<h2>Los vectores 0 a 31</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t vec"><tr><th>Vec.</th><th>Sigla</th><th>Clase</th><th>Error</th><th>Vec.</th><th>Sigla</th><th>Clase</th><th>Error</th></tr>
+<tr><td>0</td><td>#DE</td><td class="cl-f">Falta</td><td>No</td><td>11</td><td>#NP</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>1</td><td>#DB</td><td class="cl-t">F/T</td><td>No</td><td>12</td><td>#SS</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>2</td><td>NMI</td><td class="cl-i">Int.</td><td>No</td><td>13</td><td>#GP</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>3</td><td>#BP</td><td class="cl-t">Trampa</td><td>No</td><td>14</td><td>#PF</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>4</td><td>#OF</td><td class="cl-t">Trampa</td><td>No</td><td>16</td><td>#MF</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>5</td><td>#BR</td><td class="cl-f">Falta</td><td>No</td><td>17</td><td>#AC</td><td class="cl-f">Falta</td><td>Sí (0)</td></tr>
+<tr><td>6</td><td>#UD</td><td class="cl-f">Falta</td><td>No</td><td>18</td><td>#MC</td><td class="cl-a">Aborto</td><td>No</td></tr>
+<tr><td>7</td><td>#NM</td><td class="cl-f">Falta</td><td>No</td><td>19</td><td>#XM</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>8</td><td>#DF</td><td class="cl-a">Aborto</td><td>Sí (0)</td><td>20</td><td>#VE</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>10</td><td>#TS</td><td class="cl-f">Falta</td><td>Sí</td><td>21</td><td>#CP</td><td class="cl-f">Falta</td><td>Sí</td></tr></table></div>
+<p class="note">Corrección: no son "0–19 de Intel y 20–31 de la CPU": los 32 son de Intel. Del 32 al 255, del SO.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 63</p></div>
+</section>
+<section id="s-pm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · La IDT</p>
+<h2>Antes de pasar a modo protegido</h2>
+<div class="fitbox">
+<ol class="pasos" style="font-size:26px"><li><code>CLI</code> (y NMI desactivada)</li><li><code>LGDT</code></li><li>CR0.PE = 1 y salto lejano</li><li><code>LIDT</code> y reprogramar el 8259</li><li><code>STI</code></li></ol>
+<p class="note" style="margin-top:24px">Corrección: no "solo cambiar PE". Una interrupción en el medio buscaría puertas de 8 bytes donde hay vectores de 4: triple falta.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 63</p></div>
+</section>
+<section id="parte-puertas" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VII</p>
+<p class="eyebrow">Parte VII</p>
+<h1>Las puertas de la IDT</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Tres tipos de descriptor, tres formas de entrar a la rutina.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 63</p></div>
+</section>
+<section id="s-tiposp">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>Tres tipos de puerta</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Puerta</th><th>TIPO</th><th>Qué hace</th><th>IF al entrar</th></tr>
+<tr><td><b>Tarea</b></td><td>0101 (5)</td><td>Conmuta (Clase 09)</td><td>El de la tarea nueva</td></tr>
+<tr><td><b>Interrupción</b></td><td>1110 (Eh)</td><td>Rutina en la misma tarea</td><td><b>0</b></td></tr>
+<tr><td><b>Trampa</b></td><td>1111 (Fh)</td><td>Igual</td><td><b>Sin cambios</b></td></tr></table></div>
+<p class="note">Corrección: la diapositiva de la puerta de tarea decía "Interrupt Gate", y usaba la figura de la de interrupción.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 63</p></div>
+</section>
+<section id="s-pt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>La puerta de tarea</h2>
+<div class="fitbox">
+<p class="bitlbl"><span>31 · alta (+4)</span><span>0</span></p>
+<div class="bits tg"><span class="z">reservado<small>31–16</small></span><span class="p">P</span><span class="p">DPL</span><span class="g">00101<small>12–8</small></span><span class="z">res.</span><span class="z">reservado</span></div>
+<p class="bitlbl"><span>31 · baja (+0)</span><span>0</span></p>
+<div class="bits gate2"><span class="g">selector del TSS</span><span class="z">reservado</span></div>
+<div class="side"><div style="flex:4 1 0"><p><b>Ventaja:</b> aislamiento total, sirve aunque la tarea esté rota.</p><p><b>Desventaja:</b> lenta y no reentrante.</p><p>NT = 1; <code>IRET</code> vuelve.</p></div><div style="flex:6 1 0"><img class="fx" src="img/pt-mecanismo.png" style="max-height:330px" alt="Mecanismo de la puerta de tarea: IDT, descriptor del TSS en la GDT, TR y TSS."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 63</p></div>
+</section>
+<section id="s-pi">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>Puertas de interrupción y de trampa</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>Cambian de segmento de código <b>dentro de la tarea</b>, como una puerta de llamada, pero sin copiar parámetros.</p></div><div style="flex:5 1 0"><img class="fx" src="img/puerta-int.png" style="max-height:200px" alt="Puerta de interrupción o trampa: desplazamiento, P, DPL, 0111X, selector."></div></div><img class="fx" src="img/puerta-int-mecanismo.png" style="max-height:300px;margin-top:16px" alt="Mecanismo de la puerta de interrupción: IDT, descriptor del segmento y segmento ejecutable."><p class="note">Corrección a las figuras: 0111X (32 bits), no 0011X (286); y el mecanismo es de una puerta de interrupción, no de tarea.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 63</p></div>
+</section>
+<section id="s-flags">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>Las banderas</h2>
+<div class="fitbox">
+<img class="fx" src="img/eflags.png" style="max-height:130px;margin-bottom:20px" alt="Registro EFLAGS de 32 bits."><div class="scroll"><table class="t cmp"><tr><th>Bandera</th><th>Interrupción</th><th>Trampa</th></tr>
+<tr><td><b>IF</b></td><td>0</td><td>sin cambios</td></tr><tr><td><b>TF</b></td><td>0</td><td>0</td></tr><tr><td><b>NT, RF, VM</b></td><td>0</td><td>0</td></tr></table></div>
+<p class="note">Corrección: la de trampa <b>no pone IF = 1</b>, lo deja como estaba. En la figura, VIP es el bit 20 y VIF el 19.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 63</p></div>
+</section>
+<section id="s-priv">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>Controles de privilegio</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Control</th><th>Se aplica a</th><th>Si falla</th></tr>
+<tr><td>CPL ≤ DPL de la <b>puerta</b></td><td>Solo <code>INT n</code>, <code>INT3</code>, <code>INTO</code></td><td>#GP(vector × 8 + 2)</td></tr>
+<tr><td>DPL del <b>código</b> ≤ CPL</td><td>Todas</td><td>#GP(selector)</td></tr>
+<tr><td>P = 1</td><td>Todas</td><td>#NP</td></tr></table></div>
+<p><code>INT 80h</code> (DPL 3) sí; <code>INT 0Eh</code> (DPL 0) no. Los manejadores, en el nivel 0.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 63</p></div>
+</section>
+<section id="s-pila">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>La pila de la interrupción</h2>
+<div class="fitbox">
+<div class="side" style="gap:40px;align-items:flex-start"><div style="flex:1"><p class="mono" style="font-size:22px">Sin cambio de nivel</p><div class="stack">
+<div class="cell new"><span class="addr">+8</span><span class="val">EFLAGS</span><span class="ptr"></span></div><div class="cell new"><span class="addr">+4</span><span class="val">CS</span><span class="ptr"></span></div><div class="cell new"><span class="addr">+0</span><span class="val">EIP</span><span class="ptr"></span></div><div class="cell err"><span class="addr">−4</span><span class="val">[error]</span><span class="ptr">← ESP</span></div></div></div>
+<div style="flex:1"><p class="mono" style="font-size:22px">Con cambio de nivel (3 → 0)</p><div class="stack">
+<div class="cell new"><span class="addr">+16</span><span class="val">SS viejo</span><span class="ptr"></span></div><div class="cell new"><span class="addr">+12</span><span class="val">ESP viejo</span><span class="ptr"></span></div><div class="cell new"><span class="addr">+8</span><span class="val">EFLAGS</span><span class="ptr"></span></div><div class="cell new"><span class="addr">+4</span><span class="val">CS</span><span class="ptr"></span></div><div class="cell new"><span class="addr">+0</span><span class="val">EIP</span><span class="ptr"></span></div><div class="cell err"><span class="addr">−4</span><span class="val">[error]</span><span class="ptr">← ESP</span></div></div></div></div>
+<p class="note">Corrección: el orden es EFLAGS, CS, EIP (no "CS, IP, EFLAGS"), e <code>IRET</code> no saca el código de error.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>46 / 63</p></div>
+</section>
+<section id="s-idt-sim">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Puertas de la IDT</p>
+<h2>Probalo: el recorrido de una interrupción</h2>
+<div class="fitbox">
+<div class="widget widi wcols" id="w-idt"><div class="wc1"><div class="lv" id="idt-lv"></div><div class="verdict" id="idt-out"></div><div class="pilas" id="idt-pila"></div></div><div class="wc2"><div id="idt-pasos"></div><p class="note" id="idt-exp" style="font-size:19px"></p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>47 / 63</p></div>
+</section>
+<section id="parte-error" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VIII</p>
+<p class="eyebrow">Parte VIII</p>
+<h1>El código de error</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Una palabra que deja el procesador para contar qué pasó.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>48 / 63</p></div>
+</section>
+<section id="s-err">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · El código de error</p>
+<h2>Quién lo apila y cómo es</h2>
+<div class="fitbox">
+<p><b>Sí:</b> #DF, #TS, #NP, #SS, #GP, #PF, #AC, #CP. <b>No:</b> las demás, el hardware, la NMI y <b>todas</b> las <code>INT n</code>.</p>
+<img class="fx" src="img/codigo-error.png" style="max-height:80px;margin:16px 0" alt="Código de error: índice 15–3, TI, IDT y EXT."><div class="scroll"><table class="t"><tr><th>Campo</th><th>Significado</th></tr>
+<tr><td><b>EXT</b></td><td>Ocurrió al entregar un evento <b>externo</b></td></tr><tr><td><b>IDT</b></td><td>El índice es un vector de la IDT</td></tr><tr><td><b>TI</b></td><td>Si IDT = 0: GDT (0) o LDT (1)</td></tr><tr><td><b>Índice</b></td><td>El descriptor o el vector</td></tr></table></div>
+<p class="note">Correcciones: #DE y #OF no apilan código. EXT = 1 no "es una interrupción". Hay un solo código, y la rutina lo saca antes del IRET.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>49 / 63</p></div>
+</section>
+<section id="s-err-w">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · El código de error</p>
+<h2>Probalo: leé un código de error</h2>
+<div class="fitbox">
+<div class="widget" id="w-err"><div class="lv" id="err-lv"></div><div id="err-bits"></div><div class="verdict" id="err-out" style="margin-top:14px"></div><p class="note" id="err-exp" style="font-size:22px"></p></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>50 / 63</p></div>
+</section>
+<section id="parte-sim" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IX</p>
+<p class="eyebrow">Parte IX</p>
+<h1>Eventos simultáneos</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Si varias cosas pasan a la vez, ¿cuál se atiende primero?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>51 / 63</p></div>
+</section>
+<section id="s-prio-a">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Eventos simultáneos</p>
+<h2>La tabla de Angulo</h2>
+<div class="fitbox">
+<div class="grid2"><div><img class="fx" src="img/prioridades-1.png" style="max-height:520px" alt="Prioridades 1 a 5 según Angulo."></div><div><img class="fx" src="img/prioridades-2.png" style="max-height:520px" alt="Prioridades 6 a 8 según Angulo."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>52 / 63</p></div>
+</section>
+<section id="s-prio">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Eventos simultáneos</p>
+<h2>La prioridad según Intel</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>#</th><th>Evento</th></tr>
+<tr><td>1</td><td>RESET, #MC</td></tr><tr><td>2</td><td>Trampa por T = 1 en el TSS</td></tr><tr><td>3</td><td>FLUSH, STOPCLK, SMI, INIT</td></tr>
+<tr><td>4</td><td>Trampas de la instrucción anterior (paso a paso, datos)</td></tr><tr><td>5</td><td><b>NMI</b></td></tr><tr><td>6</td><td><b>Enmascarables</b></td></tr>
+<tr><td>7</td><td>Punto de ruptura de código</td></tr><tr><td>8–10</td><td>Faltas al buscar, decodificar y ejecutar la siguiente</td></tr></table></div>
+<p class="note">Las interrupciones quedan entre la instrucción que terminó y la que no empezó. Correcciones: "eliminación de fallos" son las trampas de depuración; "codificación" es decodificación.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>53 / 63</p></div>
+</section>
+<section id="parte-lab" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">X</p>
+<p class="eyebrow">Parte X</p>
+<h1>Manos a la obra en Linux</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Faltas que se repiten, trampas que avanzan y las interrupciones que nadie ve.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>54 / 63</p></div>
+</section>
+<section id="s-lab0">
+<div class="topbar"></div>
+<p class="eyebrow">Parte X · Manos a la obra en Linux</p>
+<h2>El programa de prueba</h2>
+<div class="fitbox">
+<pre class="code" data-lang="bash" style="font-size:22px">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/10-interrupciones/ejercicios/interrupciones.c
+gcc -O2 -o interrupciones interrupciones.c
+./interrupciones excepciones
+./interrupciones pasoapaso
+./interrupciones irq
+./interrupciones ruido</pre>
+<a class="dl" href="ejercicios/interrupciones.c" download>⬇ Descargar interrupciones.c</a>
+<p class="note" style="margin-top:24px">Sin sudo. Linux 6.18, x86-64, máquina virtual con 4 CPU.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>55 / 63</p></div>
+</section>
+<section id="s-lab1">
+<div class="topbar"></div>
+<p class="eyebrow">Parte X · Manos a la obra en Linux</p>
+<h2>Paso 1 · Faltas y trampas</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./interrupciones excepciones" style="font-size:19px">  DIV por cero                       vector  0 #DE  RIP = la instrucción  → falta
+  UD2                                vector  6 #UD  RIP = la instrucción  → falta
+  INT3                               vector  3 #BP  RIP = la siguiente    → trampa
+  Escribir en una página de lectura  vector 14 #PF  error 0x7   → falta
+    el manejador habilitó la escritura: la instrucción se repitió, pagina[0] = 42
+  La división, sin mover el RIP: el manejador corrió 5 veces</pre>
+<ul class="list sm"><li>Falta: el EIP apuntado es el de la instrucción, que se <b>repite</b>.</li><li>Trampa: el de la siguiente. Por eso el depurador retrocede un byte.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>56 / 63</p></div>
+</section>
+<section id="s-lab2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte X · Manos a la obra en Linux</p>
+<h2>Paso 2 · Paso a paso</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./interrupciones pasoapaso" style="font-size:22px">     mov $5, %ecx
+   1: add %ecx, %eax
+     dec %ecx
+     jnz 1b
+  trampas #DB recibidas: 16  (suma = 15)
+    +5 +7 +9 +5 +7 +9 +5 +7 +9 +5 +7 +9 +5 +7 +9 +11</pre>
+<ul class="list sm"><li>TF = 1 con <code>POPF</code>: una trampa #DB <b>después</b> de cada instrucción.</li><li>1 + 3 × 5 = 16. El manejador corre con TF = 0.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>57 / 63</p></div>
+</section>
+<section id="s-lab3">
+<div class="topbar"></div>
+<p class="eyebrow">Parte X · Manos a la obra en Linux</p>
+<h2>Paso 3 · ¿Quién interrumpe?</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./interrupciones irq" style="font-size:19px">  26             3       0  IO-APIC 4-edge ttyS0
+  36          4326       0  PCI-MSIX-0000:00:02.0 1-edge virtio1-req.0
+  LOC        36927     108  Local timer interrupts
+  CAL        28893       7  Function call interrupts
+  Líneas numeradas: 3 por el IO-APIC, 26 por mensajes (MSI/MSI-X)
+  LOC en 1 s:  CPU0: 21  CPU1: 25  CPU2: 25  CPU3: 37</pre>
+<ul class="list sm"><li>El puerto serie (la vieja IRQ 4) por el IO-APIC; discos y red por <b>MSI-X</b>.</li><li>LOC: el temporizador del LAPIC. ~25/s con la CPU libre (<code>NO_HZ_IDLE</code>). RES, CAL, TLB: IPI.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>58 / 63</p></div>
+</section>
+<section id="s-lab4">
+<div class="topbar"></div>
+<p class="eyebrow">Parte X · Manos a la obra en Linux</p>
+<h2>Paso 4 · ¿Cuántas veces me interrumpen?</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./interrupciones ruido" style="font-size:20px">  huecos de más de 1 µs: 2733
+  el más largo: 617.7 µs; tiempo perdido: 37.510 ms de 1000
+  /proc/interrupts: 250 interrupciones LOC en la CPU 1</pre>
+<ul class="list sm"><li>Con la CPU ocupada, LOC = <b>250</b>: <code>CONFIG_HZ=250</code>.</li><li>Más huecos que tics: el <b>hipervisor</b> también interrumpe, sin pasar por la IDT de Linux.</li><li>Menos del 4 % del tiempo.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>59 / 63</p></div>
+</section>
+<section id="s-lab5">
+<div class="topbar"></div>
+<p class="eyebrow">Parte X · Manos a la obra en Linux</p>
+<h2>Paso 5 · Ahora vos: modificá y predecí</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Cambio en interrupciones.c</th><th>Predicción a verificar</th></tr>
+<tr><td>El lazo de 100 vueltas</td><td>301 trampas</td></tr>
+<tr><td>No apagar TF al final</td><td>~2 s: trampas en todo printf</td></tr>
+<tr><td><code>.byte 0xce</code> (INTO) en lugar de UD2</td><td>#UD: INTO no existe en 64 bits</td></tr>
+<tr><td>Sin leer la página antes</td><td>#PF con código 6: P = 0</td></tr></table></div>
+<p class="note">Escribí la predicción antes de compilar. Las respuestas están en el artículo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>60 / 63</p></div>
+</section>
+<section id="s-llevar" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card sm"><p class="tag">Tipos</p><p>Hardware (asíncronas), software y excepciones. Falta: repite. Trampa: sigue. Aborto: no sigue.</p></div>
+<div class="card sm"><p class="tag">Tablas</p><p>Modo real: 4 bytes, 1 KB en 0. IDT: puertas de 8 bytes, 2 KB, base + 8 × n. 0–31 de Intel.</p></div>
+<div class="card sm"><p class="tag">8259</p><p>IRR, IMR, ISR. Dos INTA; vector = base + línea. EOI (dos en cascada). Anidado, SFNM, rotación, máscara, sondeo.</p></div>
+<div class="card sm"><p class="tag">APIC y MSI</p><p>IO-APIC, un LAPIC por núcleo con temporizador e IPI. Hoy, mensajes MSI.</p></div>
+<div class="card sm"><p class="tag">Puertas</p><p>Tarea (5): conmuta. Interrupción (Eh): IF = 0. Trampa (Fh): IF igual. TF = NT = 0.</p></div>
+<div class="card sm"><p class="tag">Pila y error</p><p>[SS, ESP], EFLAGS, CS, EIP, [error]. EXT, IDT, TI, índice. La rutina saca el código.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>61 / 63</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 14.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, vol. 3A, cap. 6 (interrupciones y excepciones) y caps. 11–12 (APIC). En inglés.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Intel 8259A</p><p><b>8259A Programmable Interrupt Controller</b>, hoja de datos, 1988. En inglés.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Linux</p><p><code>irq_vectors.h</code>, <code>idt.c</code>, <code>i8259.c</code> (arch/x86) y <code>/proc/interrupts</code>. En inglés.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>62 / 63</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>63 / 63</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="clase10.js"></script>
+</body>
+</html>

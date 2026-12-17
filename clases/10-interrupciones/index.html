@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 10 · Interrupciones y excepciones · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: interrupciones y excepciones en el Pentium (IA-32) y en x86-64. Interrupciones de hardware, de software y excepciones (faltas, trampas y abortos), la tabla de vectores del modo real, el controlador de interrupciones 8259 (IRR, IMR, ISR, el ciclo INTA, EOI, ICW y OCW, modo cascada y los modos de prioridad), la evolución al IO-APIC, el APIC local y MSI, la IDT del modo protegido, las puertas de tarea, de interrupción y de trampa, la pila de la interrupción, el código de error, la prioridad entre eventos simultáneos y práctica en Linux con faltas, trampas, paso a paso y /proc/interrupts. Incluye cuatro simuladores: tabla de vectores, controlador 8259, recorrido de una interrupción por la IDT y decodificador del código de error, y un ejercicio guiado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="clase10.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_10_interrupciones.md</p>
+    <p class="eyebrow">Clase 10</p>
+    <h1>Interrupciones y <span class="hl">excepciones</span></h1>
+    <p class="lead">Cómo deja el procesador lo que está haciendo para atender un dispositivo o un error, quién decide qué rutina se ejecuta, cómo se ordenan los pedidos que llegan a la vez, y cómo pasó el PC del 8259 a los mensajes que usa hoy.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 35 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+    <li><a href="#obj">Objetivos de la clase</a></li>
+    <li><a href="#intro">I. Interrupciones y excepciones</a></li>
+    <li><a href="#real">II. Modo real: la tabla de vectores</a></li>
+    <li><a href="#hw">III. El controlador 8259</a></li>
+    <li><a href="#prioridades">IV. Prioridades del 8259</a></li>
+    <li><a href="#apic">V. Del PIC al APIC</a></li>
+    <li><a href="#idt">VI. Modo protegido: la IDT</a></li>
+    <li><a href="#puertas">VII. Puertas de la IDT</a></li>
+    <li><a href="#error">VIII. El código de error</a></li>
+    <li><a href="#simultaneas">IX. Eventos simultáneos</a></li>
+    <li><a href="#practica">X. Manos a la obra en Linux</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Distinguir una <b>interrupción</b> de hardware, una de software y una <b>excepción</b>, y clasificar las excepciones en <b>faltas</b>, <b>trampas</b> y <b>abortos</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Encontrar la rutina de un vector en la <b>tabla del modo real</b> y en la <b>IDT</b> del modo protegido.</p></div>
+<div class="step"><p class="n">3</p><p>Seguir un pedido por el <b>8259</b>: IRR, IMR, ISR, el ciclo INTA, el EOI y los modos de prioridad.</p></div>
+<div class="step"><p class="n">4</p><p>Decir qué hace el procesador al entrar por una <b>puerta de interrupción, de trampa o de tarea</b>: qué apila, qué banderas cambia y qué controla.</p></div>
+<div class="step"><p class="n">5</p><p>Leer un <b>código de error</b> y ver faltas, trampas e interrupciones en una máquina con Linux.</p></div>
+</div>
+<p class="note">Esta clase usa lo visto en la <a href="../07-proteccion/index.html">Clase 07</a> (CPL, DPL, IOPL y el código de error del fallo de página), en la <a href="../08-puertas-llamada/index.html">Clase 08</a> (puertas y cambio de pila con el TSS) y en la <a href="../09-conmutacion-tareas/index.html">Clase 09</a> (TSS, puertas de tarea, NT e IRET). Acá no lo repetimos: lo usamos.</p>
+</article>
+</section>
+
+<!-- ===================================================== I -->
+<section class="chap" id="intro">
+<header class="chap-head"><p class="roman">Parte I</p><h2>Interrupciones y excepciones</h2><p class="chap-desc">Algo pasa afuera o adentro del procesador, y el flujo del programa se desvía.</p></header>
+
+<article class="sub" id="que">
+<h3>¿Qué son?</h3>
+<p>Las interrupciones y las excepciones son acontecimientos que desvían el flujo de control del procesador hacia una rutina de servicio (el <b>manejador</b>). Cuando la rutina termina, con <code>IRET</code>, el programa sigue donde estaba, como si nada hubiera pasado.</p>
+<div class="scroll"><table class="t">
+<tr><th>Tipo</th><th>Quién la provoca</th><th>¿Sincrónica con el programa?</th><th>Ejemplo</th></tr>
+<tr><td>Interrupción de hardware <b>enmascarable</b></td><td>Un dispositivo, por la patita <b>INTR</b> (o hoy, por un mensaje al APIC local)</td><td><b>No</b>: llega en cualquier momento, entre dos instrucciones</td><td>El teclado, el temporizador, la placa de red</td></tr>
+<tr><td>Interrupción <b>no enmascarable</b> (NMI)</td><td>Un error grave de hardware, por la patita <b>NMI</b></td><td>No</td><td>Error de paridad de la memoria, un perro guardián (<i>watchdog</i>)</td></tr>
+<tr><td>Interrupción de <b>software</b></td><td>El propio programa, con <code>INT n</code>, <code>INT3</code> o <code>INTO</code></td><td><b>Sí</b>: ocurre siempre en la misma instrucción</td><td>Los servicios del BIOS (<code>INT 10h</code>), <code>INT 80h</code> en Linux de 32 bits</td></tr>
+<tr><td><b>Excepción</b></td><td>El procesador, al detectar una condición anormal mientras ejecuta una instrucción</td><td><b>Sí</b></td><td>División por cero, fallo de página, protección general</td></tr>
+</table></div>
+<p>Para atenderlas, el procesador tiene una tabla de <b>256 entradas</b>, una por <b>vector</b> (el número de la interrupción o excepción). Cada entrada dice dónde empieza la rutina que la atiende. Lo que cambia entre el modo real y el protegido es el formato de la tabla, que vamos a ver en las Partes <a href="#real">II</a> y <a href="#idt">VI</a>.</p>
+<p class="note">Corrección al original: decía que estas anomalías "son asíncronas, ya que no se sabe cuándo van a suceder". Solo las interrupciones de hardware son <b>asíncronas</b>. Las excepciones y las interrupciones de software son <b>sincrónicas</b>: si el programa corre otra vez con los mismos datos, la división por cero vuelve a ocurrir en la misma instrucción. El mismo original lo dice más adelante, al definir las excepciones.</p>
+</article>
+
+<article class="sub" id="clases">
+<h3>Faltas, trampas y abortos</h3>
+<p>Intel clasifica las excepciones según <b>dónde queda el programa</b> cuando el manejador termina. Es la clasificación que importa, porque decide si la instrucción se repite o no:</p>
+<div class="scroll"><table class="t">
+<tr><th>Clase</th><th>¿Cuándo se informa?</th><th>EIP apilado</th><th>¿Se puede seguir?</th><th>Ejemplos</th></tr>
+<tr><td class="cl-f"><b>Falta</b> (<i>fault</i>)</td><td>Antes de que la instrucción termine; el estado queda como estaba antes de ella.</td><td>La <b>misma</b> instrucción</td><td>Sí: si el manejador corrige la causa, la instrucción se <b>repite</b> y ahora funciona.</td><td>#PF, #GP, #DE, #UD, #NM</td></tr>
+<tr><td class="cl-t"><b>Trampa</b> (<i>trap</i>)</td><td>Después de que la instrucción terminó.</td><td>La <b>siguiente</b> instrucción</td><td>Sí, sin repetir nada.</td><td>#BP (<code>INT3</code>), #OF (<code>INTO</code>), #DB por paso a paso</td></tr>
+<tr><td class="cl-a"><b>Aborto</b> (<i>abort</i>)</td><td>Cuando el procesador ya no puede saber con precisión dónde ocurrió.</td><td>No es confiable</td><td>No: el SO termina el programa o se detiene.</td><td>#DF (doble falta), #MC (chequeo de la máquina)</td></tr>
+</table></div>
+<p class="note">Aclaración: el original separaba las excepciones en "internas" (división por cero, desbordamiento, paso a paso) y "reservadas" (fallo de página, protección, límite). Esa división no es la de Intel, y mezcla clases: el paso a paso es una trampa y la división por cero es una falta. Que el fallo de página sea una <b>falta</b> es lo que hace posible la memoria virtual: el SO trae la página del disco y la instrucción se repite. En la <a href="#lab-exc">práctica</a> lo vas a ver.</p>
+</article>
+
+<article class="sub" id="vector">
+<h3>¿De dónde sale el número de vector?</h3>
+<div class="scroll"><table class="t">
+<tr><th>Origen</th><th>El vector lo da…</th></tr>
+<tr><td>Excepción</td><td>El propio procesador: cada excepción tiene un vector fijo (#DE es 0, #PF es 14…).</td></tr>
+<tr><td><code>INT n</code></td><td>El operando de la instrucción: <code>INT 21h</code> usa el vector 21h.</td></tr>
+<tr><td>Interrupción de hardware</td><td>El <b>controlador de interrupciones</b>, que lo pone en el bus de datos durante el reconocimiento. Con el 8259, es la base que programó el SO más el número de línea (<a href="#ciclo">Parte III</a>). Con MSI, viaja en el mensaje que escribe el dispositivo (<a href="#msi">Parte V</a>).</td></tr>
+<tr><td>NMI</td><td>Fijo: vector 2.</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que en las de hardware el número "es enviado por el periférico solicitante". El periférico solo activa una línea (IRQ). El número lo arma el 8259 con la base que le programó el SO: el mismo teclado, en la IRQ 1, es el vector 09h con el BIOS y el 31h en Linux.</p>
+</article>
+
+<article class="sub" id="proceso">
+<h3>El proceso, en grandes rasgos</h3>
+<p>Antes de entrar en el detalle de cada modo, este es el recorrido completo, para una puerta de interrupción del modo protegido:</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Se detecta el evento y se obtiene el <b>vector</b>. Si hay varios a la vez, se elige por prioridad (<a href="#simultaneas">Parte IX</a>).</p></div>
+<div class="step"><p class="n">2</p><p>Se <b>consulta la IDT</b>: la entrada está en la base del IDTR más 8 × vector.</p></div>
+<div class="step"><p class="n">3</p><p>Se <b>verifican los privilegios</b> con los datos de esa entrada (solo para <code>INT n</code>, <code>INT3</code> e <code>INTO</code>: CPL ≤ DPL de la puerta).</p></div>
+<div class="step"><p class="n">4</p><p>Si el manejador es más privilegiado, se <b>cambia de pila</b> (SS:ESP del TSS) y se apilan SS y ESP viejos. Después se apilan <b>EFLAGS, CS y EIP</b>, y el código de error si la excepción lo tiene.</p></div>
+<div class="step"><p class="n">5</p><p>Se ponen en 0 TF y NT (y IF, si es una puerta de interrupción) y se salta a la rutina.</p></div>
+<div class="step"><p class="n">6</p><p>La rutina termina con <code>IRET</code>, que desapila EIP, CS y EFLAGS (y ESP y SS si vuelve a un nivel menos privilegiado).</p></div>
+</div>
+<p class="note">Corrección al original: el orden era "verificación de privilegios, guardar EFLAGS + CS + EIP, consultar la IDT". Es al revés: primero hay que <b>leer la IDT</b>, porque el DPL que se compara y el segmento de destino (que decide si cambia la pila) están en la puerta. Y lo que se apila va en la pila del manejador, que el procesador recién conoce después de leer la entrada.</p>
+</article>
+</section>
+
+<!-- ===================================================== II -->
+<section class="chap" id="real">
+<header class="chap-head"><p class="roman">Parte II</p><h2>Modo real: la tabla de vectores</h2><p class="chap-desc">256 direcciones de 4 bytes en el primer kilobyte de la memoria.</p></header>
+
+<article class="sub" id="ivt">
+<h3>La tabla de vectores de interrupción</h3>
+<div class="side">
+<div class="txt">
+<p>En modo real (y en el 8086), la tabla empieza en la dirección física 0. Cada entrada es un <b>vector</b> de 4 bytes: primero el <b>desplazamiento</b> (IP) y después el <b>segmento</b> (CS), cada uno en <i>little endian</i>.</p>
+<p>El ejemplo: el vector 0 está en 0000:0000. Los bytes 50 8A forman el desplazamiento 8A50h y los bytes 32 F0, el segmento F032h. La rutina de la división por cero está en <b>F032:8A50</b>, la dirección física F032h × 16 + 8A50h = <b>F8D70h</b>.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/ivt-int0.png" style="max-height:260px" alt="Los primeros bytes de la memoria principal: en 0000:0000 los bytes 50 y 8A, el desplazamiento; en 0000:0002 los bytes 32 y F0, el segmento. El vector de la INT 0 apunta a F032:8A50."></div>
+</div>
+<div class="side">
+<div class="pic narrow"><img class="fx" src="img/tabla-vectores.png" style="max-height:420px" alt="La tabla de vectores, de INT 0 a INT 255: INT 0 a INT 4, una zona rayada reservada, INT 32 a INT 34, otra zona rayada, e INT 255."></div>
+<div class="txt">
+<div class="scroll"><table class="t">
+<tr><th>Vector</th><th>Uso en el 8086</th></tr>
+<tr><td>0</td><td>Error de división</td></tr>
+<tr><td>1</td><td>Paso a paso (TF = 1)</td></tr>
+<tr><td>2</td><td>NMI</td></tr>
+<tr><td>3</td><td><code>INT3</code>, el punto de ruptura de un byte (CCh)</td></tr>
+<tr><td>4</td><td>Desbordamiento: <code>INTO</code> si OF = 1</td></tr>
+<tr><td>5 a 31</td><td>Reservados por Intel</td></tr>
+<tr><td>32 a 255</td><td>Libres para el sistema y los programas</td></tr>
+</table></div>
+<p><b>¿Cuánto ocupa la tabla?</b> 256 vectores × 4 bytes = <b>1 KB</b>, de 00000h a 003FFh.</p>
+</div>
+</div>
+<p class="note">Aclaración: Intel reservó los vectores 0 a 31 desde el 8086, aunque ese procesador usaba solo los cinco primeros. IBM no respetó la reserva en el PC: puso las IRQ 0 a 7 en los vectores <b>08h a 0Fh</b> y el servicio de impresión de pantalla en el 05h. Cuando el 286 y el 386 usaron esos vectores para sus excepciones (8 es la doble falta, 0Dh la protección general, 05h el BOUND), la IRQ 5 y la protección general quedaron en el mismo vector. Por eso todo SO de modo protegido <b>reprograma el 8259</b> para mover las IRQ por encima del 1Fh (<a href="#programar">Parte III</a>).</p>
+</article>
+
+<article class="sub" id="ivt-acceso">
+<h3>El acceso a una rutina en modo real</h3>
+<img class="fx" src="img/ivt-modo-real.png" style="max-height:330px;margin:0 auto 12px" alt="Acceso en modo real: el IDTR, con base y límite, ubica la tabla, de la entrada 0 a la 255. La entrada tiene CS e IP; CS se multiplica por 16 y se suma a IP para obtener una dirección de 20 bits en el megabyte de memoria principal.">
+<p>Desde el 286, el procesador ubica la tabla con el registro <b>IDTR</b> también en modo real. Al encenderse o después de un RESET, el propio procesador carga el IDTR con base <b>0</b> y límite <b>3FFh</b>, para ser compatible con el 8086. La entrada del vector n está en la base + 4 × n; su CS se multiplica por 16 y se suma al IP, como cualquier dirección del modo real.</p>
+<p class="note">Corrección al original: decía que en la inicialización "se carga la base del IDTR con el valor 00000000H", como si lo hiciera el software. Lo hace el procesador en el RESET, junto con el límite 3FFh. El SO, en cambio, no tiene nada que preparar en modo real: la tabla la arma el BIOS. Y con <code>LIDT</code> se puede mover a otro lugar también en modo real, aunque casi nadie lo hace.</p>
+</article>
+
+<article class="sub" id="ivt-widget">
+<h3>Probalo: buscá la rutina</h3>
+<p>Elegí un vector y escribí los 4 bytes que hay en su entrada. El widget calcula dónde está la entrada en los tres formatos de tabla y a qué dirección salta el procesador en modo real.</p>
+<div class="widget" id="w-ivt">
+<div class="lv" id="ivt-lv"></div>
+<div class="verdict" id="ivt-out"></div>
+<p class="note" id="ivt-exp"></p>
+</div>
+</article>
+
+<article class="sub" id="comunes">
+<h3>Vectores comunes a los dos modos</h3>
+<div class="side">
+<div class="pic"><img class="fx" src="img/vectores-comunes.png" style="max-height:300px" alt="Tabla de vectores comunes entre el modo real y el protegido: error de división 0, paso a paso 1, NMI 2, punto de parada 3, sobrepasamiento 4, límites 5, código de operación inválido 6, coprocesador no disponible 7, reservadas del modo protegido 8 a 15, error del coprocesador 16, reservadas de Intel 17 a 31 y definidas por el usuario 32 a 255."></div>
+<div class="txt">
+<p>En modo real ocurren menos excepciones: no hay descriptores, ni niveles de privilegio, ni paginación, así que nunca se producen #TS, #NP, #SS, #GP por privilegio o #PF. Los primeros ocho vectores y el 16 tienen el mismo significado en los dos modos.</p>
+<p class="note">Corrección al original: decía que el modo real "dispone de menos vectores". Tiene los mismos 256; lo que tiene es menos <b>excepciones</b> que los usen. En la tabla, "puno de parada" es punto de ruptura (vector 3), y "sobrepasamiento" es desbordamiento (vector 4, <code>INTO</code>) y BOUND (vector 5).</p>
+</div>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== III -->
+<section class="chap" id="hw">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Interrupciones de hardware: el 8259</h2><p class="chap-desc">Una sola patita INTR, muchos dispositivos, y un chip que pone orden.</p></header>
+
+<article class="sub" id="pines">
+<h3>Un pedido, muchos dispositivos</h3>
+<div class="side">
+<div class="txt">
+<p>Desde el 8086, el procesador tiene tres patitas para las interrupciones:</p>
+<div class="scroll"><table class="t">
+<tr><th>Patita</th><th>Sentido</th><th>Para qué</th></tr>
+<tr><td><b>INTR</b></td><td>Entrada</td><td>Pedido de interrupción enmascarable. Se atiende solo si IF = 1.</td></tr>
+<tr><td><b>NMI</b></td><td>Entrada</td><td>Interrupción no enmascarable, vector 2. IF no la detiene.</td></tr>
+<tr><td><b>INTA#</b></td><td>Salida</td><td>Reconocimiento: el procesador avisa que atiende el pedido y pide el vector.</td></tr>
+</table></div>
+<p>Con una sola entrada INTR, ¿cómo atiende el procesador a muchos dispositivos, y cómo sabe quién pidió?</p>
+</div>
+<div class="pic"><img class="fx" src="img/int-sin-pic.png" style="max-height:280px" alt="Varios dispositivos quieren llegar a la única entrada INTR de la CPU, y en el medio hay un signo de pregunta."></div>
+</div>
+</article>
+
+<article class="sub" id="pic">
+<h3>El PIC 8259</h3>
+<p>El diseño original del PC resolvió el problema con un <b>PIC</b> (<i>Programmable Interrupt Controller</i>), el 8259 de Intel: recibe hasta ocho pedidos (IRQ 0 a 7), decide cuál atender primero, pide la interrupción por INTR y le entrega al procesador el vector.</p>
+<img class="fx" src="img/int-pic.png" style="max-height:230px;margin:0 auto 18px" alt="Los dispositivos se conectan a las entradas IRQ0 a IRQ7 del 8259, que se conecta a la CPU por INTR.">
+<p>El PC/XT tenía un solo 8259. El PC/AT agregó un segundo, en <b>cascada</b>: las IRQ 8 a 15 llegan al <b>esclavo</b>, que pide por la IRQ 2 del <b>maestro</b>, y solo el maestro le habla al procesador. Se usa una línea para la cascada, y quedan 15 disponibles.</p>
+<img class="fx" src="img/int-cascada.png" style="max-height:290px;margin:0 auto 18px" alt="Dos 8259: el esclavo recibe las IRQ 8 a 15 en sus entradas 0 a 7, y su salida va a la IRQ2 del maestro, que recibe las IRQ 0, 1, 3 a 7 y se conecta a la CPU por INTR.">
+<div class="scroll"><table class="t">
+<tr><th>Maestro</th><th>Uso clásico en el PC/AT</th><th>Esclavo</th><th>Uso clásico</th></tr>
+<tr><td>IRQ 0</td><td>PIT, el temporizador (18,2 veces por segundo en el BIOS)</td><td>IRQ 8</td><td>RTC, el reloj de tiempo real</td></tr>
+<tr><td>IRQ 1</td><td>Teclado (controlador 8042)</td><td>IRQ 9</td><td>Libre; en el AT, la vieja IRQ 2 redirigida. Hoy, ACPI</td></tr>
+<tr><td>IRQ 2</td><td><b>Cascada</b> del esclavo</td><td>IRQ 10, 11</td><td>Libres</td></tr>
+<tr><td>IRQ 3</td><td>COM2 / COM4</td><td>IRQ 12</td><td>Ratón PS/2</td></tr>
+<tr><td>IRQ 4</td><td>COM1 / COM3</td><td>IRQ 13</td><td>Error del coprocesador matemático (FPU)</td></tr>
+<tr><td>IRQ 5</td><td>LPT2 (casi siempre, la placa de sonido)</td><td>IRQ 14</td><td>Canal IDE primario (discos)</td></tr>
+<tr><td>IRQ 6</td><td>Controlador de disquetes</td><td>IRQ 15</td><td>Canal IDE secundario</td></tr>
+<tr><td>IRQ 7</td><td>LPT1, la impresora</td><td></td><td></td></tr>
+</table></div>
+<p class="note">Aclaración: con la cascada, el orden de prioridad del sistema queda <b>0, 1, 8 a 15, 3 a 7</b>: las del esclavo entran por la IRQ 2 del maestro, así que le ganan a la 3. PIT es <i>Programmable Interval Timer</i>, RTC es <i>Real Time Clock</i> y LPT, <i>Line Print Terminal</i> (el puerto paralelo). El original decía "Math coprocessor" para la IRQ 13: no es el coprocesador en sí, sino su <b>aviso de error</b>, y "Hard disk controller 1 y 2" para la 14 y la 15, que son los dos canales IDE.</p>
+</article>
+
+<article class="sub" id="regs">
+<h3>Por dentro: IRR, IMR e ISR</h3>
+<div class="side">
+<div class="pic"><img class="fx" src="img/arquitectura-8259.png" style="max-height:340px" alt="Arquitectura del 8259: buffer del bus de datos D0 a D7, lógica de lectura y escritura (RD, WR, A0, CS), buffer de cascada (CAS0 a CAS2, SP/EN), lógica de control con INT e INTA, y los registros ISR, el resolvedor de prioridad, IRR (con las entradas IR0 a IR7) e IMR, unidos por un bus interno."></div>
+<div class="txt">
+<p>Tres registros de 8 bits, un bit por línea:</p>
+<div class="scroll"><table class="t">
+<tr><th>Registro</th><th>Un 1 en el bit n quiere decir…</th></tr>
+<tr><td><b>IRR</b> (<i>Interrupt Request</i>)</td><td>La línea n está pidiendo y todavía no se atendió.</td></tr>
+<tr><td><b>IMR</b> (<i>Interrupt Mask</i>)</td><td>La línea n está <b>enmascarada</b>: su pedido queda en el IRR pero no se pasa a la CPU.</td></tr>
+<tr><td><b>ISR</b> (<i>In-Service</i>)</td><td>La rutina de la línea n se está ejecutando (o quedó interrumpida por otra).</td></tr>
+</table></div>
+<p>El <b>resolvedor de prioridad</b> mira los tres y decide si hay que activar INT, y para qué línea.</p>
+</div>
+</div>
+<img class="fx" src="img/registros-8259.png" style="max-height:240px;margin:6px auto 0" alt="Esquema de los registros: las IRQ 0 a 7 entran al IRR, el registro de petición de interrupción; el árbitro de prioridades está entre el IRR y el ISR, el registro de interrupciones en servicio; el IMR, registro de máscara, actúa sobre los tres.">
+<p class="cap">El IMR actúa sobre el IRR, el árbitro y el ISR. Es el puerto 21h en el maestro y A1h en el esclavo.</p>
+</article>
+
+<article class="sub" id="ciclo">
+<h3>El ciclo de una interrupción</h3>
+<div class="side">
+<div class="txt">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Un periférico pide: su línea se activa y el 8259 pone en 1 su bit del <b>IRR</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Si no está enmascarada y su prioridad alcanza, el 8259 activa <b>INT</b>, unida a INTR.</p></div>
+<div class="step"><p class="n">3</p><p>Si IF = 1, al terminar la instrucción en curso la CPU responde con un <b>primer pulso de INTA</b>.</p></div>
+<div class="step"><p class="n">4</p><p>El 8259 pone en 1 el bit de esa línea en el <b>ISR</b> y lo borra del <b>IRR</b>.</p></div>
+<div class="step"><p class="n">5</p><p>La CPU manda un <b>segundo pulso de INTA</b>.</p></div>
+<div class="step"><p class="n">6</p><p>El 8259 pone en el bus de datos el <b>número de vector</b>, de 8 bits.</p></div>
+<div class="step"><p class="n">7</p><p>La CPU busca ese vector en la tabla y empieza la rutina.</p></div>
+</div>
+</div>
+<div class="pic">
+<img class="fx" src="img/irr-solicita.png" style="max-height:170px;margin-bottom:22px" alt="La IRQ3 pide interrupción: se activa el bit 3 del IRR, que queda 00001000.">
+<img class="fx" src="img/irr-isr.png" style="max-height:120px" alt="En el primer INTA el bit 3 pasa del IRR al ISR: el IRR queda 00000000 y el ISR 00001000.">
+</div>
+</div>
+<p class="note">Corrección a las figuras: la IRQ 3 activaba el bit "00010000", que, leyendo como siempre el bit 7 a la izquierda, es el bit <b>4</b>. Para la IRQ 3 es <b>00001000</b>. Ya están corregidas. Corrección al original: en el paso 6, el 8259 no pone un "puntero", sino el <b>número de vector</b>. En el 8086, el procesador lo multiplica por 4 para encontrar el puntero en la tabla. El vector se arma con los 5 bits altos que programó el SO (ICW2) y los 3 bits bajos de la línea: por eso la base es siempre múltiplo de 8.</p>
+</article>
+
+<article class="sub" id="eoi">
+<h3>El fin de la interrupción (EOI)</h3>
+<p>Mientras un bit del ISR está en 1, el 8259 no deja pasar los pedidos de esa línea ni los de menor prioridad: así evita que una rutina se interrumpa a sí misma. Por eso el bit tiene que volver a 0 cuando la rutina termina. Hay dos formas:</p>
+<div class="scroll"><table class="t">
+<tr><th>Forma</th><th>Cómo</th><th>Cuándo conviene</th></tr>
+<tr><td><b>AEOI</b>, fin automático</td><td>Se programa en ICW4. El bit se borra solo, al final del segundo INTA.</td><td>Casi nunca: el ISR queda siempre en 0 y se pierde el anidamiento por prioridad.</td></tr>
+<tr><td><b>EOI no específico</b></td><td>La rutina escribe 20h en el puerto 20h (OCW2). Borra el bit del ISR de <b>mayor</b> prioridad.</td><td>En el modo anidado completo, donde la rutina que termina es siempre la de mayor prioridad.</td></tr>
+<tr><td><b>EOI específico</b></td><td>Escribe 60h + n en el puerto 20h. Borra el bit n.</td><td>Cuando cambió el orden de prioridades (rotación, máscara especial).</td></tr>
+</table></div>
+<div class="side">
+<div class="pic"><img class="fx" src="img/eoi.png" style="max-height:130px" alt="El ISR vale 00010100: los bits en 1 bloquean sus propias líneas, marcadas en rojo como líneas bloqueadas, y las demás quedan activas."></div>
+<div class="txt"><p>Generalmente, el EOI se manda justo antes del <code>IRET</code>. Con dos 8259 en cascada, una rutina de las IRQ 8 a 15 tiene que mandar <b>dos</b> EOI: uno al esclavo (puerto A0h) y otro al maestro (puerto 20h), porque los dos marcaron el pedido en su ISR.</p></div>
+</div>
+<p class="note">Aclaración sobre la figura: muestra que cada bit del ISR bloquea <b>su propia</b> línea. En el modo por omisión (anidado completo) bloquea también todas las de <b>menor</b> prioridad. Con este ISR (bits 4 y 2), solo podrían interrumpir IR0 e IR1. Lo que muestra la figura pasa en el <b>modo de máscara especial</b> (<a href="#mascara">Parte IV</a>). La figura quedó como en el original, porque sirve para ese modo.</p>
+</article>
+
+<article class="sub" id="programar">
+<h3>Cómo se programa: ICW y OCW</h3>
+<p>El 8259 tiene dos puertos: el maestro en 20h y 21h, el esclavo en A0h y A1h. Al arrancar se le escriben las <b>palabras de inicialización</b> (ICW), en orden; después, en cualquier momento, las <b>de operación</b> (OCW):</p>
+<div class="scroll"><table class="t">
+<tr><th>Palabra</th><th>Puerto</th><th>Qué programa</th></tr>
+<tr><td>ICW1</td><td>20h</td><td>Empieza la inicialización. Flanco o nivel, uno o varios 8259, si viene ICW4.</td></tr>
+<tr><td>ICW2</td><td>21h</td><td>La <b>base del vector</b>: los 5 bits altos. La IRQ n da el vector base + n.</td></tr>
+<tr><td>ICW3</td><td>21h</td><td>Cascada. En el maestro, qué entradas tienen esclavos (04h: la IRQ 2); en el esclavo, su número (02h).</td></tr>
+<tr><td>ICW4</td><td>21h</td><td>Modo 8086, AEOI, modo anidado completo especial (SFNM), modo con buffer.</td></tr>
+<tr><td>OCW1</td><td>21h</td><td>El <b>IMR</b>. Se puede leer y escribir en cualquier momento.</td></tr>
+<tr><td>OCW2</td><td>20h</td><td>EOI (específico o no) y rotación de prioridades.</td></tr>
+<tr><td>OCW3</td><td>20h</td><td>Máscara especial, modo de sondeo, y elegir si se lee el IRR o el ISR.</td></tr>
+</table></div>
+<div class="scroll"><table class="t cmp">
+<tr><th>¿Quién programó el 8259?</th><th>Base del maestro</th><th>Base del esclavo</th><th>IRQ 1 (teclado)</th></tr>
+<tr><td>El BIOS del PC (modo real)</td><td>08h</td><td>70h</td><td>vector 09h</td></tr>
+<tr><td>Linux de los 90 (i386)</td><td>20h</td><td>28h</td><td>vector 21h</td></tr>
+<tr><td>Linux actual (por el IO-APIC)</td><td>30h</td><td>38h</td><td>vector 31h</td></tr>
+</table></div>
+</article>
+</section>
+
+<!-- ===================================================== IV -->
+<section class="chap" id="prioridades">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>Gestión de prioridades del 8259</h2><p class="chap-desc">Quién gana cuando piden varios, y quién puede interrumpir a quién.</p></header>
+
+<article class="sub" id="modos">
+<h3>Los modos</h3>
+<div class="scroll"><table class="t">
+<tr><th>Modo</th><th>Se programa con</th><th>Prioridad</th><th>Para qué</th></tr>
+<tr><td><b>Anidado completo</b> (<i>fully nested</i>)</td><td>Por omisión</td><td>Fija: IR0 la más alta, IR7 la más baja</td><td>Un solo 8259, o los esclavos.</td></tr>
+<tr><td><b>Anidado completo especial</b> (SFNM)</td><td>ICW4</td><td>Fija, como el anterior</td><td>El <b>maestro</b> en cascada.</td></tr>
+<tr><td><b>Rotación automática</b></td><td>OCW2</td><td>La línea atendida pasa a ser la de menor prioridad</td><td>Dispositivos de la misma importancia.</td></tr>
+<tr><td><b>Rotación específica</b></td><td>OCW2</td><td>El programa elige cuál es la de menor prioridad</td><td>Cambiar el orden a mano.</td></tr>
+<tr><td><b>Máscara especial</b></td><td>OCW3</td><td>Cada bit del ISR bloquea solo su línea</td><td>Dejar que una rutina sea interrumpida por las de menor prioridad.</td></tr>
+<tr><td><b>Sondeo</b> (<i>poll</i>)</td><td>OCW3</td><td>La CPU pregunta; el 8259 no interrumpe</td><td>Más de 64 líneas, o rutinas comunes.</td></tr>
+</table></div>
+<p class="note">Corrección al original: listaba solo tres modos ("full nested", "specific rotation" y "poll"), y describía como "Specific Rotation Mode" al modo que usa el maestro en cascada. Ese es el <b>anidado completo especial</b>, que no rota nada. Las rotaciones, la automática y la específica, son otra cosa, y la máscara especial faltaba.</p>
+</article>
+
+<article class="sub" id="fnm">
+<h3>Anidado completo</h3>
+<ul class="list">
+<li>Es el modo por omisión, y el adecuado para un solo 8259. IR0 tiene la prioridad más alta e IR7 la más baja.</li>
+<li>Cuando llegan varios pedidos, se atiende primero el de mayor prioridad: su vector va al bus y su bit del ISR queda en 1 hasta el EOI (o hasta el segundo INTA, con AEOI).</li>
+<li>Mientras un bit del ISR está en 1, se bloquean los pedidos de <b>igual y menor</b> prioridad.</li>
+<li>Uno de <b>mayor</b> prioridad sí activa INT, pero el procesador lo acepta solo si <b>IF = 1</b>. Como la puerta de interrupción pone IF = 0, una rutina que quiera ser interrumpida por otras más urgentes tiene que ejecutar <code>STI</code>.</li>
+</ul>
+</article>
+
+<article class="sub" id="sfnm">
+<h3>Anidado completo especial: el maestro en cascada</h3>
+<div class="side">
+<div class="txt">
+<p>En la cascada, el maestro ve a todo el esclavo como una sola línea, la IR2. Si el esclavo está atendiendo la IRQ 12 y llega la IRQ 9, más urgente, el esclavo pide de nuevo; pero en el modo anidado completo el maestro la bloquea, porque su propio bit 2 del ISR ya está en 1 (igual prioridad).</p>
+<p>El <b>anidado completo especial</b> (ICW4) resuelve eso: el maestro deja pasar un pedido de una línea que ya está en servicio. Así, dentro del esclavo, también se respeta la prioridad. La rutina, al terminar, manda EOI al esclavo, lee su ISR, y manda EOI al maestro solo si el ISR del esclavo quedó en 0.</p>
+<p>En la figura, dos esclavos conectados a las IRQ 2 y 5 del maestro. CAS0 a CAS2 eligen qué esclavo pone el vector en el bus, y SP/EN distingue al maestro (Vcc) de los esclavos (masa).</p>
+</div>
+<div class="pic"><img class="fx" src="img/modo-cascada.png" style="max-height:440px" alt="Modo cascada con tres 8259: el maestro recibe las salidas INT de los esclavos 1 y 2 en sus entradas IRQ5 e IRQ2. Las líneas CAS0 a CAS2 del maestro van a los esclavos. Todos comparten los buses de direcciones, control y datos, y una lógica de selección genera los CS#. SP/EN está en Vcc en el maestro y a masa en los esclavos."></div>
+</div>
+</article>
+
+<article class="sub" id="rotacion">
+<h3>Rotación automática y específica</h3>
+<div class="grid2">
+<div class="card"><p class="tag">Automática</p><p>Para dispositivos de la misma importancia. Después de atender una línea, esa línea pasa a ser la de <b>menor</b> prioridad y las demás rotan. Si se acaba de atender IR4, el orden queda IR5, IR6, IR7, IR0, …, IR4. Ningún dispositivo espera más que siete atenciones.</p></div>
+<div class="card"><p class="tag">Específica</p><p>El programa fija cuál es la línea de menor prioridad, y las demás quedan en orden a partir de ella. Si IR6 es la menor, IR7 pasa a ser la mayor: IR7, IR0, IR1, …, IR6. Se hace con un comando de OCW2, solo o junto con un EOI específico.</p></div>
+</div>
+</article>
+
+<article class="sub" id="mascara">
+<h3>Máscara especial</h3>
+<p>A veces una rutina quiere que la interrumpan dispositivos de <b>menor</b> prioridad durante parte de su trabajo. En el modo anidado completo no se puede: su bit del ISR las bloquea, y enmascarar la propia línea en el IMR no alcanza. Con el <b>modo de máscara especial</b> (OCW3), un bit del ISR bloquea solo su propia línea; las demás pasan si no están enmascaradas en el IMR. Es lo que muestra la figura del <a href="#eoi">EOI</a>.</p>
+</article>
+
+<article class="sub" id="poll">
+<h3>Sondeo</h3>
+<div class="side">
+<div class="txt">
+<p>En este modo no se usa la salida INT del 8259 (o la CPU tiene IF = 0), así que el 8259 no interrumpe. En su lugar, el programa manda un comando de sondeo con OCW3 (0Ch al puerto 20h) y después lee el puerto 20h. El 8259 contesta con la <b>palabra de sondeo</b>: el bit 7 (I) dice si hay un pedido, y los bits 2 a 0 (W2 a W0), cuál es el de mayor prioridad. La lectura funciona como un INTA: pone en 1 el bit del ISR.</p>
+<div class="scroll"><table class="t">
+<tr><th>Ventajas</th><th>Desventajas</th></tr>
+<tr><td>El programa no se interrumpe: atiende cuando quiere. Una rutina puede servir a varias líneas. Permite más de 64 líneas, el máximo de una cascada (un maestro y ocho esclavos).</td><td>Si el sondeo es poco frecuente, los pedidos esperan mucho. Si es muy frecuente, se gasta tiempo preguntando de más.</td></tr>
+</table></div>
+</div>
+<div class="pic"><img class="fx" src="img/poll-word.png" style="max-height:270px" alt="Palabra de sondeo: bit 7 I, bits 6 a 3 sin uso y bits 2 a 0 W2, W1 y W0. I = 1 indica una interrupción válida, I = 0 que no hay. W2 a W0, de 000 a 111, dan el número de la línea de mayor prioridad que hay que atender."></div>
+</div>
+</article>
+
+<article class="sub" id="pic-sim">
+<h3>Probalo: el simulador del 8259</h3>
+<p>Un 8259 conectado a la CPU. Hacé clic en una línea del IRR para que un dispositivo pida, y en el IMR para enmascararla. Después dejá que la CPU atienda (INTA), y terminá cada rutina con un EOI. Debajo de cada línea vas a ver por qué pasa o por qué espera.</p>
+<div class="widget" id="w-pic">
+<div class="lv" id="pic-lv"></div>
+<div class="prio" id="pic-prio"></div>
+<div class="picregs" id="pic-regs"></div>
+<div class="picbtns" id="pic-btns"></div>
+<div class="verdict" id="pic-out"></div>
+<pre class="wlog" id="pic-log"></pre>
+</div>
+<p>Algunas cosas para probar: pedí IR5 y atendela; sin mandar el EOI, pedí IR7 (espera) e IR3 (pasa, si IF = 1). Con IF = 0, nada pasa hasta el <code>STI</code>. Pasá a rotación automática y pedí varias líneas a la vez. En máscara especial, con IR3 en servicio, pedí IR6.</p>
+</article>
+
+<article class="sub" id="ejercicio">
+<h3>Ejercicio guiado: un 8259 en el modo anidado completo</h3>
+<p>Un 8259 con base 08h, como el del BIOS, en el modo anidado completo y sin AEOI. El IMR vale <b>20h</b>. La CPU tiene IF = 1, y cada rutina ejecuta <code>STI</code> apenas empieza. Al principio IRR = ISR = 0. Pasa esto, en orden:</p>
+<div class="steps one"><div class="step"><p class="n">a</p><p>Piden IR4 e IR5 a la vez.</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>IRR = 30h. IR5 está enmascarada (bit 5 del IMR), así que solo IR4 activa INT. Se atiende IR4: <b>vector 0Ch</b>, ISR = 10h, IRR = 20h. IR5 sigue pidiendo en el IRR: no se pierde, solo espera.</p></details>
+<div class="steps one"><div class="step"><p class="n">b</p><p>Durante la rutina de IR4, pide IR1.</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>IR1 tiene mayor prioridad que IR4, que está en servicio, y la rutina hizo <code>STI</code>: se atiende. <b>Vector 09h</b>. ISR = 12h (IR1 e IR4 en servicio, IR4 interrumpida). IRR = 20h.</p></details>
+<div class="steps one"><div class="step"><p class="n">c</p><p>Durante la rutina de IR1, pide IR6.</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Espera: IR6 tiene menor prioridad que IR1 (y que IR4), que están en servicio. IRR = 60h. INT no se activa.</p></details>
+<div class="steps one"><div class="step"><p class="n">d</p><p>La rutina de IR1 manda un EOI no específico y vuelve.</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>El EOI borra el bit de mayor prioridad del ISR, el de IR1: ISR = 10h. IR6 sigue bloqueada por IR4. Vuelve a la rutina de IR4, donde había quedado.</p></details>
+<div class="steps one"><div class="step"><p class="n">e</p><p>La rutina de IR4 manda un EOI no específico y vuelve.</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>ISR = 0. Ahora IR6 pasa: se atiende con <b>vector 0Eh</b>, ISR = 40h, IRR = 20h. IR5 sigue esperando, enmascarada.</p></details>
+<div class="steps one"><div class="step"><p class="n">f</p><p>Durante la rutina de IR6, el programa escribe 00h en el IMR.</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>IR5 ya no está enmascarada y tiene <b>mayor</b> prioridad que IR6, que está en servicio: se atiende, con <b>vector 0Dh</b>. ISR = 60h, IRR = 0. Con el BIOS, el 0Dh es la IRQ 5; en modo protegido, sería la protección general: el conflicto de IBM de la <a href="#ivt">Parte II</a>.</p></details>
+<p>Podés verificar todo en el <a href="#pic-sim">simulador</a>: base 08h, IMR = 20h, y "STI en cada rutina".</p>
+</article>
+</section>
+
+<!-- ===================================================== V -->
+<section class="chap" id="apic">
+<header class="chap-head"><p class="roman">Parte V</p><h2>Del PIC al APIC</h2><p class="chap-desc">Cuando 15 líneas y un solo procesador ya no alcanzan.</p></header>
+
+<article class="sub" id="pirq">
+<h3>El bus PCI y el enrutador PIR</h3>
+<p>Con el bus <b>ISA</b>, los dos 8259A alcanzaban: solo había que cuidar que dos placas no usaran la misma IRQ, porque en ISA las interrupciones no se comparten. El bus <b>PCI</b> trajo más dispositivos que líneas, y dispositivos que se agregan con la máquina andando. A cambio, en PCI las interrupciones <b>sí se pueden compartir</b>, porque son por nivel.</p>
+<p>La solución fue agrupar: un <b>enrutador PIR</b> junta los pedidos de los dispositivos PCI en unas pocas líneas <b>PIRQ</b> (A a D) y las conecta a entradas libres del 8259. Por ejemplo, con 4 líneas libres y 20 dispositivos, quedan 5 por línea. Cuando llega una interrupción por una PIRQ, el SO ejecuta las rutinas de todos los dispositivos de esa línea, y cada una le pregunta a su dispositivo si fue él.</p>
+<img class="fx" src="img/pic-pir.png" style="margin:0 auto 6px" alt="Los dispositivos PCI se conectan al enrutador PIR, que genera las líneas PIRQA a PIRQD hacia las entradas IRQ11 a IRQ14 del 8259 esclavo. Los dispositivos ISA siguen conectados a sus IRQ en el esclavo y el maestro, y el maestro va a la CPU por INTR.">
+</article>
+
+<article class="sub" id="ioapic">
+<h3>Multiprocesadores: el IO-APIC y el APIC local</h3>
+<p>El 8259 puede interrumpir a un solo procesador. En una máquina con varios, conviene repartir las interrupciones entre todos. La respuesta de Intel fue el <b>APIC</b> (<i>Advanced PIC</i>), en dos partes:</p>
+<ul class="list">
+<li>Un <b>APIC local</b> (LAPIC) dentro de cada procesador, que recibe las interrupciones, las prioriza y hace de 8259 para su núcleo. El EOI se le manda a él.</li>
+<li>Uno o más <b>IO-APIC</b>, que reciben las líneas de los dispositivos (24 entradas: las 16 ISA y las PIRQ A a H) y mandan cada pedido al LAPIC de alguno de los procesadores, con el vector que programó el SO.</li>
+</ul>
+<p>Todos se comunicaban por un bus propio, el bus APIC; desde el Pentium 4 usan el bus del sistema.</p>
+<img class="fx" src="img/ioapic-lapic.png" style="margin:0 auto 6px" alt="Los dispositivos PCI van al enrutador PIR, que genera las PIRQA a PIRQH hacia las entradas IRQ16 a IRQ23 del IO-APIC; los dispositivos ISA llegan a las IRQ0 a IRQ15. El IO-APIC se conecta por el bus APIC a los APIC locales de la CPU0 y la CPU1.">
+</article>
+
+<article class="sub" id="msi">
+<h3>Hoy: interrupciones por mensajes (MSI)</h3>
+<p>En PCI Express ya no hay patitas de interrupción. Con <b>MSI</b> (<i>Message Signaled Interrupts</i>), el dispositivo pide una interrupción <b>escribiendo en memoria</b>: una escritura a una dirección especial (FEExxxxxh) que va directo al LAPIC elegido, con el vector en el dato. No hace falta IO-APIC, no se comparten líneas, y con MSI-X cada dispositivo puede tener cientos de vectores, por ejemplo uno por cola de la placa de red y por procesador.</p>
+<div class="scroll"><table class="t">
+<tr><th>Generación</th><th>Quién arma el vector</th><th>Líneas</th><th>Procesadores</th><th>¿Se comparten?</th></tr>
+<tr><td>8259 (PC/XT)</td><td>El 8259: base + línea</td><td>8</td><td>1</td><td>No (ISA)</td></tr>
+<tr><td>Dos 8259 (PC/AT)</td><td>El maestro o el esclavo</td><td>15</td><td>1</td><td>No (ISA)</td></tr>
+<tr><td>8259 + PIR</td><td>El 8259</td><td>15, con PCI agrupado</td><td>1</td><td>Sí, las PIRQ</td></tr>
+<tr><td>IO-APIC + LAPIC</td><td>El IO-APIC, en una tabla por entrada</td><td>24 por IO-APIC</td><td>Varios</td><td>Sí, las PIRQ</td></tr>
+<tr><td>MSI / MSI-X</td><td>El dispositivo, en el mensaje que programó el SO</td><td>Sin líneas</td><td>Varios</td><td>No</td></tr>
+</table></div>
+<p>El LAPIC además genera sus propias interrupciones: el <b>temporizador local</b> de cada núcleo (el que usa Linux para repartir el tiempo) y las <b>interrupciones entre procesadores</b> (IPI), con las que un núcleo le pide algo a otro. En la <a href="#lab-irq">práctica</a> las vas a contar.</p>
+</article>
+</section>
+
+<!-- ===================================================== VI -->
+<section class="chap" id="idt">
+<header class="chap-head"><p class="roman">Parte VI</p><h2>Modo protegido: la IDT</h2><p class="chap-desc">Las mismas 256 entradas, ahora con descriptores de 8 bytes.</p></header>
+
+<article class="sub" id="idt-que">
+<h3>La tabla de descriptores de interrupción</h3>
+<div class="side">
+<div class="txt">
+<p>En modo protegido, la tabla se llama <b>IDT</b> (<i>Interrupt Descriptor Table</i>). Cada entrada es un <b>descriptor de puerta</b> de 8 bytes, que dice a qué segmento y desplazamiento saltar, con qué privilegio y cómo. Hay 256 entradas como máximo: <b>2 KB</b>.</p>
+<p>La IDT puede estar en cualquier lugar del espacio lineal: el procesador la encuentra con el <b>IDTR</b>, que tiene una base de 32 bits y un límite de 16. Se carga con <code>LIDT</code> (privilegiada) y se lee con <code>SIDT</code> (<a href="../07-proteccion/index.html#umip">Clase 07</a>).</p>
+<p>La entrada del vector n está en la base + <b>8 × n</b>. Si cae fuera del límite, la interrupción da #GP. Así, una IDT con menos entradas puede tener un límite menor.</p>
+</div>
+<div class="pic"><img class="fx" src="img/idtr.png" style="max-height:230px" alt="El IDTR tiene una base en los bits 47 a 16 y un límite en los bits 15 a 0. La base apunta al descriptor 0 de la IDT, y la base más el límite, al descriptor N. La IDT ocupa como máximo 2 KB."></div>
+</div>
+<div class="grid2">
+<div><img class="fx" src="img/idtr-idt.png" style="max-height:330px" alt="Relación entre IDTR e IDT: la base de la IDT apunta a la puerta para la INT 1, en el desplazamiento 0; la puerta para la INT 2 está en 8 y la de la INT 3 en 16; base más límite llegan a la puerta para la INT n, en (n − 1) × 8."></div>
+<div><img class="fx" src="img/idt-modo-protegido.png" style="max-height:330px" alt="Acceso en modo protegido: la base del IDTR apunta al descriptor tipo 0 en la memoria principal, y base más límite al descriptor tipo 255; la tabla de descriptores de interrupción ocupa 2 KB."></div>
+</div>
+<p class="cap">Izquierda: la figura cuenta las puertas desde 1, como la del manual de Intel. La primera es la del vector 0, así que la del vector n está en 8 × n. Derecha: la misma tabla, con las puertas por número de vector (tipo 0 a 255).</p>
+<p class="note">Aclaración: en modo de 64 bits, cada puerta mide <b>16 bytes</b> (el desplazamiento crece a 64 bits), la IDT llega a 4 KB y el IDTR tiene una base de 64 bits. Ya no hay puertas de tarea.</p>
+</article>
+
+<article class="sub" id="vectores">
+<h3>Los vectores reservados</h3>
+<p>Los vectores 0 a 31 son de Intel: excepciones y la NMI. Del 32 al 255 son para las interrupciones de hardware y de software que defina el SO.</p>
+<div class="scroll"><table class="t vec">
+<tr><th>Vector</th><th>Sigla</th><th>Descripción</th><th>Clase</th><th>¿Código de error?</th></tr>
+<tr><td>0</td><td>#DE</td><td>Error de división (por cero, o cociente que no entra)</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>1</td><td>#DB</td><td>Depuración: paso a paso, puntos de ruptura de datos o de código</td><td class="cl-t">Falta o trampa</td><td>No</td></tr>
+<tr><td>2</td><td>—</td><td>NMI</td><td class="cl-i">Interrupción</td><td>No</td></tr>
+<tr><td>3</td><td>#BP</td><td>Punto de ruptura (<code>INT3</code>)</td><td class="cl-t">Trampa</td><td>No</td></tr>
+<tr><td>4</td><td>#OF</td><td>Desbordamiento (<code>INTO</code> con OF = 1)</td><td class="cl-t">Trampa</td><td>No</td></tr>
+<tr><td>5</td><td>#BR</td><td>Fuera de rango (<code>BOUND</code>)</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>6</td><td>#UD</td><td>Código de operación inválido</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>7</td><td>#NM</td><td>Coprocesador no disponible (CR0.TS = 1, <a href="../09-conmutacion-tareas/index.html#detalles">Clase 09</a>)</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>8</td><td>#DF</td><td>Doble falta</td><td class="cl-a">Aborto</td><td>Sí (siempre 0)</td></tr>
+<tr class="res"><td>9</td><td>—</td><td>Desborde de segmento del coprocesador (solo 386)</td><td>Falta</td><td>No</td></tr>
+<tr><td>10</td><td>#TS</td><td>TSS inválido</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>11</td><td>#NP</td><td>Segmento no presente</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>12</td><td>#SS</td><td>Falta del segmento de pila</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>13</td><td>#GP</td><td>Protección general</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr><td>14</td><td>#PF</td><td>Fallo de página (la dirección queda en CR2)</td><td class="cl-f">Falta</td><td>Sí (otro formato)</td></tr>
+<tr class="res"><td>15</td><td>—</td><td>Reservado</td><td></td><td></td></tr>
+<tr><td>16</td><td>#MF</td><td>Error de punto flotante x87</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>17</td><td>#AC</td><td>Alineación (con AM = 1 y AC = 1, en el nivel 3)</td><td class="cl-f">Falta</td><td>Sí (siempre 0)</td></tr>
+<tr><td>18</td><td>#MC</td><td>Chequeo de la máquina</td><td class="cl-a">Aborto</td><td>No</td></tr>
+<tr><td>19</td><td>#XM</td><td>Error de punto flotante SIMD (SSE)</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>20</td><td>#VE</td><td>Excepción de virtualización</td><td class="cl-f">Falta</td><td>No</td></tr>
+<tr><td>21</td><td>#CP</td><td>Protección del flujo de control (CET)</td><td class="cl-f">Falta</td><td>Sí</td></tr>
+<tr class="res"><td>22 a 31</td><td>—</td><td>Reservados por Intel</td><td></td><td></td></tr>
+<tr><td>32 a 255</td><td>—</td><td>Interrupciones de hardware (<code>INTR</code>, MSI) y de software (<code>INT n</code>)</td><td class="cl-i">Interrupción</td><td>No</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que "las veinte primeras (0 a 19) están reservadas exclusivamente para Intel" y que "de la 20 a la 31 están reservadas exclusivamente para la CPU". No hay dos grupos: los 32 vectores, del 0 al 31, son de Intel, y las excepciones nuevas fueron ocupando los que estaban libres (el 20 y el 21 llegaron con la virtualización y CET). El SO no debe usar ninguno de ellos para sus interrupciones. En la lista del original, el vector 6 decía "cogido de operación no válido": es <b>código</b>.</p>
+</article>
+
+<article class="sub" id="paso-mp">
+<h3>Antes de pasar a modo protegido</h3>
+<p>El procesador arranca en modo real, con la tabla de vectores del BIOS. Para pasar a modo protegido no alcanza con poner CR0.PE = 1: antes hay que deshabilitar las interrupciones (<code>CLI</code>, y la NMI desde el controlador), cargar la GDT con <code>LGDT</code> y, después de poner PE, hacer un salto lejano que cargue CS. La IDT se carga con <code>LIDT</code> y se reprograma el 8259, <b>antes</b> de volver a habilitar las interrupciones con <code>STI</code>. Si llegara una interrupción en el medio, el procesador buscaría un descriptor de 8 bytes donde hay vectores de 4, y la máquina se reiniciaría por triple falta.</p>
+<p class="note">Corrección al original: decía que "para pasar a modo protegido solo hay que cambiar el valor del bit PE". Es el paso que cambia el modo, pero sin la GDT y el salto lejano el procesador sigue con un CS del modo real, y sin la IDT la primera interrupción es fatal.</p>
+</article>
+</section>
+
+<!-- ===================================================== VII -->
+<section class="chap" id="puertas">
+<header class="chap-head"><p class="roman">Parte VII</p><h2>Las puertas de la IDT</h2><p class="chap-desc">Tres tipos de descriptor, tres formas de entrar a la rutina.</p></header>
+
+<article class="sub" id="tipos">
+<h3>Tres tipos de puerta</h3>
+<div class="scroll"><table class="t">
+<tr><th>Puerta</th><th>TIPO (32 bits)</th><th>Qué hace</th><th>IF al entrar</th></tr>
+<tr><td><b>De tarea</b></td><td>0101b (5)</td><td>Conmuta a otra tarea, con su propio TSS (<a href="../09-conmutacion-tareas/index.html#puerta">Clase 09</a>).</td><td>El de la tarea nueva</td></tr>
+<tr><td><b>De interrupción</b></td><td>1110b (Eh)</td><td>Salta a una rutina dentro de la tarea actual.</td><td><b>0</b></td></tr>
+<tr><td><b>De trampa</b></td><td>1111b (Fh)</td><td>Igual que la de interrupción…</td><td><b>Sin cambios</b></td></tr>
+</table></div>
+<p>Las de interrupción y de trampa difieren en un solo bit, el bit 8 (X en la figura de Angulo). Las del 286 tenían D = 0: TIPO 0110b y 0111b, con desplazamiento de 16 bits.</p>
+<p class="note">Corrección al original: la diapositiva de la puerta de tarea decía "Interrupt Gate" y describía bajo ese nombre a la puerta de tarea. Además, usaba la misma figura que la puerta de interrupción (las dos imágenes eran idénticas), así que la puerta de tarea no tenía figura. Acá va con su formato propio, más abajo.</p>
+</article>
+
+<article class="sub" id="pt">
+<h3>La puerta de tarea</h3>
+<p class="bitlbl"><span>31 · doble palabra alta (+4)</span><span>0</span></p>
+<div class="bits tg"><span class="z">reservado<small>31–16</small></span><span class="p">P<small>15</small></span><span class="p">DPL<small>14–13</small></span><span class="g">00101<small>12–8: S = 0, TIPO 0101</small></span><span class="z">res.<small>7–5</small></span><span class="z">reservado<small>4–0</small></span></div>
+<p class="bitlbl"><span>31 · doble palabra baja (+0)</span><span>0</span></p>
+<div class="bits gate2"><span class="g">selector del TSS<small>31–16</small></span><span class="z">reservado<small>15–0</small></span></div>
+<div class="side" style="margin-top:14px">
+<div class="txt">
+<p>Cuando la interrupción llega a una puerta de tarea, el procesador <b>conmuta</b> a la tarea del TSS que nombra la puerta, igual que un <code>CALL</code>: guarda la tarea actual, pone NT = 1 en la nueva y anota en su enlace el TSS de la interrumpida. La rutina termina con <code>IRET</code>, que vuelve a la tarea anterior.</p>
+<div class="scroll"><table class="t">
+<tr><th>Ventaja</th><th>Desventaja</th></tr>
+<tr><td><b>Aislamiento total</b>: la rutina tiene su propio espacio de direcciones, su pila y sus registros. Sirve aunque la tarea interrumpida esté rota (por ejemplo, con la pila dañada).</td><td>La conmutación es <b>lenta</b>: guarda y carga todo el contexto. Y la rutina no es reentrante: si la misma interrupción llega mientras se ejecuta, la tarea está ocupada.</td></tr>
+</table></div>
+</div>
+<div class="pic"><img class="fx" src="img/pt-mecanismo.png" style="max-height:300px" alt="Mecanismo de una puerta de tarea: la interrupción selecciona en la IDT una puerta de tarea, cuyo selector de TSS elige el descriptor del TSS en la GDT; el TR apunta al TSS con el contexto de la tarea de interrupción. Hay conmutación de tarea."></div>
+</div>
+<p class="note">Aclaración: Linux de 32 bits usaba una puerta de tarea para un solo vector, el de la <b>doble falta</b>, justamente porque la pila del núcleo podía ser la causa del problema. En 64 bits no hay puertas de tarea: para eso existe la <b>IST</b>, un campo de la puerta de 64 bits que elige una de siete pilas de emergencia guardadas en el TSS.</p>
+</article>
+
+<article class="sub" id="pi">
+<h3>Las puertas de interrupción y de trampa</h3>
+<div class="side">
+<div class="txt">
+<p>No hacen una conmutación de tarea: cambian de segmento de código <b>dentro de la misma tarea</b>, como una puerta de llamada (<a href="../08-puertas-llamada/index.html">Clase 08</a>). La puerta da el selector del segmento de código y el desplazamiento de la rutina; el descriptor del segmento da la base.</p>
+<p>A diferencia de la puerta de llamada, no copian parámetros: el procesador apila siempre lo mismo (EFLAGS, CS, EIP y, si cambia de nivel, SS y ESP).</p>
+</div>
+<div class="pic"><img class="fx" src="img/puerta-int.png" style="max-height:150px" alt="Formato de la puerta de interrupción o de trampa: doble palabra alta con el desplazamiento 31 a 16, P, DPL, 0111X y bits reservados; doble palabra baja con el selector y el desplazamiento 15 a 0."></div>
+</div>
+<img class="fx" src="img/puerta-int-mecanismo.png" style="max-height:290px;margin:10px auto 0" alt="Mecanismo de una puerta de interrupción: la interrupción selecciona en la IDT una puerta de interrupción. Su selector elige el descriptor del segmento en la GDT o la LDT, cuya base se suma al desplazamiento que da la puerta para llegar al segmento ejecutable con la rutina de servicio.">
+<p class="note">Correcciones a las figuras: en el formato, los bits 12 a 8 decían <b>0011X</b>, que es el de las puertas de 16 bits del 286 (D = 0). Para las de 32 bits es <b>0111X</b>, con D = 1. En el mecanismo, el descriptor de la IDT decía "puerta de tarea", pero el dibujo es el de una puerta de interrupción: no hay TSS, sino un segmento de código. Ya están corregidas. La puerta de trampa funciona igual.</p>
+</article>
+
+<article class="sub" id="if-tf">
+<h3>Qué pasa con las banderas</h3>
+<div class="side">
+<div class="pic"><img class="fx" src="img/eflags.png" style="max-height:120px" alt="Registro EFLAGS: bits 31 a 22 en 0; luego ID en 21, VIP en 20, VIF en 19, AC, VM, RF, 0, NT, IOPL de dos bits, OF, DF, IF, TF, SF, ZF, 0, AF, 0, PF, 1 y CF en el bit 0."></div>
+<div class="txt"><p>El procesador apila EFLAGS tal como estaba y después cambia algunas banderas para la rutina. <code>IRET</code> las restaura todas desde la pila.</p></div>
+</div>
+<div class="scroll"><table class="t cmp">
+<tr><th>Bandera</th><th>Puerta de interrupción</th><th>Puerta de trampa</th><th>Por qué</th></tr>
+<tr><td><b>IF</b> (interrupciones)</td><td>0</td><td>sin cambios</td><td>Con la de interrupción, la rutina empieza sin que nadie la interrumpa.</td></tr>
+<tr><td><b>TF</b> (paso a paso)</td><td>0</td><td>0</td><td>Si no, el depurador se metería también en la rutina.</td></tr>
+<tr><td><b>NT</b> (tarea anidada)</td><td>0</td><td>0</td><td>Para que el <code>IRET</code> de la rutina sea un retorno común, no de tarea (<a href="../09-conmutacion-tareas/index.html#lab-nt">Clase 09</a>).</td></tr>
+<tr><td><b>RF</b>, <b>VM</b></td><td>0</td><td>0</td><td>La rutina corre en modo protegido, sin la marca de reanudación.</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que con X = 1 (la puerta "de excepción", es decir, de trampa) "se pone el bit IF = 1". La puerta de trampa <b>no toca</b> IF: la rutina sigue con el IF que tenía el programa. Como el programa casi siempre corre con IF = 1, en la práctica la rutina puede ser interrumpida, pero no es porque la puerta lo ponga. Y el original decía que al entrar "se ponen a 0 los bits TF e IF": TF siempre, IF solo con la puerta de interrupción. Corrección a la figura de EFLAGS: VIP es el bit <b>20</b> y VIF el <b>19</b>; estaban al revés. Ya está corregida.</p>
+</article>
+
+<article class="sub" id="privilegio">
+<h3>Los controles de privilegio</h3>
+<div class="scroll"><table class="t">
+<tr><th>Control</th><th>Se aplica a</th><th>Si falla</th></tr>
+<tr><td>CPL ≤ DPL de la <b>puerta</b></td><td>Solo <code>INT n</code>, <code>INT3</code> e <code>INTO</code>. No a las interrupciones de hardware ni a las excepciones.</td><td>#GP con el vector en el código de error</td></tr>
+<tr><td>DPL del <b>código de destino</b> ≤ CPL</td><td>Todas: una interrupción nunca lleva a un nivel menos privilegiado.</td><td>#GP con el selector</td></tr>
+<tr><td>P = 1 en la puerta</td><td>Todas</td><td>#NP con el vector</td></tr>
+</table></div>
+<p>El primer control es el que deja que una aplicación llame a <code>INT 80h</code> (puerta con DPL 3) pero no a <code>INT 0Eh</code> (DPL 0): así no puede fingir un fallo de página. Lo viste en la <a href="../07-proteccion/index.html#practica">Clase 07</a>. El segundo es la razón por la que los manejadores están en el nivel 0: una interrupción de hardware puede llegar con cualquier CPL, y tiene que poder atenderse siempre.</p>
+</article>
+
+<article class="sub" id="pila">
+<h3>La pila de la interrupción</h3>
+<div class="pilas">
+<div><p class="tt">Sin cambio de nivel (CPL 0 → 0)</p><div class="stack">
+<div class="cell"><span class="addr">+12</span><span class="val">(lo que había)</span><span class="ptr"></span></div>
+<div class="cell new"><span class="addr">+8</span><span class="val">EFLAGS</span><span class="ptr"></span></div>
+<div class="cell new"><span class="addr">+4</span><span class="val">CS</span><span class="ptr"></span></div>
+<div class="cell new"><span class="addr">+0</span><span class="val">EIP</span><span class="ptr"></span></div>
+<div class="cell err"><span class="addr">−4</span><span class="val">código de error</span><span class="ptr">← ESP</span></div>
+</div></div>
+<div><p class="tt">Con cambio de nivel (CPL 3 → 0)</p><div class="stack">
+<div class="cell new"><span class="addr">+16</span><span class="val">SS viejo</span><span class="ptr">ESP0 del TSS</span></div>
+<div class="cell new"><span class="addr">+12</span><span class="val">ESP viejo</span><span class="ptr"></span></div>
+<div class="cell new"><span class="addr">+8</span><span class="val">EFLAGS</span><span class="ptr"></span></div>
+<div class="cell new"><span class="addr">+4</span><span class="val">CS</span><span class="ptr"></span></div>
+<div class="cell new"><span class="addr">+0</span><span class="val">EIP</span><span class="ptr"></span></div>
+<div class="cell err"><span class="addr">−4</span><span class="val">código de error</span><span class="ptr">← ESP</span></div>
+</div></div>
+</div>
+<p>Con cambio de nivel, el procesador toma SS0:ESP0 del TSS, igual que con una puerta de llamada (<a href="../08-puertas-llamada/index.html#pila-nivel">Clase 08</a>), y apila primero la pila vieja. El código de error, cuando lo hay, va al final, y <code>IRET</code> <b>no lo desapila</b>: la rutina tiene que hacerlo antes (<code>add esp, 4</code>).</p>
+<p class="note">Corrección al original: decía que se apilan "CS, IP y EFLAGS" y que <code>IRET</code> saca "CS, IP y EFLAGS". El orden es EFLAGS, CS, EIP al apilar, y EIP, CS, EFLAGS al desapilar; y en modo protegido son EIP (32 bits), y SS y ESP si cambia de nivel. También decía que, si el vector "no viene predefinido, viene dado por la instrucción INTR": INTR no es una instrucción, es la patita; el vector lo pone el 8259 en el bus de datos durante el INTA. En 64 bits, el procesador apila siempre SS y RSP, cambie o no de nivel.</p>
+</article>
+
+<article class="sub" id="recorrido">
+<h3>Probalo: el recorrido de una interrupción</h3>
+<p>Elegí qué ocurre, en qué nivel estaba el programa y qué puerta hay en la IDT para ese vector. El widget sigue los pasos del procesador, muestra la pila de la rutina y dónde va a seguir el programa después del <code>IRET</code>.</p>
+<div class="widget" id="w-idt">
+<div class="lv" id="idt-lv"></div>
+<div class="verdict" id="idt-out"></div>
+<div class="pilas" id="idt-pila"></div>
+<div id="idt-pasos"></div>
+<p class="note" id="idt-exp"></p>
+</div>
+<p>Para probar: <code>INT 80h</code> desde el nivel 3 con DPL 3 y con DPL 0; un #GP desde el nivel 3 y desde el nivel 0 (mirá el ESP); un #PF con puerta de trampa; una IRQ con puerta de tarea.</p>
+</article>
+</section>
+
+<!-- ===================================================== VIII -->
+<section class="chap" id="error">
+<header class="chap-head"><p class="roman">Parte VIII</p><h2>El código de error</h2><p class="chap-desc">Una palabra que deja el procesador en la pila para contarle al manejador qué pasó.</p></header>
+
+<article class="sub" id="err-que">
+<h3>Qué excepciones lo apilan</h3>
+<p>Algunas excepciones relacionadas con un segmento o un descriptor apilan un <b>código de error</b> de 32 bits, después del EIP. Su función es dar al núcleo el dato técnico de qué causó el fallo: qué selector, o qué entrada de la IDT.</p>
+<div class="scroll"><table class="t">
+<tr><th>Apilan código de error</th><th>No apilan</th></tr>
+<tr><td>#DF (8, siempre 0), #TS (10), #NP (11), #SS (12), #GP (13), #PF (14, con su propio formato), #AC (17, siempre 0), #CP (21)</td><td>Todas las demás excepciones (#DE, #DB, #BP, #OF, #UD, #NM, #MF…), las interrupciones de hardware, la NMI y <b>todas</b> las <code>INT n</code></td></tr>
+</table></div>
+<p class="note">Corrección al original: la lista de excepciones con código de error incluía "Divide by zero, Overflow, etc.". Esas no apilan código. Y decía que ocurren "cuando el procesador está atendiendo una interrupción o excepción", cuando pueden ocurrir en cualquier instrucción. También decía que la rutina debe "desapilar los errores que se han producido y atenderlos": hay un solo código, y la rutina tiene que sacarlo de la pila antes del <code>IRET</code>, porque el <code>IRET</code> no sabe que está ahí. Un detalle que confunde: si un programa ejecuta <code>INT 0Dh</code> (con una puerta que lo permita), el procesador <b>no</b> apila código de error, y la rutina del #GP desapilaría el EIP creyendo que es el código.</p>
+</article>
+
+<article class="sub" id="err-formato">
+<h3>El formato</h3>
+<img class="fx" src="img/codigo-error.png" style="max-height:70px;margin:6px auto 14px" alt="Formato del código de error: bits 31 a 16 sin uso, bits 15 a 3 el índice, bit 2 TI, bit 1 IDT y bit 0 EXT.">
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Campo</th><th>Significado</th></tr>
+<tr><td>0</td><td><b>EXT</b></td><td>1 si la excepción ocurrió <b>mientras se entregaba un evento externo</b> al programa: una interrupción de hardware o una excepción anterior. 0 si la causó el propio programa.</td></tr>
+<tr><td>1</td><td><b>IDT</b></td><td>1 si el índice es una entrada de la <b>IDT</b> (un número de vector). 0 si es un descriptor de la GDT o la LDT.</td></tr>
+<tr><td>2</td><td><b>TI</b></td><td>Solo vale si IDT = 0: 0 para la GDT, 1 para la LDT.</td></tr>
+<tr><td>15 a 3</td><td><b>Índice</b></td><td>El índice del descriptor, o el vector. Con IDT = 0, los bits 15 a 0 tienen la forma de un selector con RPL = 0.</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que EXT = 1 "indica que el error viene desde el exterior y por lo tanto es una interrupción". La excepción no deja de ser una excepción: EXT dice que ocurrió mientras el procesador intentaba entregar un evento externo. Por ejemplo, si llega la IRQ de un vector cuya puerta no está presente, el #NP tiene EXT = 1. Y el índice no "indica el selector donde se produjo el error": indica el descriptor (o la entrada de la IDT) que lo provocó; con un error de código 0, no hay ninguno en particular.</p>
+</article>
+
+<article class="sub" id="err-widget">
+<h3>Probalo: leé un código de error</h3>
+<div class="widget" id="w-err">
+<div class="lv" id="err-lv"></div>
+<div id="err-bits"></div>
+<div class="verdict" id="err-out" style="margin-top:14px"></div>
+<p class="note" id="err-exp"></p>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== IX -->
+<section class="chap" id="simultaneas">
+<header class="chap-head"><p class="roman">Parte IX</p><h2>Eventos simultáneos</h2><p class="chap-desc">Si varias cosas pasan en el mismo límite entre instrucciones, ¿cuál se atiende primero?</p></header>
+
+<article class="sub" id="reglas">
+<h3>Las reglas de atención</h3>
+<p>En el límite entre dos instrucciones, el procesador puede tener varios eventos pendientes. Atiende el de mayor prioridad. Los de menor prioridad que sean <b>excepciones</b> se descartan: como el programa sigue, van a volver a producirse cuando se repita la instrucción. Las <b>interrupciones</b> de menor prioridad, en cambio, quedan pendientes.</p>
+<div class="grid2">
+<div><img class="fx" src="img/prioridades-1.png" alt="Prioridades 1 a 5 según Angulo: 1, la mayor, reset del hardware y comprobación de la máquina; 2, depuración en el cambio de tarea (bit T del TSS); 3, intervenciones de hardware externas (FLUSH, STOPCLK, SMI, INIT); 4, depuración de la instrucción previa (punto de ruptura y trampas de depuración); 5, interrupciones externas (NMI y enmascarables)."></div>
+<div><img class="fx" src="img/prioridades-2.png" alt="Prioridades 6 a 8 según Angulo: 6, faltas al buscar la instrucción siguiente (punto de ruptura de código, límite del segmento de código, fallo de página de código); 7, faltas al decodificarla (más de 15 bytes, código de operación ilegal, coprocesador no disponible); 8, la menor, faltas al ejecutarla (desbordamiento, BOUND, TSS inválido, segmento no presente, pila, protección general, página de datos, alineación, x87 y SIMD)."></div>
+</div>
+<p class="cap">La tabla de Angulo, en ocho niveles. El manual de Intel actual usa diez: separa la NMI de las enmascarables, y el punto de ruptura de código de las faltas de búsqueda.</p>
+<div class="scroll"><table class="t">
+<tr><th>Prioridad</th><th>Evento (manual de Intel)</th></tr>
+<tr><td>1 (la mayor)</td><td>RESET y chequeo de la máquina (#MC)</td></tr>
+<tr><td>2</td><td>Trampa al conmutar a una tarea con T = 1 en el TSS</td></tr>
+<tr><td>3</td><td>Intervenciones del hardware: FLUSH, STOPCLK, SMI, INIT</td></tr>
+<tr><td>4</td><td>Trampas de la instrucción anterior: puntos de ruptura de datos, paso a paso (TF = 1)</td></tr>
+<tr><td>5</td><td><b>NMI</b></td></tr>
+<tr><td>6</td><td><b>Interrupciones de hardware enmascarables</b></td></tr>
+<tr><td>7</td><td>Falta por punto de ruptura de código</td></tr>
+<tr><td>8</td><td>Faltas al buscar la instrucción siguiente: límite del segmento de código, fallo de página de código</td></tr>
+<tr><td>9</td><td>Faltas al decodificarla: más de 15 bytes, código inválido (#UD), coprocesador no disponible (#NM)</td></tr>
+<tr><td>10 (la menor)</td><td>Faltas al ejecutarla: #OF, #BR, #TS, #NP, #SS, #GP, fallo de página de datos, #AC, #MF, #XM</td></tr>
+</table></div>
+<p class="note">Aclaración: mirá dónde quedan las interrupciones (5 y 6): entre las trampas de la instrucción que <b>terminó</b> y las faltas de la que <b>todavía no empezó</b>. Es lo que dice que una interrupción se atiende entre dos instrucciones. Correcciones a la tabla: "eliminación de fallos en la depuración de excepciones" es la traducción de <i>debug trap exceptions</i>: las <b>trampas de depuración</b>. "Codificación" es <b>decodificación</b>, y "coprocesador no válido" es coprocesador <b>no disponible</b>. Y en la regla de atención del original, el primer paso decía "analizar si hay más de una interrupción pendiente": son eventos de cualquier tipo, interrupciones o excepciones.</p>
+</article>
+</section>
+
+<!-- ===================================================== X -->
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte X</p><h2>Manos a la obra en Linux</h2><p class="chap-desc">Faltas que se repiten, trampas que avanzan y las interrupciones que nadie ve.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p>En la <a href="../07-proteccion/index.html#practica">Clase 07</a> provocamos #GP y #PF y leímos sus códigos de error, y en la <a href="../09-conmutacion-tareas/index.html#practica">Clase 09</a> vimos el TR y el IRET con NT. Ahora <a href="ejercicios/interrupciones.c">interrupciones.c</a> mira tres cosas nuevas: la diferencia entre faltas y trampas, el paso a paso, y las interrupciones de hardware de una máquina real.</p>
+<p><a class="dl" href="ejercicios/interrupciones.c" download>⬇ Descargar interrupciones.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/10-interrupciones/ejercicios/interrupciones.c
+gcc -O2 -o interrupciones interrupciones.c
+./interrupciones excepciones   <span class="c"># faltas y trampas: adónde apunta el EIP apilado</span>
+./interrupciones pasoapaso     <span class="c"># TF = 1: una trampa después de cada instrucción</span>
+./interrupciones irq           <span class="c"># quién interrumpe a la máquina</span>
+./interrupciones ruido         <span class="c"># cuántas veces interrumpen a este programa</span></pre>
+<p>El programa no necesita permisos de administrador. Linux convierte cada excepción en una señal (<code>SIGFPE</code>, <code>SIGILL</code>, <code>SIGTRAP</code>, <code>SIGSEGV</code>) y deja en su contexto el número de vector, el código de error y el RIP que apiló el procesador.</p>
+<p class="note">Las salidas de esta parte son de una corrida real en Linux 6.18 sobre x86-64, en una máquina virtual con 4 CPU. Los números de los pasos 3 y 4 van a ser distintos en tu máquina.</p>
+</article>
+
+<article class="sub" id="lab-exc">
+<h3>Paso 1 · Faltas y trampas</h3>
+<pre class="code" data-lang="./interrupciones excepciones">1) Cuatro excepciones. ¿Adónde apunta el RIP que apiló el procesador?
+  DIV por cero                       vector  0 #DE  error 0     RIP = la instrucción  → falta
+  UD2 (código de operación inválido) vector  6 #UD  error 0     RIP = la instrucción  → falta
+  INT3 (punto de ruptura)            vector  3 #BP  error 0     RIP = la siguiente    → trampa
+  Escribir en una página de lectura  vector 14 #PF  error 0x7   RIP = la instrucción  → falta
+    CR2 = 0x7fc95b8f9000: la dirección que falló
+    el manejador habilitó la escritura y volvió: la instrucción se repitió
+    y ahora pagina[0] = 42 (el manejador corrió 1 vez)
+
+2) La misma división, pero el manejador vuelve 4 veces sin mover el RIP:
+  el manejador corrió 5 veces: la falta se repitió hasta que movimos el RIP</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>#DE, #UD y #PF: RIP = la instrucción</td><td>Son <b>faltas</b>: el procesador apila la dirección de la instrucción que falló, para poder repetirla. Para seguir después de una división por cero, el manejador tiene que mover el RIP a mano.</td></tr>
+<tr><td>#BP: RIP = la siguiente</td><td><code>INT3</code> es una <b>trampa</b>: la instrucción ya se ejecutó. Por eso un depurador, después de un punto de ruptura, retrocede el RIP un byte.</td></tr>
+<tr><td>El #PF se arregla y la escritura se repite</td><td>El manejador cambió los permisos con <code>mprotect</code> y volvió sin tocar el RIP: el procesador repitió el <code>MOV</code>, y esta vez escribió el 42. Es lo mismo que hace el núcleo con la memoria virtual. Código 7: P = 1, escritura, usuario (<a href="../07-proteccion/index.html#lab-paginas">Clase 07</a>).</td></tr>
+<tr><td>La división se repitió 5 veces</td><td>Si el manejador de una falta vuelve sin corregir nada, la instrucción falla otra vez, para siempre. El programa la dejó repetirse 4 veces y a la quinta movió el RIP.</td></tr>
+</table></div>
+<p class="note">Aclaración: el error 0 de #DE, #UD y #BP no es un código del procesador, porque esas excepciones no lo apilan; Linux pone 0 en el campo. Y en el contexto de la señal se llama RIP porque es modo de 64 bits; en 32 bits sería el EIP.</p>
+</article>
+
+<article class="sub" id="lab-pp">
+<h3>Paso 2 · Paso a paso</h3>
+<pre class="code" data-lang="./interrupciones pasoapaso">1) Pongo TF = 1 con POPF y ejecuto un lazo de 5 vueltas:
+     mov $5, %ecx
+   1: add %ecx, %eax
+     dec %ecx
+     jnz 1b
+
+  trampas #DB recibidas: 16  (suma = 15)
+  RIP de cada trampa, relativo a pp_ini:
+    +5 +7 +9 +5 +7 +9 +5 +7 +9 +5 +7 +9 +5 +7 +9 +11
+  pp_fin = +11</pre>
+<ul class="list">
+<li>TF no está protegida: un programa la pone en 1 con <code>PUSHF</code> y <code>POPF</code>. Desde ahí, después de <b>cada</b> instrucción, el procesador genera una trampa #DB (vector 1). Es lo que usa un depurador para el comando <i>step</i>.</li>
+<li>16 trampas: una por el <code>MOV</code> y 3 por cada una de las 5 vueltas. Cada RIP es el de la instrucción <b>siguiente</b>: +5 después del <code>MOV</code> de 5 bytes, +7 después del <code>ADD</code>, +9 después del <code>DEC</code>, y de vuelta +5 por el salto. La última, +11, es la salida del lazo; ahí el manejador apaga TF en el EFLAGS guardado.</li>
+<li>El <code>POPF</code> que pone TF no genera trampa: la primera llega después de la instrucción que le sigue. Y el manejador corre con TF = 0, porque el procesador lo borra al entrar, como en cualquier interrupción.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-irq">
+<h3>Paso 3 · ¿Quién interrumpe a la máquina?</h3>
+<pre class="code" data-lang="./interrupciones irq">1) Las fuentes de interrupción de esta máquina (4 CPU), sumando todas las CPU:
+
+  IRQ        total  en 1 s  controlador, entrada y dispositivo
+  24             1       0  IO-APIC 5-edge ACPI:Ged
+  25             1       0  IO-APIC 6-edge ACPI:Ged
+  26             3       0  IO-APIC 4-edge ttyS0
+  36          4326       0  PCI-MSIX-0000:00:02.0 1-edge virtio1-req.0
+  40          1221       0  PCI-MSIX-0000:00:04.0 1-edge virtio3-req.0
+  48           924       0  PCI-MSIX-0000:00:08.0 1-edge virtio7-input.0
+  49           973       0  PCI-MSIX-0000:00:08.0 2-edge virtio7-output.0
+  52           317       0  PCI-MSIX-0000:00:09.0 2-edge virtio8-tx
+  ...
+  NMI            0       0  Non-maskable interrupts
+  LOC        36927     108  Local timer interrupts
+  SPU            0       0  Spurious interrupts
+  RES          575       0  Rescheduling interrupts
+  CAL        28893       7  Function call interrupts
+  TLB          938       0  TLB shootdowns
+
+  Líneas numeradas: 3 por el IO-APIC, 26 por mensajes (MSI/MSI-X), 0 de otro tipo.
+
+2) El temporizador local (LOC) de cada CPU en ese segundo:
+   CPU0: 21  CPU1: 25  CPU2: 25  CPU3: 37</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>3 líneas por el IO-APIC, 26 por MSI-X</td><td>La historia de la <a href="#apic">Parte V</a> en una máquina: el puerto serie (la vieja IRQ 4, la COM1) todavía entra por una patita del IO-APIC, y los discos y la red virtuales usan mensajes. Ni un 8259: en un PC de escritorio verías además la IRQ 1 (teclado) y la 8 (RTC), con sus números de siempre.</td></tr>
+<tr><td>LOC: el temporizador local</td><td>Es la interrupción del LAPIC de cada núcleo, la que usa Linux para repartir el tiempo. Unas 25 por segundo en cada CPU, aunque el núcleo está compilado con 250 (<code>CONFIG_HZ=250</code>): con la máquina quieta, Linux no programa los tics de las CPU que no tienen nada que hacer (<code>NO_HZ_IDLE</code>).</td></tr>
+<tr><td>RES, CAL, TLB</td><td>Interrupciones <b>entre procesadores</b> (IPI): un núcleo le pide a otro que replanifique, que ejecute una función o que vacíe su TLB porque cambió una tabla de páginas.</td></tr>
+<tr><td>NMI = 0</td><td>No hubo errores graves ni un perro guardián activo en esta máquina virtual.</td></tr>
+</table></div>
+<p class="note">Aclaración: el número de la izquierda (24, 36…) es el número de IRQ <b>de Linux</b>, no el vector. El vector lo elige el núcleo al programar el IO-APIC o el mensaje MSI, entre el 20h y el EAh; los de arriba (EBh a FFh) son del sistema: el temporizador local es el ECh y la replanificación, el FDh.</p>
+</article>
+
+<article class="sub" id="lab-ruido">
+<h3>Paso 4 · ¿Cuántas veces me interrumpen?</h3>
+<pre class="code" data-lang="./interrupciones ruido">1) Un lazo lee el TSC sin parar durante 1 s, fijado a la CPU 1.
+   Si entre dos lecturas pasa más de 1 µs, alguien le sacó la CPU al programa.
+
+  huecos de más de 1 µs: 2733
+    1 a 2 µs        145
+    2 a 5 µs        166
+    5 a 10 µs       962
+    10 a 50 µs     1448
+    50 µs a 1 ms     12
+  el más largo: 617.7 µs; tiempo perdido en total: 37.510 ms de 1000
+
+2) En el mismo segundo, /proc/interrupts contó 250 interrupciones del
+   temporizador local (LOC) en la CPU 1. (TSC a 2100 MHz)</pre>
+<ul class="list">
+<li>Un programa no ve sus interrupciones: el procesador lo detiene, ejecuta la rutina y vuelve con <code>IRET</code> como si nada. Pero el tiempo pasa: el lazo lee el contador de ciclos (TSC) sin parar, y cada salto grande entre dos lecturas es una interrupción.</li>
+<li>Ahora LOC dio <b>250</b> en la CPU 1: con la CPU ocupada, el temporizador marca los 250 tics por segundo de <code>CONFIG_HZ</code>. En el paso 3, con la CPU libre, eran 25.</li>
+<li>Hubo muchos más huecos (2733) que tics del temporizador. La diferencia es de la <b>máquina virtual</b>: el hipervisor también interrumpe a la CPU virtual para atender sus propios eventos, y esas interrupciones no pasan por la IDT de Linux, así que no aparecen en <code>/proc/interrupts</code>. En una máquina física, los huecos se parecen mucho más a LOC.</li>
+<li>En total, el programa perdió menos del 4 % del segundo atendiendo interrupciones de otros.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-ejercicios">
+<h3>Paso 5 · Ahora vos: modificá y predecí</h3>
+<p>Cada ejercicio cambia una línea de <code>interrupciones.c</code>. Antes de compilar, escribí qué esperás ver. Después corré y compará. Las respuestas son de corridas reales.</p>
+<div class="steps one"><div class="step"><p class="n">1</p><p>En <code>modo_pasoapaso</code>, cambiá <code>mov $5, %%ecx</code> por <code>mov $100, %%ecx</code>. ¿Cuántas trampas va a haber?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>301</b>: una por el <code>MOV</code> y 3 por cada una de las 100 vueltas. La suma da 5050. El programa sigue tardando muy poco, aunque cada instrucción provoca una excepción, una entrada al núcleo y una señal.</p></details>
+<div class="steps one"><div class="step"><p class="n">2</p><p>En <code>manejador_pp</code>, borrá la línea que apaga TF al llegar a <code>pp_fin</code>. ¿Qué pasa?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>El programa termina, pero tarda unos <b>2 segundos</b> en lugar de milisegundos, todos de tiempo de sistema. Con TF = 1, cada instrucción del resto del programa genera una trampa, incluidas las de <code>printf</code>: la lista de RIP muestra direcciones de la biblioteca de C. El manejador corre con TF = 0, porque la entrada por la IDT lo borra, pero al volver se restaura el EFLAGS con TF = 1.</p></details>
+<div class="steps one"><div class="step"><p class="n">3</p><p>En <code>modo_excepciones</code>, cambiá <code>ud2</code> por <code>.byte 0xce</code>, que es la instrucción <code>INTO</code>. ¿Da #OF, la trampa del vector 4?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>No: da <b>#UD</b>, vector 6, una falta. <code>INTO</code> no existe en modo de 64 bits (el ensamblador ni siquiera la acepta por su nombre), así que el byte CEh es un código de operación inválido. Lo mismo pasa con <code>BOUND</code>, el vector 5.</p></details>
+<div class="steps one"><div class="step"><p class="n">4</p><p>En <code>modo_excepciones</code>, borrá la línea que lee <code>pagina[0]</code> antes de escribirla. ¿Cambia el código de error del #PF?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Sí: pasa de 7 a <b>6</b>. Una página anónima recién pedida con <code>mmap</code> no está en memoria hasta que se la usa por primera vez, así que P = 0: es un fallo por página ausente, no por protección. El manejador hace lo mismo y la escritura se repite bien.</p></details>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">Tipos</p><p>Hardware (asíncronas: INTR, NMI), software (<code>INT n</code>) y excepciones (sincrónicas). Faltas: se repite la instrucción. Trampas: sigue la siguiente. Abortos: no se sigue.</p></div>
+<div class="card"><p class="tag">Tablas</p><p>256 vectores. Modo real: 4 bytes (IP, CS), 1 KB en 0, IDTR = 0/3FFh tras el RESET. Modo protegido: IDT de puertas de 8 bytes, 2 KB, en IDTR.base + 8 × n. Vectores 0 a 31 de Intel.</p></div>
+<div class="card"><p class="tag">8259</p><p>IRR, IMR, ISR. Dos INTA; vector = base (ICW2) + línea. EOI antes del IRET (dos, con cascada). Anidado completo por omisión; SFNM para el maestro; rotación, máscara especial y sondeo.</p></div>
+<div class="card"><p class="tag">APIC y MSI</p><p>IO-APIC para las líneas, un LAPIC por núcleo, con su temporizador y las IPI. Hoy casi todo llega por mensajes MSI, sin patitas.</p></div>
+<div class="card"><p class="tag">Puertas</p><p>Tarea (5): conmuta. Interrupción (Eh): IF = 0. Trampa (Fh): IF sin cambios. Todas: TF = NT = 0. CPL ≤ DPL de la puerta solo para INT n.</p></div>
+<div class="card"><p class="tag">Pila y error</p><p>[SS, ESP], EFLAGS, CS, EIP, [código de error]. EXT, IDT, TI e índice. IRET no saca el código: lo saca la rutina.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 14, interrupciones y excepciones, de donde salen las figuras y tablas 14.x.</p></div>
+<div class="card sm"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, volumen 3A, capítulo 6: interrupciones y excepciones (vectores, clases, prioridades, IDT, puertas, código de error), y capítulos 11 y 12: el APIC y MSI. En inglés, en el sitio de Intel.</p></div>
+<div class="card sm"><p class="tag">Intel 8259A</p><p><b>8259A Programmable Interrupt Controller</b>, hoja de datos. Intel, 1988. ICW, OCW, los modos de prioridad, la cascada y el sondeo. En inglés.</p></div>
+<div class="card sm"><p class="tag">Linux</p><p>Código fuente del núcleo: <code>arch/x86/include/asm/irq_vectors.h</code> (los vectores del sistema), <code>arch/x86/kernel/idt.c</code> (la IDT) y <code>arch/x86/kernel/i8259.c</code> (el 8259). Y el archivo <code>/proc/interrupts</code>. En inglés.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../09-conmutacion-tareas/index.html"><p class="tag">← Clase 09</p><h4>Conmutación de tareas</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
+  <div class="card soon"><p class="tag">Clase 11 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="clase10.js"></script>
+</body>
+</html>
