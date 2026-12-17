@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Clase 08 · Puertas de llamada</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir a la clase</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Clase 08 · Autoevaluación</p>
+    <h1>Puertas de llamada</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "¿Dónde puede estar el descriptor de una puerta de llamada?", "o": ["Solo en la GDT", "En la GDT o en la LDT", "En la IDT", "En el TSS"], "a": 1, "e": "Las puertas de llamada pueden estar en la GDT o en la LDT. La IDT solo acepta puertas de interrupción, de trampa y de tarea."},
+ {"q": "Una aplicación ejecuta CALL SEL_PUERTA:12345678h. ¿Dónde empieza a ejecutarse el código destino?", "o": ["En 12345678h del segmento destino", "En el desplazamiento guardado en la puerta", "En el desplazamiento 0 del segmento destino", "En la dirección de ESP0 del TSS"], "a": 1, "e": "El desplazamiento de la instrucción se ignora: el punto de entrada lo fija la puerta. Quien llama elige qué puerta usa, no dónde entra."},
+ {"q": "Con CPL 3, selector de la puerta con RPL 3, puerta con DPL 3 y código destino normal con DPL 0, ¿qué pasa con un CALL y con un JMP por esa puerta?", "o": ["Los dos pasan y el CPL queda en 0", "CALL pasa y el CPL queda en 0; JMP da #GP", "Los dos dan #GP", "JMP pasa y CALL da #GP"], "a": 1, "e": "Las dos pasan la primera comprobación (máx(3, 3) ≤ 3). Pero JMP exige DPL destino = CPL, porque no guarda dirección de retorno: solo CALL puede subir de nivel."},
+ {"q": "¿Qué indica el bit P en el descriptor de una puerta de llamada?", "o": ["Que el segmento destino está en memoria", "Que la puerta es válida; si es 0, usarla da #NP", "Que la puerta es privilegiada", "Que se copian parámetros"], "a": 1, "e": "P habla de la puerta. El segmento destino tiene su propio descriptor, con su propio bit P, que se revisa después."},
+ {"q": "Un CALL por puerta lleva del nivel 3 al nivel 0. ¿Dónde guarda el procesador el CS:EIP de retorno?", "o": ["En la pila vieja, la del nivel 3", "En la pila nueva, la del nivel 0, junto con el SS:ESP viejo", "En el TSS", "En la puerta"], "a": 1, "e": "Toma SS0:ESP0 del TSS, apila ahí el SS:ESP viejo, copia WC parámetros y apila CS:EIP. Si quedara en la pila vieja, la aplicación podría modificarla."},
+ {"q": "Una rutina entra por una puerta de 32 bits con WC = 3 que cambió de nivel. ¿Con qué instrucción tiene que volver?", "o": ["RET", "IRET", "RET 12 (RET lejano)", "RET 3"], "a": 2, "e": "RET lejano con n = 4 × WC = 12: descarta los parámetros en la pila nueva y, al recuperar la vieja, también ahí."},
+ {"q": "¿Por qué el TSS tiene SS0:ESP0, SS1:ESP1 y SS2:ESP2, pero no SS3:ESP3?", "o": ["Porque el nivel 3 no usa pila", "Porque al nivel 3 nunca se entra por una puerta: solo se vuelve, y su SS:ESP queda guardado en la pila nueva", "Porque está en la GDT", "Por un error del 386"], "a": 1, "e": "El TSS guarda la pila inicial de cada nivel al que se puede entrar subiendo. Al nivel 3 solo se llega con un retorno."},
+ {"q": "Un servicio del SO (CPL 0) recibe el selector 0018h y su CS de retorno es 0033h. ¿Qué hace ARPL con ellos?", "o": ["Nada: 0018h ya es válido", "Lo cambia a 001Bh y pone ZF = 1", "Lo cambia a 0033h", "Da #GP"], "a": 1, "e": "El RPL del recibido (0) es menor que el del CS de retorno (3): ARPL lo sube a 3 (0018h → 001Bh) y pone ZF = 1. Si después lo carga en DS para datos con DPL 0, máx(0, 3) > 0 y da #GP."},
+ {"q": "¿Para qué crea el SO un descriptor alias?", "o": ["Para acelerar los accesos", "Para tener otra vista de la misma memoria con otros derechos, por ejemplo escribir un segmento de código o una tabla de descriptores", "Para duplicar la memoria", "Para que la aplicación cree puertas"], "a": 1, "e": "Un segmento de código nunca es escribible, y las tablas de descriptores no tienen descriptor propio de datos. Un alias de datos con DPL 0 y la misma base y límite le da al SO esa vía."},
+ {"q": "En un segmento de pila con expansión hacia abajo (ED = 1, B = 1) y límite 0000EFFFh, ¿qué desplazamientos son válidos y cómo se agranda la pila?", "o": ["0 a EFFFh; se sube el límite", "F000h a FFFFFFFFh; se baja el límite", "F000h a FFFFh; se mueve la base", "0 a FFFFFFFFh; no hace falta"], "a": 1, "e": "Con ED = 1 valen los desplazamientos por encima del límite. Bajarlo agrega espacio justo debajo de la pila sin mover la base ni cambiar ningún desplazamiento guardado. Pasarse da #SS."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

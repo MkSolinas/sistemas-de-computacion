@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 08 · Puertas de llamada · Sistemas de Computación</title>
+<meta name="claude:search" content="Clase de arquitectura de computadoras en formato artículo: puertas de llamada del Pentium (IA-32). Transferencias de control intranivel e internivel, formato de JMP y CALL lejanos, descriptor de la puerta de llamada (selector, desplazamiento, P, DPL, TIPO, WC), fases y comprobaciones de privilegio de CALL y JMP por puerta, cambio de pila con el TSS y copia de parámetros, RET n, el caballo de Troya y el ayudante confundido, EPL, RPL y la instrucción ARPL, descriptores alias, segmentos de pila con expansión hacia abajo, excepción #SS y pila que crece a demanda, puertas en x86-64 y práctica en Linux con modify_ldt y CALL lejano a 32 bits. Incluye tres widgets: codificador de puertas, simulador de CALL y JMP por puerta con las pilas, y pila convencional o expand-down.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="clase08.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat clase_08_puertas_de_llamada.md</p>
+    <p class="eyebrow">Clase 08</p>
+    <h1>Puertas de <span class="hl">llamada</span></h1>
+    <p class="lead">Cómo pasa el control de un segmento de código a otro, cómo se entra a un nivel más privilegiado sin romper la protección, qué hace el procesador con la pila en el camino y cómo se defiende el sistema operativo de los parámetros tramposos.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 30 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En esta clase</p>
+  <ol>
+    <li><a href="#obj">Objetivos de la clase</a></li>
+    <li><a href="#transferencias">I. Transferencias de control</a></li>
+    <li><a href="#puerta">II. La puerta de llamada</a></li>
+    <li><a href="#fases">III. Paso a paso</a></li>
+    <li><a href="#pila">IV. La pila al cambiar de nivel</a></li>
+    <li><a href="#troya">V. El caballo de Troya y ARPL</a></li>
+    <li><a href="#alias">VI. Descriptores alias</a></li>
+    <li><a href="#segpila">VII. Segmentos de pila</a></li>
+    <li><a href="#practica">VIII. Manos a la obra en Linux</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Objetivos de la clase</h2></header>
+<article class="sub">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Distinguir las transferencias de control <b>intranivel</b> e <b>internivel</b>, y qué controla el procesador en cada una.</p></div>
+<div class="step"><p class="n">2</p><p>Leer y armar el <b>descriptor de una puerta de llamada</b>: selector, desplazamiento, DPL y WC.</p></div>
+<div class="step"><p class="n">3</p><p>Seguir un <code>CALL</code> por puerta: las <b>dos comprobaciones</b>, el <b>cambio de pila</b> desde el TSS, la copia de parámetros y el <code>RET n</code>.</p></div>
+<div class="step"><p class="n">4</p><p>Explicar el <b>caballo de Troya</b> y cómo lo evitan el RPL y <code>ARPL</code>.</p></div>
+<div class="step"><p class="n">5</p><p>Explicar los <b>descriptores alias</b> y los segmentos de pila con <b>expansión hacia abajo</b>, y verlos funcionar en Linux.</p></div>
+</div>
+<p class="note">Esta clase continúa la <a href="../07-proteccion/index.html">Clase 07</a>. Allá están las reglas de CPL, DPL y RPL, los segmentos ajustables y una introducción a las puertas, SYSENTER y SYSCALL. Acá no las repetimos: las usamos y vamos más a fondo.</p>
+</article>
+</section>
+
+<!-- ===================================================== I -->
+<section class="chap" id="transferencias">
+<header class="chap-head"><p class="roman">Parte I</p><h2>Transferencias de control</h2><p class="chap-desc">Cuando el programa deja de ejecutar un segmento de código y pasa a otro.</p></header>
+
+<article class="sub" id="que-es">
+<h3>Saltar a otro segmento</h3>
+<p>Una <b>transferencia de control lejana</b> ocurre cuando el flujo de instrucciones pasa de un segmento de código a otro. Para eso hay que cargar un selector nuevo en <b>CS</b>. El procesador revisa el descriptor de destino (en la GDT o en la LDT) y, si no hay impedimento, lo carga en el registro caché oculto de CS, desde donde controla el segmento activo (<a href="../05-memoria-segmentada/index.html">Clase 05</a>).</p>
+<div class="scroll"><table class="t">
+<tr><th>Instrucción</th><th>Qué hace</th><th>Formato lejano</th></tr>
+<tr><td><code>JMP</code> lejano</td><td>Salta y no guarda nada.</td><td><code>EA</code> + desplazamiento (4 bytes) + selector (2 bytes): <b>7 bytes</b>. O indirecto, con el puntero en memoria.</td></tr>
+<tr><td><code>CALL</code> lejano</td><td>Apila CS y EIP de retorno, y salta.</td><td><code>9A</code> + desplazamiento + selector: también <b>7 bytes</b>. O indirecto.</td></tr>
+<tr><td><code>RET</code> lejano</td><td>Desapila EIP y CS.</td><td><code>CB</code>: <b>1 byte</b>. <code>CA n</code>: 3 bytes, y además descarta <i>n</i> bytes de parámetros.</td></tr>
+<tr><td><code>INT n</code>, excepciones</td><td>Apilan EFLAGS, CS y EIP, y entran por la IDT.</td><td><code>CD n</code>: 2 bytes.</td></tr>
+<tr><td><code>IRET</code></td><td>Desapila EIP, CS y EFLAGS.</td><td><code>CF</code>: 1 byte.</td></tr>
+</table></div>
+<p>El formato del <code>JMP</code> o <code>CALL</code> lejano directo, en el orden en que queda en memoria:</p>
+<div class="bits ins"><span class="g">EA / 9A<small>código de operación · 1 byte</small></span><span class="k">desplazamiento → EIP<small>4 bytes</small></span><span class="p">selector → CS<small>2 bytes</small></span></div>
+<p class="note">Corrección al original: decía que <code>JMP</code>, <code>CALL</code> y <code>RET</code> "normalmente tienen 7 bytes". Solo el <code>JMP</code> y el <code>CALL</code> lejanos <b>directos</b> de 32 bits (con el puntero dentro de la instrucción) ocupan 7 bytes; en código de 16 bits son 5. <code>RET</code> lejano no lleva dirección, porque la saca de la pila: ocupa 1 o 3 bytes. Y en modo de 64 bits las formas directas ni siquiera existen: solo se puede hacer <code>JMP</code> o <code>CALL</code> lejano indirecto, con el puntero en memoria. Lo vas a ver en la <a href="#lab-lejano">práctica</a>.</p>
+</article>
+
+<article class="sub" id="intranivel">
+<h3>Intranivel: mismo nivel de privilegio</h3>
+<div class="side">
+<div class="txt">
+<p>El segmento <b>peticionario</b> (el que salta) y el <b>solicitado</b> (el destino) tienen el mismo nivel. En la figura, C<sub>12A</sub> salta con <code>JMP</code> a C<sub>12B</sub> y llama con <code>CALL</code> a CGA, un código del área global del mismo nivel, que vuelve con <code>RET</code>.</p>
+<p>No hay riesgo de corromper un nivel más privilegiado, así que alcanza con cargar CS. Antes, el procesador revisa:</p>
+<div class="scroll"><table class="t">
+<tr><th>Control</th><th>Condición</th><th>Si falla</th></tr>
+<tr><td>Tipo</td><td>El descriptor es de <b>código</b> (S = 1 y bit 3 del TIPO = 1, el bit E del libro).</td><td>#GP(selector)</td></tr>
+<tr><td>Privilegio</td><td>DPL = CPL y RPL ≤ CPL (o DPL ≤ CPL si es ajustable).</td><td>#GP(selector)</td></tr>
+<tr><td>Presencia</td><td>P = 1.</td><td>#NP(selector)</td></tr>
+<tr><td>Límite</td><td>El nuevo EIP no supera el límite del segmento.</td><td>#GP(0)</td></tr>
+</table></div>
+</div>
+<div class="pic"><img class="fx" src="img/intranivel.png" style="max-height:380px" alt="Cono de privilegio de la tarea 1, con los niveles 0 a 3 y el área global a la izquierda. En el nivel 2, el código C12A salta con JMP a C12B y llama con CALL a CGA, un código del área global del mismo nivel, que vuelve con RET."></div>
+</div>
+<p class="note">Corrección al original: listaba solo los controles de límite y de tipo. También se controlan el <b>privilegio</b> (es lo que impide que un salto "intranivel" sea en realidad un salto a otro nivel) y la <b>presencia</b> del segmento. Y en la figura decía "área gobal"; ya está corregido.</p>
+</article>
+
+<article class="sub" id="internivel">
+<h3>Internivel: distinto nivel de privilegio</h3>
+<p>Una aplicación necesita servicios del SO, que están en un nivel más privilegiado. Pero la regla de la <a href="../07-proteccion/index.html#regla-codigo">Clase 07</a> dice que un <code>JMP</code> o <code>CALL</code> directo solo va a código del mismo nivel. Si la aplicación pudiera saltar a <b>cualquier</b> dirección del núcleo, podría entrar a la mitad de una rutina, salteándose sus controles. Hace falta un camino que fije <b>por dónde</b> se entra.</p>
+<div class="scroll"><table class="t">
+<tr><th>Dirección</th><th>Cómo se hace</th><th>Ejemplos</th></tr>
+<tr><td>Hacia adentro (más privilegio)</td><td>Solo a través de una <b>puerta</b>, que fija el punto de entrada.</td><td><code>CALL</code> por puerta de llamada, <code>INT n</code>, excepciones e interrupciones (puertas de la IDT), <code>SYSENTER</code> y <code>SYSCALL</code> (puntos de entrada en registros MSR).</td></tr>
+<tr><td>Hacia afuera (menos privilegio)</td><td>Solo como <b>retorno</b> de una entrada anterior.</td><td><code>RET</code> lejano, <code>IRET</code>, <code>SYSEXIT</code>, <code>SYSRET</code>.</td></tr>
+</table></div>
+<p class="note">Aclaración: el original decía que en una transferencia internivel "el segmento destino debe tener siempre MAYOR PL". Vale para la <b>entrada</b>, y "mayor PL" quiere decir <b>más privilegio</b>, o sea un número <b>menor</b> (0 es el más privilegiado). La vuelta también es internivel y va en sentido contrario: un <code>RET</code> lejano lleva a un nivel menos privilegiado. Lo que nunca existe es una <b>entrada</b> directa a un nivel menos privilegiado: el código privilegiado no salta a código menos confiable, porque le daría una dirección de retorno al núcleo.</p>
+</article>
+</section>
+
+<!-- ===================================================== II -->
+<section class="chap" id="puerta">
+<header class="chap-head"><p class="roman">Parte II</p><h2>La puerta de llamada</h2><p class="chap-desc">Un descriptor que no describe memoria, sino un punto de entrada autorizado.</p></header>
+
+<article class="sub" id="definicion">
+<h3>Una llave con dirección fija</h3>
+<div class="side">
+<div class="txt">
+<p>Una <b>puerta de llamada</b> (PLL) es un descriptor de 8 bytes en la <b>GDT o en la LDT</b>. No describe un segmento: guarda un <b>selector</b> de código y un <b>desplazamiento</b>, es decir, un punto de entrada. Se usa así:</p>
+<pre class="code" data-lang="asm">call  SEL_PUERTA:0     <span class="c">; el desplazamiento se ignora</span></pre>
+<p>El procesador ve que el selector apunta a una puerta y salta a la dirección que guarda <b>la puerta</b>. Quien llama elige <b>qué</b> puerta usar, pero no <b>dónde</b> entra: el desplazamiento de la instrucción no se usa.</p>
+<p>En la figura, C<sub>13</sub> (nivel 3) llama a la PLL y entra a C<sub>10</sub> (nivel 0). Al cambiar de nivel, el procesador cambia de pila: la del nivel 3 queda como "pila vieja" y se pasa a la del nivel 0, la "pila nueva". El <code>RET</code> del final de C<sub>10</sub> vuelve a C<sub>13</sub> y a la pila vieja.</p>
+</div>
+<div class="pic"><img class="fx" src="img/puerta-n3-n0.png" style="max-height:440px" alt="Cono de la tarea 1. Desde el código C13 del nivel 3, un CALL va a la PLL, también en el nivel 3, que lleva al código C10 del nivel 0; el RET de C10 vuelve a C13. A la derecha, la pila vieja pasa a la pila nueva."></div>
+</div>
+<div class="side">
+<div class="txt">
+<p>La puerta es una <b>llave</b> que el programador de sistemas le construye al programador de aplicaciones: abre un solo procedimiento, y desde su entrada. La rutina termina con <code>RET</code>, que devuelve el control al código original.</p>
+<p>Solo el SO puede crear puertas, porque las tablas de descriptores no son accesibles desde el nivel 3. En Linux, la llamada <code>modify_ldt</code> deja que un proceso agregue descriptores a su LDT, pero solo de código o datos con DPL 3: no hay forma de pedirle una puerta (<a href="#lab-ldt">práctica</a>).</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/punto-entrada.png" style="max-height:260px" alt="La puerta de llamada apunta a la entrada de un procedimiento dentro de un segmento de código; el procedimiento accedido termina con RET, que es la salida."></div>
+</div>
+<p class="note">Corrección al original: una diapositiva decía que la puerta está "en el área global, es decir en la GDT", y otra que puede ser un "descriptor local o global". Lo correcto es lo segundo: las puertas de llamada pueden estar en la <b>GDT o en la LDT</b>. Lo que no se puede es ponerlas en la IDT, que solo acepta puertas de interrupción, de trampa y de tarea.</p>
+</article>
+
+<article class="sub" id="descriptor">
+<h3>El descriptor de la puerta</h3>
+<div class="bits gate" style="margin-top:12px"><span class="k">desplazamiento 31–16</span><span class="p">P</span><span class="p">DPL</span><span class="z">0</span><span class="g">TIPO</span><span class="z">000</span><span class="p">WC</span></div>
+<p class="bitlbl"><span>doble palabra alta (+4) · bit 31</span><span>bit 0</span></p>
+<div class="bits gate2"><span class="g">selector del segmento de código</span><span class="k">desplazamiento 15–0</span></div>
+<p class="bitlbl"><span>doble palabra baja (+0) · bit 31</span><span>bit 0</span></p>
+<div class="scroll" style="margin-top:14px"><table class="t">
+<tr><th>Campo</th><th>Bits</th><th>Qué indica</th></tr>
+<tr><td>Selector</td><td>16</td><td>El segmento de código destino. Se carga en CS.</td></tr>
+<tr><td>Desplazamiento</td><td>32</td><td>El punto de entrada dentro de ese segmento. Se carga en EIP. Está partido en dos mitades.</td></tr>
+<tr><td>P</td><td>1</td><td>Si la <b>puerta</b> es válida. Con P = 0, usarla da #NP.</td></tr>
+<tr><td>DPL</td><td>2</td><td>El nivel <b>menos privilegiado</b> que puede usar la puerta. Con DPL 3, la puede usar cualquiera.</td></tr>
+<tr><td>S</td><td>1</td><td>0: descriptor del sistema (no es código ni datos).</td></tr>
+<tr><td>TIPO</td><td>4</td><td><b>1100b = Ch</b>: puerta de llamada de 386, de 32 bits. 0100b = 4: puerta de 286, de 16 bits.</td></tr>
+<tr><td>WC</td><td>5</td><td><i>Word Count</i>: cuántos parámetros copiar de una pila a la otra si cambia el nivel. De 0 a 31; dobles palabras en una puerta de 32 bits, palabras en una de 16.</td></tr>
+</table></div>
+<p>Las cuatro funciones de la puerta, entonces: decir <b>a qué segmento</b> se va, fijar el <b>punto de entrada</b>, decir <b>cuántos parámetros</b> se copian y definir sus <b>atributos</b> (quién puede usarla y si es válida).</p>
+<p class="note">Corrección al original: decía que P "indica si el segmento al que referencia el descriptor está cargado en memoria". En una puerta, P habla de <b>la puerta</b>. El segmento de código destino tiene su propio descriptor con su propio bit P, que se revisa después: si es 0, da #NP con el selector del código. Y el DPL es el de la puerta, no "el de la PLL a la que referencia".</p>
+</article>
+
+<article class="sub" id="codificador">
+<h3>Probalo: armá una puerta</h3>
+<p>Elegí el selector del código destino, el punto de entrada y los atributos. El widget arma los 8 bytes del descriptor, como los escribiría el SO en la GDT.</p>
+<div class="widget" id="w-gate">
+<div class="lv" id="gate-lv"></div>
+<div id="gate-bits"></div>
+<div class="verdict" id="gate-out" style="margin-top:14px"></div>
+<p class="note" id="gate-exp"></p>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== III -->
+<section class="chap" id="fases">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Paso a paso: un CALL por puerta</h2><p class="chap-desc">Qué lee el procesador, en qué orden, y qué comprueba antes de dejar pasar.</p></header>
+
+<article class="sub" id="mecanismo">
+<h3>Las cuatro fases</h3>
+<img class="fx" src="img/mecanismo-pll.png" style="max-height:520px;margin:6px auto 16px" alt="Mecanismo de la transferencia por puerta. 1: el programa en curso ejecuta CALL PLL. 2: se lee en la tabla de descriptores el descriptor de la PLL, con atributos, desplazamiento de 32 bits y selector de 16 bits. 3: el selector se carga en CS y el descriptor del segmento de código, con base, límite y atributos, se copia al registro caché invisible. 4: la base más el desplazamiento de la puerta da el punto de entrada dentro del segmento de código solicitado, y el límite acota el segmento.">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El programa ejecuta <code>CALL SEL_PUERTA:x</code>. El selector apunta a un descriptor del sistema de TIPO Ch: es una puerta.</p></div>
+<div class="step"><p class="n">2</p><p>Se lee el descriptor de la puerta, y se hace la <b>primera comprobación</b>: ¿el que llama puede usar esta puerta?</p></div>
+<div class="step"><p class="n">3</p><p>El selector de la puerta va a CS. Se lee el descriptor del código destino, se hace la <b>segunda comprobación</b> y se copia al registro caché oculto de CS.</p></div>
+<div class="step"><p class="n">4</p><p>La ejecución sigue en <b>base + desplazamiento de la puerta</b>, controlado contra el límite. Si el destino es más privilegiado, antes se cambia de pila (<a href="#pila">Parte IV</a>).</p></div>
+</div>
+</article>
+
+<article class="sub" id="comprobaciones">
+<h3>Las comprobaciones de privilegio</h3>
+<p>Intervienen cuatro niveles:</p>
+<div class="scroll"><table class="t">
+<tr><th>Nivel</th><th>De qué</th></tr>
+<tr><td>CPL</td><td>Del código que llama (bits 1–0 de CS).</td></tr>
+<tr><td>RPL</td><td>Del <b>selector de la puerta</b> que se usa en el <code>CALL</code>.</td></tr>
+<tr><td>DPL de la puerta</td><td>El nivel menos privilegiado que puede usarla.</td></tr>
+<tr><td>DPL del destino</td><td>El del segmento de código al que lleva la puerta (y su bit C, ajustable o no).</td></tr>
+</table></div>
+<p>Y las reglas cambian según la instrucción:</p>
+<div class="scroll"><table class="t">
+<tr><th></th><th><code>CALL</code> por puerta</th><th><code>JMP</code> por puerta</th></tr>
+<tr><td>1 · Usar la puerta</td><td>máx(CPL, RPL) ≤ DPL<sub>puerta</sub></td><td>máx(CPL, RPL) ≤ DPL<sub>puerta</sub></td></tr>
+<tr><td>2 · Destino normal (C = 0)</td><td>DPL<sub>destino</sub> ≤ CPL</td><td>DPL<sub>destino</sub> = CPL</td></tr>
+<tr><td>2 · Destino ajustable (C = 1)</td><td>DPL<sub>destino</sub> ≤ CPL</td><td>DPL<sub>destino</sub> ≤ CPL</td></tr>
+<tr><td>¿Cambia el CPL?</td><td>Sí, si el destino es normal y DPL<sub>destino</sub> &lt; CPL: el CPL pasa a ser DPL<sub>destino</sub>.</td><td>Nunca.</td></tr>
+<tr><td>Si falla</td><td colspan="2">#GP con el selector de la puerta (regla 1) o del código (regla 2)</td></tr>
+</table></div>
+<p>¿Por qué <code>JMP</code> no puede subir de nivel? Porque no guarda dirección de retorno: el código privilegiado no tendría cómo devolver el control, ni a qué nivel. El <code>JMP</code> por puerta sirve solo para usar el punto de entrada fijo dentro del mismo nivel.</p>
+<p class="note">Corrección al original: decía que el RPL es "el nivel de privilegio del segmento peticionario". El RPL es el de <b>el selector de la puerta</b> que aparece en la instrucción, que normalmente coincide con el CPL pero no tiene por qué. Y la primera regla decía que el PL del código "ha de ser igual o mayor que el de la PLL": en números, es al revés de lo que suena, porque más privilegio es un número menor. La regla exacta es máx(CPL, RPL) ≤ DPL<sub>puerta</sub>.</p>
+</article>
+
+<article class="sub" id="varias">
+<h3>Varias puertas, varios niveles</h3>
+<div class="side">
+<div class="txt">
+<p>En la figura, C<sub>2</sub> (nivel 2) usa dos puertas:</p>
+<ul class="list">
+<li><b>PLL2</b>, con DPL 2, lo lleva a C<sub>1</sub> (nivel 1). Un código del nivel 3 no podría usarla: máx(3, 3) = 3 &gt; 2.</li>
+<li><b>PLL3</b>, con DPL 3, lo lleva a C<sub>0</sub> (nivel 0). C<sub>2</sub> la puede usar porque 2 ≤ 3; también podría cualquier código del nivel 3.</li>
+</ul>
+<p>Cada rutina vuelve con <code>RET</code> al nivel de quien la llamó. El DPL de la puerta es la herramienta del SO para decidir <b>quién</b> puede entrar a cada servicio.</p>
+<p class="note">Corrección al original: la regla 2 decía que por una puerta "sólo se puede transferir el flujo a un segmento de código de mayor PL". También se puede ir a uno del <b>mismo</b> nivel (DPL<sub>destino</sub> = CPL); en ese caso no hay cambio de pila ni copia de parámetros.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/varias-puertas.png" style="max-height:400px" alt="Cono con los niveles 0 a 3. El código C2 del nivel 2 llama por PLL2 al código C1 del nivel 1, y por PLL3, ubicada en el nivel 3, al código C0 del nivel 0. Cada uno vuelve con RET."></div>
+</div>
+</article>
+
+<article class="sub" id="simulador">
+<h3>Probalo: CALL o JMP por puerta</h3>
+<p>Elegí la instrucción y los niveles. El simulador aplica las dos comprobaciones y muestra cómo quedan las pilas justo después de entrar.</p>
+<div class="widget" id="w-call">
+<div class="ctrl ops"><button type="button" class="sel" data-op="call">CALL por puerta</button><button type="button" data-op="jmp">JMP por puerta</button></div>
+<div class="lv" id="call-lv"></div>
+<div class="verdict" id="call-out"></div>
+<div class="pilas" id="call-stk"></div>
+<p class="note" id="call-exp"></p>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== IV -->
+<section class="chap" id="pila">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>La pila en las transferencias internivel</h2><p class="chap-desc">Cada nivel con su pila, y el procesador que se encarga del cambio.</p></header>
+
+<article class="sub" id="pila-nivel">
+<h3>Una pila por nivel</h3>
+<div class="side">
+<div class="txt">
+<p>Recordá la regla de la pila (<a href="../07-proteccion/index.html#regla-pila">Clase 07</a>): CPL = DPL de SS. Entonces, cada nivel donde haya código necesita <b>su propia pila</b>, y al cambiar de nivel tiene que cambiar SS:ESP.</p>
+<p>¿De dónde saca el procesador la pila del nivel nuevo? Del <b>TSS</b> de la tarea, que guarda tres pares:</p>
+<div class="scroll"><table class="t tc">
+<tr><th>Desplazamiento en el TSS</th><th>Campo</th></tr>
+<tr><td>04h / 08h</td><td>ESP0 / SS0</td></tr>
+<tr><td>0Ch / 10h</td><td>ESP1 / SS1</td></tr>
+<tr><td>14h / 18h</td><td>ESP2 / SS2</td></tr>
+</table></div>
+</div>
+<div class="pic narrow"><img class="fx" src="img/pilas-por-nivel.png" style="max-height:400px" alt="Cono de la tarea 1 con los niveles 0 a 3; cada nivel tiene su propia pila, apuntada por su par SS y ESP: SS0:ESP0 a SS3:ESP3."></div>
+</div>
+<p class="note">Aclaración: la figura muestra un par SS3:ESP3, pero el TSS no lo tiene. No hace falta: al nivel 3 nunca se <b>entra</b> por una puerta, solo se <b>vuelve</b>, y el SS:ESP del nivel 3 queda guardado en la pila nueva durante la llamada. El TSS tiene los valores <b>iniciales</b> de cada pila: el procesador los lee, pero no los actualiza al volver.</p>
+</article>
+
+<article class="sub" id="cambio-pila">
+<h3>Qué hace el procesador con las pilas</h3>
+<div class="side">
+<div class="txt">
+<p>Cuando un <code>CALL</code> por puerta sube de nivel (por ejemplo del 3 al 0):</p>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>Lee SS0:ESP0 del TSS y verifica la pila nueva: DPL = nuevo CPL, de datos y escribible. Si no, #TS; si no está presente, #SS.</p></div>
+<div class="step"><p class="n">2</p><p>Carga SS:ESP nuevos y apila el <b>SS y ESP viejos</b>.</p></div>
+<div class="step"><p class="n">3</p><p>Copia <b>WC</b> parámetros de la pila vieja a la nueva, en el mismo orden.</p></div>
+<div class="step"><p class="n">4</p><p>Apila el <b>CS y EIP de retorno</b>, y carga CS:EIP desde la puerta.</p></div>
+</div>
+</div>
+<div class="pic narrow"><img class="fx" src="img/pila-nueva.png" style="max-height:300px" alt="La pila nueva después del CALL por puerta. Desde el ESP nuevo hacia direcciones mayores: EIP anterior, CS anterior, los parámetros copiados de la pila anterior (tantos como WC), ESP anterior y SS anterior."></div>
+</div>
+<p>Con una puerta de 32 bits y WC = 2, la rutina ve su pila así (después de <code>push ebp</code> y <code>mov ebp, esp</code>):</p>
+<div class="scroll"><table class="t tc">
+<tr><th>Dirección</th><th>Contenido</th><th>Lo puso</th></tr>
+<tr><td>[EBP]</td><td>EBP de la rutina</td><td>la rutina</td></tr>
+<tr><td>[EBP + 4]</td><td>EIP de retorno</td><td rowspan="5">el procesador</td></tr>
+<tr><td>[EBP + 8]</td><td>CS de retorno (RPL = CPL de quien llamó)</td></tr>
+<tr><td>[EBP + 12], [EBP + 16]</td><td>los 2 parámetros copiados</td></tr>
+<tr><td>[EBP + 20]</td><td>ESP viejo</td></tr>
+<tr><td>[EBP + 24]</td><td>SS viejo</td></tr>
+</table></div>
+<p>Para volver, la rutina termina con <code>RET n</code>, con n = 4 × WC. Ese <code>RET</code> lejano desapila EIP y CS, ve que el RPL del CS apilado es menos privilegiado (vuelve hacia afuera), descarta n bytes, recupera SS:ESP viejos y descarta <b>también</b> los n bytes de parámetros de la pila vieja. Por último, pone el selector nulo en DS, ES, FS o GS si apuntaban a segmentos que el nivel de afuera no puede usar.</p>
+<p class="note">Corrección al original: la regla 3 decía que la dirección de retorno CS:EIP se guarda "en la pila del nivel correspondiente a la PLL (pila vieja)". Se guarda en la pila <b>nueva</b>, la del nivel del código destino, junto con el SS:ESP viejo. Si quedara en la pila vieja, la aplicación podría modificarla desde otro hilo mientras el núcleo trabaja y cambiar a dónde vuelve. Y el <code>RET</code> del final tiene que ser <code>RET n</code>: un <code>RET</code> sin número dejaría los parámetros en las dos pilas.</p>
+</article>
+
+<article class="sub" id="wc">
+<h3>¿Y si hay más de 31 parámetros?</h3>
+<p>WC tiene 5 bits: como mucho 31 dobles palabras (124 bytes). Si hacen falta más, uno de los parámetros puede ser un <b>puntero</b> a un bloque de datos. Es práctico, pero abre un problema serio: ese puntero lo eligió la aplicación, y lo va a usar código privilegiado. Es la Parte V.</p>
+<p class="note">Aclaración: la copia automática solo cubre la pila. Los registros llegan intactos al nivel nuevo, y muchos sistemas pasan los parámetros en registros, como hacen hoy <code>SYSCALL</code> y la convención de Linux (<a href="../03-pila-llamadas/index.html">Clase 03</a>). En 64 bits, el campo WC de las puertas directamente se ignora.</p>
+</article>
+</section>
+
+<!-- ===================================================== V -->
+<section class="chap" id="troya">
+<header class="chap-head"><p class="roman">Parte V</p><h2>El caballo de Troya y ARPL</h2><p class="chap-desc">Cuando la aplicación usa al SO para hacer lo que ella no puede.</p></header>
+
+<article class="sub" id="escenario">
+<h3>El escenario</h3>
+<div class="side">
+<div class="txt">
+<p>El <b>código de aplicación</b> (nivel 3) no puede acceder a <b>datos del sistema</b> (DPL 1): máx(3, 3) &gt; 1. Pero puede entrar por una puerta al <b>código del sistema</b> (nivel 0) y pasarle, como parámetro, <b>el selector de esos datos</b> y algo para escribir.</p>
+<p>El código del sistema corre con CPL 0. Si carga ese selector en DS, la regla de datos da máx(0, RPL) ≤ 1, y si la aplicación puso RPL 0 o 1, el acceso pasa. La aplicación usó al SO para escribir donde ella tenía prohibido.</p>
+<p>Es el problema del <b>ayudante confundido</b> (<i>confused deputy</i>): un programa con privilegio que actúa en nombre de otro con menos, y usa su propio privilegio en lugar del de quien le pidió el trabajo.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/troya.png" style="max-height:400px" alt="Cono con los niveles 0 a 3. El código de aplicación del nivel 3 tiene prohibido el acceso a los datos del sistema del nivel 1. Pero llama por la PLL al código del sistema del nivel 0, y desde ahí el acceso a los datos del sistema está permitido."></div>
+</div>
+<p class="note">Corrección al original: decía que DPL significa "Data PL". Es <i>Descriptor Privilege Level</i>: el nivel del descriptor, sea de datos, de código o de una puerta.</p>
+</article>
+
+<article class="sub" id="epl">
+<h3>El nivel efectivo, y por qué no alcanza solo</h3>
+<p>Para cargar un selector de datos, el procesador usa el nivel efectivo <b>EPL = máx(CPL, RPL)</b>. Si el RPL del selector recibido refleja el nivel de la aplicación (3), entonces EPL = máx(0, 3) = 3 &gt; 1, y el acceso a DATOS SISTEMA falla con #GP aunque el código corra con CPL 0.</p>
+<p>Pero hay un detalle clave: el procesador <b>no sabe</b> de dónde vino el selector. Lo ve como un número cualquiera que está en la pila, y el RPL lo escribió la aplicación. Si puso RPL 0, el EPL da 0 y el acceso pasa. La defensa le toca al <b>SO</b>: antes de usar un selector recibido, tiene que subir su RPL al nivel de quien llamó.</p>
+<p class="note">Corrección al original: el ejemplo daba como automático que "el RPL = 3, entonces el EPL resultante es 3". Eso solo pasa si el SO ajustó el RPL con <code>ARPL</code>. Además, el RPL no es "el PL del segmento de código que inicialmente se había solicitado al selector": es un campo del selector, que escribe quien lo arma.</p>
+</article>
+
+<article class="sub" id="arpl">
+<h3>La instrucción ARPL</h3>
+<div class="side">
+<div class="txt">
+<pre class="code" data-lang="asm">arpl  destino, origen   <span class="c">; destino: r/m16, origen: registro de 16 bits</span></pre>
+<div class="scroll"><table class="t">
+<tr><th>Si…</th><th>Entonces</th></tr>
+<tr><td>RPL(destino) &lt; RPL(origen)</td><td>RPL(destino) ← RPL(origen) y <b>ZF = 1</b>: quien llamó pidió más privilegio del que tiene.</td></tr>
+<tr><td>Si no</td><td>No cambia nada y <b>ZF = 0</b>.</td></tr>
+</table></div>
+<p>En el <b>destino</b> va el selector recibido. En el <b>origen</b>, el <b>CS de retorno</b> que el procesador apiló: su RPL es, garantizado por el hardware, el CPL de quien llamó. La aplicación no puede falsificarlo.</p>
+</div>
+<div class="pic"><img class="fx" src="img/arpl.png" style="max-height:300px" alt="ARPL CX, DX. CX tiene un selector con RPL 1, el selector a ajustar. DX tiene el CS de quien llamó, con RPL 2. Después de ARPL, el RPL de CX es máx(1, 2) = 2 y ZF = 1."></div>
+</div>
+<p>Así queda el procedimiento del ejemplo, corregido para una puerta de 32 bits con WC = 1:</p>
+<pre class="code" data-lang="asm">proced_a:                   <span class="c">; se entra por una puerta de 32 bits con WC = 1</span>
+    push  ebp
+    mov   ebp, esp
+    mov   ax, [ebp+12]      <span class="c">; el parámetro: un selector que mandó la aplicación</span>
+    mov   dx, [ebp+8]       <span class="c">; el CS de retorno: su RPL es el CPL de quien llamó</span>
+    arpl  ax, dx            <span class="c">; RPL(AX) ← máx(RPL(AX), RPL(DX))</span>
+    jz    intento_sospechoso <span class="c">; ZF = 1: pidió más privilegio del que tenía</span>
+    mov   ds, ax            <span class="c">; si son datos del SO: máx(0, 3) &gt; DPL → #GP</span>
+    ...
+    pop   ebp
+    retf  4                 <span class="c">; RET lejano: saca el parámetro de las dos pilas</span></pre>
+<p class="note">Correcciones al código original: (1) usaba desplazamientos de 16 bits (BP+4, BP+6), que corresponden a una puerta de 286; con la puerta de 32 bits que presenta la clase (TIPO Ch) cada valor ocupa 4 bytes: EIP en [EBP+4], CS en [EBP+8], el parámetro en [EBP+12], y se vuelve con <code>RETF 4</code>. (2) <code>ARPL AX, [BP+4]</code> no existe: el <b>origen</b> de ARPL tiene que ser un registro, y el destino puede ser registro o memoria. (3) La consulta de ZF tiene que estar <b>después de ARPL</b> y antes de usar el selector, no después de <code>MOV DS, AX</code>. Además, la figura decía "CPL = 1" para el selector a ajustar: es su <b>RPL</b>; ya está corregido.</p>
+</article>
+
+<article class="sub" id="otros-recursos">
+<h3>Otros recursos, y qué pasa hoy</h3>
+<div class="scroll"><table class="t">
+<tr><th>Recurso</th><th>Qué aporta contra el caballo de Troya</th></tr>
+<tr><td><code>ARPL</code></td><td>Rebaja el selector recibido al nivel de quien llamó. Es la defensa principal.</td></tr>
+<tr><td><code>VERR</code>, <code>VERW</code>, <code>LAR</code>, <code>LSL</code></td><td>Preguntan, sin provocar excepciones, si un selector se puede leer o escribir con el CPL y RPL actuales, sus derechos y su límite. Sirven para validar antes de usar.</td></tr>
+<tr><td>Segmentos ajustables</td><td>No son una defensa: son una <b>alternativa</b> cuando el servicio no necesita privilegio. Como corren con el CPL de quien llama (<a href="../07-proteccion/index.html#conforming">Clase 07</a>), no tienen privilegio para prestar.</td></tr>
+<tr><td>x86-64 y Linux</td><td>Con segmentos planos, el problema se mudó a los <b>punteros</b>. El núcleo nunca usa directamente un puntero de la aplicación: <code>copy_from_user</code> y <code>copy_to_user</code> revisan que la dirección sea de usuario y atrapan los fallos, y SMAP hace que el procesador lo exija. Lo vas a ver en la <a href="#lab-troya">práctica</a>.</td></tr>
+</table></div>
+<p class="note">Corrección al original: presentaba los segmentos ajustables como un recurso "para añadir seguridad y evitar este escenario", y les atribuía una "degradación del PL" mientras la puerta está activa. Un segmento ajustable no cambia el CPL: se ejecuta con el nivel de quien llama, se entre o no por una puerta. Por eso no le sirve al caballo de Troya, pero tampoco evita el problema en una rutina que sí necesita privilegio. Lo que se "degrada" es el código del SO, que no puede usar su propio nivel mientras corre como ajustable.</p>
+<div class="side">
+<div class="txt"><p>Un último dato: en modo de 64 bits, <code>ARPL</code> ya no existe. Su código de operación, 63h, se reutilizó para <code>MOVSXD</code> (extender con signo de 32 a 64 bits). La práctica la ejecuta en modo de 32 bits.</p></div>
+<div class="pic narrow"><img class="fx" src="img/ajustable.png" style="max-height:260px" alt="Un código de aplicación del nivel 3 accede a un código del sistema ajustable del nivel 0, que se ejecuta con el nivel de privilegio del segmento solicitante."></div>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== VI -->
+<section class="chap" id="alias">
+<header class="chap-head"><p class="roman">Parte VI</p><h2>Descriptores alias</h2><p class="chap-desc">La misma memoria, descripta dos veces con derechos distintos.</p></header>
+
+<article class="sub" id="problema-alias">
+<h3>El problema</h3>
+<p>El SO necesita <b>escribir</b> en lugares donde la protección no deja escribir:</p>
+<div class="scroll"><table class="t">
+<tr><th>Necesidad</th><th>Por qué no se puede directamente</th></tr>
+<tr><td>Cargar o modificar código</td><td>Un segmento de código <b>nunca</b> es escribible: no hay bit W para el código. Escribir usando CS da #GP.</td></tr>
+<tr><td>Actualizar la GDT, la LDT o la IDT</td><td>Son memoria común, pero el procesador las usa a través de GDTR, LDTR e IDTR, que no son registros de segmento. Para escribir en ellas, hace falta un descriptor de <b>datos</b> que cubra esa memoria.</td></tr>
+</table></div>
+<p>¿Para qué tiene que escribir el SO en los descriptores? Para la memoria virtual segmentada: cuando trae un segmento del disco pone P = 1, cuando lo mueve cambia la base, y de vez en cuando pone A = 0 para ver cuáles se siguen usando.</p>
+<p class="note">Correcciones al original: (1) decía que el procesador "trata a las tablas de descriptores como segmentos de código". No es así: son memoria común; el obstáculo es que no hay un descriptor de datos que las cubra, salvo que el SO lo cree. (2) Decía que el SO "introduce en los campos del segmento caché" los valores nuevos. Los registros caché ocultos no se pueden escribir: los carga <b>el procesador</b> cada vez que se carga un selector en un registro de segmento. Por eso, después de cambiar un descriptor, el SO tiene que volver a cargar el selector. (3) El bit A no cuenta usos: el procesador lo pone en 1 cada vez que se carga el selector, y el SO lo borra periódicamente para saber si el segmento se usó desde la última vez. (4) Cuando se accede a un segmento ausente, quien lo trae a memoria es la rutina de la excepción #NP (11), no un mecanismo automático.</p>
+</article>
+
+<article class="sub" id="solucion-alias">
+<h3>La solución: un segundo descriptor</h3>
+<div class="side">
+<div class="txt">
+<p>Un <b>descriptor alias</b> es otro descriptor con la <b>misma base y límite</b>, pero de otro tipo. Para un segmento de código, el SO crea un alias de <b>datos con W = 1</b> y DPL 0: la aplicación sigue viendo solo el código, y el SO tiene una vía para escribirlo.</p>
+<p>Lo mismo se puede hacer con datos: un usuario recibe un descriptor de lectura y escritura, y otro uno de solo lectura, para la misma memoria.</p>
+</div>
+<div class="pic"><img class="fx" src="img/alias.png" style="max-height:220px" alt="Un segmento protegido referenciado por dos descriptores con la misma base y límite: el descriptor original, de código, y el descriptor alias, de datos con permiso de escritura, solo en el nivel 0."></div>
+</div>
+<div class="grid2">
+<div><img class="fx" src="img/alias-app-so.png" style="max-height:220px" alt="Un mismo segmento de código: la aplicación lo ve solo ejecutable, y el sistema operativo lo ve de lectura y escritura a través del alias."></div>
+<div><img class="fx" src="img/alias-usuarios.png" style="max-height:220px" alt="Un mismo segmento de datos: el usuario 1 lo ve de lectura y escritura, y el usuario 2 lo ve de solo lectura."></div>
+</div>
+<div class="side" style="margin-top:14px">
+<div class="txt">
+<p>Para escribir en las tablas, el SO pone en la GDT alias de datos de la propia GDT, de la IDT y de cada LDT. Como están en la GDT, se pueden usar desde cualquier tarea.</p>
+<p class="note">Aclaración: un alias es poderoso y peligroso. El que tenga un alias escribible de la GDT puede crear cualquier descriptor, incluida una puerta a su gusto. Por eso esos alias tienen DPL 0. Hoy la idea sobrevive en la paginación: dos entradas de página que apuntan al mismo marco con permisos distintos, como hacen algunos compiladores JIT que escriben código por una vista y lo ejecutan por otra.</p>
+</div>
+<div class="pic"><img class="fx" src="img/alias-gdt.png" style="max-height:220px" alt="La GDT tiene un descriptor de la LDT y alias de datos de la IDT y de la propia GDT. La LDT, a su vez, tiene un alias de sí misma. Cada alias apunta a la memoria de la tabla correspondiente."></div>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== VII -->
+<section class="chap" id="segpila">
+<header class="chap-head"><p class="roman">Parte VII</p><h2>Particularidades de los segmentos de pila</h2><p class="chap-desc">La pila crece hacia abajo, y eso pide un tipo de segmento especial.</p></header>
+
+<article class="sub" id="crece">
+<h3>Hacia dónde crece</h3>
+<div class="side">
+<div class="txt">
+<p>La pila es una zona de memoria LIFO que el procesador maneja directamente: guarda direcciones de retorno, variables locales y parámetros (<a href="../03-pila-llamadas/index.html">Clase 03</a>). <code>PUSH</code> <b>resta</b> a ESP y escribe; <code>POP</code> lee y <b>suma</b>. La pila crece hacia las direcciones bajas, siempre, sea cual sea el tipo de segmento.</p>
+<p>Eso trae un problema con un segmento de datos común: sus desplazamientos válidos van de <b>0 al límite</b>. La pila arranca arriba, cerca del límite, y crece hacia el 0. Si se queda corta, agrandar el límite no sirve: agrega espacio <b>arriba</b>, donde la pila no lo necesita.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/pila-crece.png" style="max-height:280px" alt="Segmento de pila de 0000h a FFFFh. La pila usada está arriba, entre ESP y FFFFh; ESP baja a medida que la pila crece hacia abajo."></div>
+</div>
+</article>
+
+<article class="sub" id="expand-down">
+<h3>Expansión hacia abajo (ED = 1)</h3>
+<p>Un segmento de datos con el bit <b>ED</b> (<i>expand-down</i>) en 1 invierte el sentido del límite: los desplazamientos válidos son los que están <b>por encima</b> del límite.</p>
+<div class="scroll"><table class="t">
+<tr><th>Segmento</th><th>Desplazamientos válidos</th><th>Para crecer hacia abajo</th></tr>
+<tr><td>Convencional (ED = 0)</td><td>0 … límite</td><td>Imposible sin mover el contenido: cambiarían todas las direcciones guardadas.</td></tr>
+<tr><td>Expand-down (ED = 1), B = 0</td><td>límite + 1 … FFFFh</td><td>Se <b>baja el límite</b>. La base no cambia, y ningún desplazamiento guardado tampoco.</td></tr>
+<tr><td>Expand-down (ED = 1), B = 1</td><td>límite + 1 … FFFFFFFFh</td><td>Igual.</td></tr>
+</table></div>
+<svg class="edfig" viewBox="0 0 620 300" role="img" aria-label="Dos segmentos de pila. En el convencional, la zona válida va de 0 al límite, y la pila usada está arriba, cerca del límite; ESP baja hacia el 0. En el de expansión hacia abajo, la zona válida va del límite más uno al máximo, la pila usada está arriba, y debajo del límite está la zona no válida; ESP también baja.">
+<style>.e1{font:13px 'JetBrains Mono',monospace;fill:#0F1A0F}.e2{font:11px 'Silkscreen',monospace;fill:#4C7A22}</style>
+<text class="e2" x="40" y="18">CONVENCIONAL (ED = 0)</text><text class="e2" x="350" y="18">EXPAND-DOWN (ED = 1)</text>
+<rect x="60" y="30" width="170" height="70" fill="#F2B8A8" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="90" y="70">no válido</text>
+<rect x="60" y="100" width="170" height="60" fill="#4C7A22" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="85" y="135" style="fill:#fff">pila usada</text>
+<rect x="60" y="160" width="170" height="110" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="80" y="220">libre (válido)</text>
+<text class="e1" x="236" y="104">← límite</text><text class="e1" x="236" y="164">← ESP ↓</text><text class="e1" x="236" y="274">← 0</text>
+<rect x="370" y="30" width="170" height="70" fill="#4C7A22" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="395" y="70" style="fill:#fff">pila usada</text>
+<rect x="370" y="100" width="170" height="60" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="390" y="135">libre (válido)</text>
+<rect x="370" y="160" width="170" height="110" fill="#F2B8A8" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="405" y="220">no válido</text>
+<text class="e1" x="546" y="34">← máx</text><text class="e1" x="546" y="104">← ESP ↓</text><text class="e1" x="546" y="164">← límite</text><text class="e1" x="546" y="274">← 0</text>
+</svg>
+<div class="side" style="margin-top:10px">
+<div class="txt">
+<p>Con expansión hacia abajo, ampliar la pila es tan simple como <b>bajar el límite</b>: la zona nueva aparece justo debajo de la pila usada, que es hacia donde crece.</p>
+<p class="note">Corrección al original: la figura que comparaba la pila convencional con la de expansión hacia abajo dibujaba, en la convencional, ESP creciendo <b>hacia arriba</b> y la zona usada abajo, junto a la base. En los dos tipos de segmento <code>PUSH</code> resta a ESP; lo que cambia es <b>dónde está el límite</b>. La reemplazamos por la figura de arriba.</p>
+</div>
+<div class="pic"><img class="fx" src="img/pila-amplia.png" style="max-height:240px" alt="Ampliación de una pila con expansión hacia abajo: el límite baja y aparece una zona de ampliación debajo de ESP; SS no cambia."></div>
+</div>
+</article>
+
+<article class="sub" id="fallos">
+<h3>Fallos de pila y la excepción #SS</h3>
+<div class="scroll"><table class="t">
+<tr><th>Fallo</th><th>Qué pasa</th></tr>
+<tr><td>Desbordamiento (<i>overflow</i>)</td><td>Se apila más de lo que cabe: ESP baja más allá del borde válido.</td></tr>
+<tr><td>Desbordamiento negativo (<i>underflow</i>)</td><td>Se desapila más de lo que se apiló, por ejemplo con más <code>POP</code> que <code>PUSH</code>, y ESP pasa el borde de arriba.</td></tr>
+</table></div>
+<p>Los dos generan la <b>excepción 12, #SS</b> (<i>stack-segment fault</i>), cuando el acceso es por SS. El código de error que apila el procesador es:</p>
+<div class="scroll"><table class="t">
+<tr><th>Causa</th><th>Código de error</th></tr>
+<tr><td>Límite excedido en un <code>PUSH</code>, <code>POP</code> o acceso con SS normal</td><td>0</td></tr>
+<tr><td>SS no presente (P = 0) al cargarlo, o límite excedido en la pila nueva durante un cambio de nivel</td><td>El selector del segmento de pila</td></tr>
+</table></div>
+<p class="note">Corrección al original: decía que en ambos casos "se salva el selector del código de error que contiene el segmento que produjo el fallo". El selector solo aparece cuando la pila no está presente o cuando falla la pila nueva al cambiar de nivel; un desbordamiento común da código 0. Lo vas a ver en la <a href="#lab-pila">práctica</a>.</p>
+</article>
+
+<article class="sub" id="demanda">
+<h3>Una pila que crece a demanda</h3>
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El SO le da a la tarea una pila chica, de expansión hacia abajo.</p></div>
+<div class="step"><p class="n">2</p><p>Cuando un <code>PUSH</code> pasa el límite, el procesador genera #SS y la instrucción <b>no</b> se completa.</p></div>
+<div class="step"><p class="n">3</p><p>El manejador del SO ve que es un desbordamiento. Si hay memoria libre debajo, baja el límite; si no, copia la pila a un bloque más grande y ajusta la base para que los desplazamientos sigan valiendo lo mismo.</p></div>
+<div class="step"><p class="n">4</p><p>Vuelve con <code>IRET</code> y el procesador <b>reintenta</b> el <code>PUSH</code>, que ahora entra. El programa no se entera.</p></div>
+</div>
+<p class="note">Aclaración: el original decía que la excepción ocurre "cuando se intente realizar un acceso por debajo de la base del segmento". En un segmento expand-down el borde de abajo es el <b>límite</b>, no la base: la base queda fija y el límite es lo que se mueve. Hoy Linux hace lo mismo con páginas: la pila de cada proceso crece sola cuando un acceso cae justo debajo de ella, con un fallo de página en lugar de #SS, y deja una zona de guarda para detectar el desbordamiento de verdad.</p>
+</article>
+
+<article class="sub" id="w-ed-art">
+<h3>Probalo: ¿convencional o expand-down?</h3>
+<p>Un segmento de pila de 64 KB (B = 0). Apilá, desapilá y probá ampliar la pila en los dos tipos.</p>
+<div class="widget" id="w-ed">
+<div class="lv" id="ed-lv"></div>
+<div class="segbar" id="ed-bar"></div>
+<div class="segaxis"><span>0000h</span><span>desplazamiento</span><span>FFFFh</span></div>
+<div class="verdict" id="ed-out"></div>
+<p class="note" id="ed-exp"></p>
+</div>
+</article>
+
+<article class="sub dark" id="hoy">
+<h3>¿Y hoy?</h3>
+<div class="grid2 g4">
+<div class="card"><p class="tag">Puertas de 64 bits</p><p>En modo de 64 bits las puertas de llamada ocupan <b>16 bytes</b>, para un desplazamiento de 64 bits, y no copian parámetros: WC se ignora. Al subir de nivel solo se carga RSP desde el TSS, y SS queda nulo.</p></div>
+<div class="card"><p class="tag">Casi nadie las usa</p><p>Linux y Windows entran al núcleo con <code>INT</code> y después con <code>SYSENTER</code> y <code>SYSCALL</code>. Linux de 32 bits tuvo en su LDT por defecto dos puertas de llamada, <code>lcall7</code> y <code>lcall27</code>, para correr programas de otros Unix (iBCS y Solaris/x86).</p></div>
+<div class="card"><p class="tag">Pero el CALL lejano sigue</p><p>Un proceso de 64 bits tiene a mano un segmento de código de 32 bits con DPL 3. Saltar entre los dos es una transferencia intranivel. En Windows ese salto se conoce como <i>Heaven's Gate</i>; acá lo usamos en la práctica.</p></div>
+<div class="card"><p class="tag">Ni segmentos ni alias</p><p>Con segmentos planos, la protección es de la paginación. Los alias son páginas mapeadas dos veces, el caballo de Troya son punteros que el núcleo valida, y la pila crece con fallos de página.</p></div>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== VIII -->
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte VIII</p><h2>Manos a la obra: transferencias y segmentos en Linux</h2><p class="chap-desc">Un programa de usuario hace CALL lejanos, arma su propia LDT, usa alias y hace crecer una pila expand-down.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p>En la <a href="../05-memoria-segmentada/index.html#practica">Clase 05</a> miramos los selectores, en la <a href="../06-paginacion/index.html#practica">Clase 06</a> las páginas, y en la <a href="../07-proteccion/index.html#practica">Clase 07</a> provocamos #GP y #PF con instrucciones privilegiadas. Ahora <a href="ejercicios/puertas.c">puertas.c</a> usa dos herramientas nuevas:</p>
+<ul class="list">
+<li>Un <b>CALL lejano</b> desde nuestro código de 64 bits (CS = 33h) al segmento de código de 32 bits que Linux tiene en la GDT para los programas de 32 bits (CS = 23h). En modo de 32 bits, la segmentación vuelve a controlar base, límite y tipo.</li>
+<li>La llamada al sistema <b>modify_ldt</b>, que deja crear descriptores en la LDT del proceso.</li>
+</ul>
+<p><a class="dl" href="ejercicios/puertas.c" download>⬇ Descargar puertas.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/08-puertas-llamada/ejercicios/puertas.c
+gcc -O0 -no-pie -o puertas puertas.c   <span class="c"># -no-pie: código y datos debajo de 4 GB</span>
+./puertas lejano    <span class="c"># CALL lejano intranivel y la pila</span>
+./puertas directo   <span class="c"># CALL lejano a selectores prohibidos</span>
+./puertas ldt       <span class="c"># qué deja crear Linux en la LDT</span>
+./puertas alias     <span class="c"># tres descriptores para la misma memoria</span>
+./puertas arpl      <span class="c"># ARPL sobre el CS de retorno</span>
+./puertas troya     <span class="c"># el núcleo valida los punteros</span>
+./puertas pila      <span class="c"># una pila expand-down que crece con #SS</span></pre>
+<p class="note">Las salidas de esta parte son de una corrida real en Linux 6.18 sobre x86-64. Hace falta un núcleo con soporte de 32 bits y con <code>modify_ldt</code>; Ubuntu, Debian y Fedora los traen. El modo de 32 bits solo ve los primeros 4 GB, por eso se compila con <code>-no-pie</code> y la pila de 32 bits es un arreglo estático.</p>
+</article>
+
+<article class="sub" id="lab-lejano">
+<h3>Paso 1 · Un CALL lejano intranivel</h3>
+<pre class="code" data-lang="./puertas lejano">Antes del CALL lejano (64 bits):
+  CS = 0x0033  índice  6  TI 0 (GDT)  RPL 3
+  SS = 0x002b  índice  5  TI 0 (GDT)  RPL 3
+
+CALL 0023:004013cc → dentro de la rutina de 32 bits:
+  CS = 0x0023  índice  4  TI 0 (GDT)  RPL 3
+  En la pila quedó la dirección de retorno:
+    [ESP]   EIP de retorno = 0x004013b4
+    [ESP+4] CS de retorno  = 0x0033   (RPL 3 = CPL de quien llamó)
+  RET lejano: de vuelta en 64 bits, CS = 0x0033
+
+CALL 0020:004013cc (mismo segmento, pero con RPL 0 en el selector):
+  CS = 0x0023  índice  4  TI 0 (GDT)  RPL 3
+  El RPL 0 no dio privilegio: el procesador puso en CS el CPL (3).</pre>
+<ul class="list">
+<li>Los segmentos 33h y 23h tienen DPL 3: es una transferencia <b>intranivel</b>. Cambia el segmento (y con él, el modo: de 64 a 32 bits), pero no el CPL.</li>
+<li>El <code>CALL</code> lejano apiló el <b>CS de retorno</b>, 33h, con RPL 3: es el mismo valor que <code>ARPL</code> usa como origen en la Parte V.</li>
+<li>Con el selector 20h (el mismo descriptor, RPL 0) el salto funciona, pero CS queda en 23h: en un salto a código normal, el procesador pone en CS el CPL. El RPL no sirve para ganar privilegio.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-directo">
+<h3>Paso 2 · CALL lejano sin puerta a otros selectores</h3>
+<pre class="code" data-lang="./puertas directo">CALL lejano directo (sin puerta) a distintos selectores, desde CPL 3:
+  0x0010 código del núcleo, DPL 0              SIGSEGV → excepción 13 (#GP), código de error 0x10
+  0x0008 código del núcleo de 32 bits, DPL 0   SIGSEGV → excepción 13 (#GP), código de error 0x8
+  0x002b datos de usuario (no es código)       SIGSEGV → excepción 13 (#GP), código de error 0x28
+  0x0040 descriptor del TSS                    SIGSEGV → excepción 13 (#GP), código de error 0x40
+  0x0000 selector nulo                         SIGSEGV → excepción 13 (#GP), código de error 0x0
+  0x00f8 más allá del límite de la GDT         SIGSEGV → excepción 13 (#GP), código de error 0xf8</pre>
+<div class="scroll"><table class="t">
+<tr><th>Selector</th><th>Por qué falla</th></tr>
+<tr><td>10h, 08h</td><td>Código del núcleo con DPL 0, sin puerta: CPL 3 ≠ DPL 0. Es la regla que obliga a pasar por una puerta.</td></tr>
+<tr><td>2Bh</td><td>Es un segmento de datos: falla el control de <b>tipo</b>. El código de error es el selector con los 2 bits bajos en 0 (28h): en el código de error esos bits no son el RPL, sino banderas (TI está en el bit 2).</td></tr>
+<tr><td>40h</td><td>Un TSS: en modo de 32 bits un salto a un TSS sería un cambio de tarea, pero el DPL es 0 (y en modo largo no existe el cambio de tarea por hardware).</td></tr>
+<tr><td>0</td><td>El selector nulo no se puede cargar en CS.</td></tr>
+<tr><td>F8h</td><td>El índice 31 está más allá del límite de la GDT de Linux.</td></tr>
+</table></div>
+<p>Linux no tiene puertas de llamada en su GDT, así que no hay ninguna forma de llegar al nivel 0 con un <code>CALL</code> lejano. Todas las entradas al núcleo pasan por <code>SYSCALL</code>, <code>INT</code> o una excepción.</p>
+</article>
+
+<article class="sub" id="lab-ldt">
+<h3>Paso 3 · La LDT del proceso</h3>
+<pre class="code" data-lang="./puertas ldt">1) Creo en la LDT un segmento de datos de 4 KB, con modify_ldt():
+  LDT[1] = 0040f30010000fff
+    base 0x00001000  límite 0x00fff  G 0  D/B 1  P 1  DPL 3  S 1  TIPO 3 (datos, R/W)
+  Selector para usarlo: 0x000f (índice 1, TI = 1, RPL 3)
+
+2) ¿Y una puerta de llamada? struct user_desc no tiene campo TIPO ni DPL:
+   Linux solo deja crear segmentos de código o datos (S = 1) con DPL 3.
+   Probemos lo más parecido: un segmento de código con DPL 3 y ajustable.
+   modify_ldt(código ajustable) = -22, Invalid argument
+
+3) CALL lejano a un segmento de datos de la LDT:
+  CALL 000f:s_info                             SIGSEGV → excepción 13 (#GP), código de error 0xc</pre>
+<ul class="list">
+<li>Los 8 bytes del descriptor se leen igual que en la <a href="../05-memoria-segmentada/index.html">Clase 05</a>: F3h en el byte de acceso es P = 1, DPL = 3, S = 1 y TIPO = 3 (datos, lectura y escritura, accedido). Linux arma el descriptor: el proceso solo pide base, límite y unas banderas.</li>
+<li>No hay manera de pedir una puerta, ni un DPL distinto de 3. Linux incluso rechaza los segmentos de código <b>ajustables</b> presentes, con <code>EINVAL</code>. Así se cumple lo que dice la teoría: solo el SO crea puertas.</li>
+<li>Saltar a un segmento de datos de la LDT da #GP con código de error 0Ch: índice 1 con TI = 1 (bit 2).</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-alias">
+<h3>Paso 4 · Descriptores alias</h3>
+<pre class="code" data-lang="./puertas alias">Una página en 0x41788000 y tres descriptores en la LDT para la misma memoria:
+  0x000f datos R/W  LDT[1] = 4140f37880000fff
+    base 0x41788000  límite 0x00fff  G 0  D/B 1  P 1  DPL 3  S 1  TIPO 3 (datos, R/W)
+  0x0017 datos solo lectura  LDT[2] = 4140f17880000fff
+    base 0x41788000  límite 0x00fff  G 0  D/B 1  P 1  DPL 3  S 1  TIPO 1 (datos, solo lectura)
+  0x001f código solo ejecución  LDT[3] = 4140f97880000fff
+    base 0x41788000  límite 0x00fff  G 0  D/B 1  P 1  DPL 3  S 1  TIPO 9 (código, solo ejecución)
+
+El "SO" escribe 3 bytes de código (MOV EAX, CS; RET lejano) por el alias de datos:
+  MOV [GS:0], ... con GS = alias R/W           se ejecutó
+La "aplicación" lo ejecuta por el descriptor de código:
+  CALL 001f:00000000                           se ejecutó, devolvió CS = 0x001f
+
+Los otros accesos, uno por uno:
+  leer con GS = alias solo lectura             se ejecutó, leyó 0x90cbc88c
+  escribir con GS = alias solo lectura         SIGSEGV → excepción 13 (#GP), código de error 0x0
+  cargar GS con el código (no legible)         SIGSEGV → excepción 13 (#GP), código de error 0x1c
+  escribir en GS:1000h (límite FFFh)           SIGSEGV → excepción 13 (#GP), código de error 0x0</pre>
+<p>Es exactamente la figura de los alias: tres descriptores con la <b>misma base y límite</b> y derechos distintos.</p>
+<div class="scroll"><table class="t">
+<tr><th>Acceso</th><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>Escribir código por el alias R/W</td><td>Funciona</td><td>Como el SO que carga código a través de un alias de datos.</td></tr>
+<tr><td>Ejecutarlo por el descriptor de código</td><td>Funciona; CS = 1Fh</td><td>Los mismos bytes, vistos como código. El <code>MOV EAX, CS</code> muestra que corrió en el segmento de la LDT.</td></tr>
+<tr><td>Leer por el alias de solo lectura</td><td>Funciona</td><td>Lee los mismos bytes: 8C C8 CB 90, al revés por ser <i>little endian</i>.</td></tr>
+<tr><td>Escribir por el alias de solo lectura</td><td>#GP(0)</td><td>Los derechos están en el descriptor, no en la memoria.</td></tr>
+<tr><td>Cargar GS con el código no legible</td><td>#GP(1Ch)</td><td>Un código solo ejecutable no se puede usar como datos. El error trae el selector, porque falló al cargarlo.</td></tr>
+<tr><td>Escribir en el desplazamiento 1000h</td><td>#GP(0)</td><td>Pasa el límite (FFFh). El error es 0: el selector ya estaba cargado.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="lab-arpl">
+<h3>Paso 5 · ARPL sobre el CS de retorno</h3>
+<pre class="code" data-lang="./puertas arpl">PROCED_A recibe un selector como parámetro y le aplica
+ARPL param, CS_de_retorno (el CS que dejó el CALL lejano en [ESP+4]).
+
+  parámetro                    antes    después  ZF
+  datos del núcleo con RPL 0   0x0018   0x001b   1  ← se subió el RPL a 3
+  código del núcleo con RPL 0  0x0010   0x0013   1  ← se subió el RPL a 3
+  datos de usuario con RPL 3   0x002b   0x002b   0
+  datos de usuario con RPL 1   0x0029   0x002b   1  ← se subió el RPL a 3</pre>
+<p>Igual que en el procedimiento de la Parte V: la rutina de 32 bits toma el CS de retorno de la pila (33h, RPL 3) y le aplica <code>ARPL</code> a cada selector "recibido". Los que pedían RPL 0 o 1 quedan con RPL 3 y ZF = 1. Si una rutina del núcleo cargara 1Bh en DS, máx(0, 3) = 3 &gt; 0 = DPL, y tendría #GP: el caballo de Troya no pasa.</p>
+</article>
+
+<article class="sub" id="lab-troya">
+<h3>Paso 6 · El caballo de Troya hoy: punteros</h3>
+<pre class="code" data-lang="./puertas troya">Le pedimos al núcleo (CPL 0) que use punteros que le pasamos (CPL 3):
+
+  hola, núcleo
+  write(1, buffer propio, 16) = 16
+  write(1, 0xffffffff81000000, 16) = -1  Bad address
+  read(/dev/zero, página solo lectura, 16) = -1  Bad address
+  read(/dev/zero, dirección 8, 16)          = -1  Bad address
+
+Con CPL 0 el núcleo tiene acceso a su propia memoria, pero no lo usa en nombre
+de la aplicación: revisa cada puntero que recibe y devuelve EFAULT (Bad address).</pre>
+<p>Un <code>write</code> con un puntero al núcleo es el caballo de Troya en versión moderna: le pide al núcleo que copie su propia memoria a la pantalla. El núcleo responde <code>EFAULT</code>, igual que si la aplicación no tuviera permiso, porque revisa cada puntero <b>con el privilegio de quien llamó</b>. Es la misma idea que <code>ARPL</code>, aplicada a direcciones en lugar de selectores.</p>
+</article>
+
+<article class="sub" id="lab-pila">
+<h3>Paso 7 · Una pila expand-down que crece a demanda</h3>
+<pre class="code" data-lang="./puertas pila">Segmento de pila expand-down en la LDT (selector 0x000f, B = 1):
+  LDT[1] = 0040f740d000fbff
+    base 0x0040d000  límite 0x0fbff  G 0  D/B 1  P 1  DPL 3  S 1  TIPO 7 (datos, expand-down, R/W)
+  Desplazamientos válidos: 0x0000fc00 a 0xffffffff (la memoria reservada llega a 0x00010000)
+
+Cargo SS con ese selector, ESP = 0x00010000, y apilo 1024 dobles palabras (4 KB):
+  #SS con ESP = 0x0000fc00 → el SO baja el límite de 0x0000fbff a 0x0000f7ff
+  #SS con ESP = 0x0000f800 → el SO baja el límite de 0x0000f7ff a 0x0000f3ff
+  #SS con ESP = 0x0000f400 → el SO baja el límite de 0x0000f3ff a 0x0000efff
+
+  Terminó: ESP = 0x0000f000, 3 ampliaciones; el límite quedó en 0x0000efff.
+  La base no se movió, así que ninguna dirección guardada en la pila cambió.</pre>
+<ul class="list">
+<li>TIPO 7 es datos, expand-down, lectura y escritura. La pila arranca con 1 KB válido (FC00h a FFFFh dentro de los 64 KB reservados).</li>
+<li>Cada vez que un <code>PUSH</code> pasa el límite, el procesador genera <b>#SS</b> (Linux le manda <code>SIGBUS</code> al proceso). El manejador hace de "SO": baja el límite 1 KB con <code>modify_ldt</code> y vuelve.</li>
+<li>Al volver, el procesador <b>reintenta</b> el mismo <code>PUSH</code>, que ahora entra. Tres ampliaciones después, los 4 KB están apilados y el programa nunca se enteró.</li>
+</ul>
+<p class="note">Aclaración: el código de error de estos #SS es 0, porque son desbordamientos comunes, no una pila ausente ni un cambio de nivel. Es el procedimiento de la diapositiva original, funcionando de verdad.</p>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">Transferencias</p><p>Intranivel: alcanza con cargar CS, con controles de tipo, privilegio, presencia y límite. Internivel: hacia adentro solo por puertas, hacia afuera solo como retorno.</p></div>
+<div class="card"><p class="tag">La puerta</p><p>Descriptor del sistema (S = 0, TIPO Ch) en la GDT o la LDT, con selector, desplazamiento, DPL y WC. Quien llama elige la puerta, no el punto de entrada.</p></div>
+<div class="card"><p class="tag">Comprobaciones</p><p>máx(CPL, RPL) ≤ DPL<sub>puerta</sub> y DPL<sub>destino</sub> ≤ CPL (= CPL con JMP). Solo CALL sube de nivel.</p></div>
+<div class="card"><p class="tag">Pilas</p><p>Una por nivel. La nueva sale del TSS; ahí se guardan SS:ESP viejos, WC parámetros y CS:EIP. Se vuelve con RET n.</p></div>
+<div class="card"><p class="tag">Caballo de Troya</p><p>El SO no puede confiar en un selector o puntero que le mandan. ARPL con el CS de retorno; hoy, copy_from_user.</p></div>
+<div class="card"><p class="tag">Alias y pilas</p><p>Alias: la misma memoria con otros derechos. Expand-down: el límite es el borde de abajo, y la pila crece bajándolo.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 12, sobre puertas de llamada.</p></div>
+<div class="card sm"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, volumen 3A, capítulo 5: protección (transferencias de control, puertas de llamada, cambio de pila y ARPL). En inglés, en el sitio de Intel.</p></div>
+<div class="card sm"><p class="tag">Linux</p><p>Página de manual <b>modify_ldt(2)</b>, sobre cómo un proceso agrega descriptores a su LDT. En inglés: <code>man 2 modify_ldt</code>.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../07-proteccion/index.html"><p class="tag">← Clase 07</p><h4>Mecanismo de protección</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar la clase</h4></a>
+  <div class="card soon"><p class="tag">Clase 09 →</p><h4>Próximamente</h4></div>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="clase08.js"></script>
+</body>
+</html>

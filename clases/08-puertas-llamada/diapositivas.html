@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clase 08 · Puertas de llamada · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas de la clase sobre puertas de llamada del Pentium: transferencias de control intranivel e internivel, descriptor de la puerta, comprobaciones de CALL y JMP por puerta, cambio de pila con el TSS y copia de parámetros, RET n, caballo de Troya y ARPL, descriptores alias, segmentos de pila expand-down y #SS, puertas en x86-64 y práctica en Linux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.side{display:flex;gap:56px;align-items:center}
+.desc{display:grid;grid-template-columns:8fr 1fr 1.4fr 1fr 1.4fr 4fr 1fr 2fr 1fr 4fr 8fr;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 28px}
+.desc>span{text-align:center;padding:14px 2px;font-weight:700;font-size:24px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.desc>span:last-child{border-right:0}
+.desc small{display:block;font-size:16px;font-weight:400;color:#5A665A}
+.desc .b{background:#E4ECD9;color:#5A665A}.desc .z{background:#EEE}.desc .k{background:#B9D7F0}.desc .k.p{background:#F2F23A}
+.widget .ctrl{flex-wrap:wrap;align-items:center}
+.widget button.sel{background:#F2F23A}
+.lv{display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 20px}
+.lv .g{display:flex;align-items:center;gap:10px}
+.lv .g .k{font:18px 'Silkscreen',monospace;color:#4C7A22}
+.lv .g button{font-size:24px;padding:6px 14px;box-shadow:3px 3px 0 #0F1A0F}
+.lv .g button.on{background:#F2F23A}
+.verdict{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 16px}
+.verdict .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px;flex:1 1 200px}
+.verdict .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.verdict .f .v{font:700 26px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.verdict .f.ok{background:#93C572}.verdict .f.no{background:#F2B8A8}
+table.ins td{font-size:20px;padding:6px 14px}
+table.ins td:first-child,table.ins td:nth-child(2){white-space:nowrap;font-family:'JetBrains Mono',monospace;font-weight:700}
+table.ins tr.ok td:nth-child(2){background:#CFE6BC}
+table.ins tr.no td:nth-child(2){background:#F2B8A8}
+table.ins tr.ig td:nth-child(2){background:#F2F2A8}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px;align-self:flex-start}
+.bits{display:grid;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 10px}
+.bits>span{text-align:center;padding:12px 2px;font-weight:700;font-size:22px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.bits>span:last-child{border-right:0}
+.bits small{display:block;font-size:15px;font-weight:400;color:#5A665A}
+.bits .k{background:#B9D7F0}.bits .p{background:#F2F23A}.bits .g{background:#93C572}.bits .z{background:#EEE;color:#5A665A}
+.bits.ins{grid-template-columns:1fr 4fr 2fr;max-width:900px}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 3fr 5fr}
+.bits.gate2{grid-template-columns:16fr 16fr}
+.bitlbl{display:flex;justify-content:space-between;font:16px 'JetBrains Mono',monospace;color:#5A665A;margin:10px 0 0}
+.lv .g input{font-size:24px;width:7em}
+.pilas{display:flex;gap:28px;margin:4px 0 12px}.pilas>div{flex:1;min-width:0}
+.pilas .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.stack .cell.nw{background:#FFF7C2}
+.segbar{position:relative;height:80px;border:3px solid #0F1A0F;background:#F2B8A8;margin:36px 0 44px}
+.segbar .ok{position:absolute;top:0;bottom:0;background:#93C572}
+.segbar .used{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#4C7A22 0 8px,#93C572 8px 16px)}
+.segbar .mk{position:absolute;top:-32px;bottom:-32px;width:3px;background:#0F1A0F}
+.segbar .mk span{position:absolute;white-space:nowrap;font:18px 'JetBrains Mono',monospace;transform:translateX(-50%);left:1px}
+.segbar .mk.t span{top:0}.segbar .mk.b span{bottom:0}
+.segaxis{display:flex;justify-content:space-between;font:18px 'JetBrains Mono',monospace;color:#5A665A;margin:-36px 0 18px}
+svg.edfig{width:100%;height:auto;display:block}
+.bib .card{flex:none}
+</style>
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer la clase como artículo">Artículo</a>
+  <span class="vtitle">Clase 08 · Puertas de llamada</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 46</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat clase_08_puertas_de_llamada.md</p>
+<p class="eyebrow">Sistemas de Computación · Clase 08</p>
+<h1 style="margin-top:24px">Puertas de <span class="hl">llamada</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Objetivos de la clase</p>
+<h2>Objetivos de la clase</h2>
+<div class="fitbox">
+<p class="lead">Al finalizar la clase vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Distinguir transferencias <b>intranivel</b> e <b>internivel</b>.</p></div>
+<div class="step"><p class="n">2</p><p>Leer y armar el <b>descriptor</b> de una puerta de llamada.</p></div>
+<div class="step"><p class="n">3</p><p>Seguir un <code>CALL</code> por puerta: comprobaciones, <b>cambio de pila</b> y <code>RET n</code>.</p></div>
+<div class="step"><p class="n">4</p><p>Explicar el <b>caballo de Troya</b> y la defensa con <code>ARPL</code>.</p></div>
+<div class="step"><p class="n">5</p><p>Explicar <b>alias</b> y pilas <b>expand-down</b>, y verlos en Linux.</p></div>
+</div>
+<p class="note">Continúa la Clase 07 (CPL, DPL, RPL, segmentos ajustables y la introducción a las puertas): acá vamos más a fondo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 46</p></div>
+</section>
+<section id="parte-transf" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>Transferencias de control</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cuando el programa deja de ejecutar un segmento de código y pasa a otro.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 46</p></div>
+</section>
+<section id="s-transf">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Transferencias de control</p>
+<h2>Saltar a otro segmento</h2>
+<div class="fitbox">
+<p>Una transferencia lejana carga un selector nuevo en <b>CS</b>; el procesador revisa el descriptor y lo copia al registro caché oculto.</p>
+<div class="scroll"><table class="t">
+<tr><th>Instrucción</th><th>Qué hace</th><th>Formato lejano</th></tr>
+<tr><td><code>JMP</code></td><td>Salta, no guarda nada</td><td><code>EA</code> + desplaz. (4) + selector (2): <b>7 bytes</b></td></tr>
+<tr><td><code>CALL</code></td><td>Apila CS:EIP y salta</td><td><code>9A</code> + desplaz. + selector: <b>7 bytes</b></td></tr>
+<tr><td><code>RET</code></td><td>Desapila EIP y CS</td><td><code>CB</code> (1 byte) o <code>CA n</code> (3 bytes)</td></tr>
+<tr><td><code>INT n</code> / <code>IRET</code></td><td>Entran / vuelven por la IDT</td><td><code>CD n</code> / <code>CF</code></td></tr>
+</table></div>
+<div class="bits ins"><span class="g">EA / 9A<small>1 byte</small></span><span class="k">desplazamiento → EIP<small>4 bytes</small></span><span class="p">selector → CS<small>2 bytes</small></span></div>
+<p class="note">Corrección: solo JMP y CALL lejanos <b>directos</b> de 32 bits ocupan 7 bytes. RET lejano saca la dirección de la pila: 1 o 3 bytes. En 64 bits las formas directas no existen.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 46</p></div>
+</section>
+<section id="s-intra">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Transferencias de control</p>
+<h2>Intranivel: mismo nivel</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><div class="scroll"><table class="t">
+<tr><th>Control</th><th>Condición</th><th>Si falla</th></tr>
+<tr><td>Tipo</td><td>Es código (bit E = 1)</td><td>#GP(sel)</td></tr>
+<tr><td>Privilegio</td><td>DPL = CPL, RPL ≤ CPL</td><td>#GP(sel)</td></tr>
+<tr><td>Presencia</td><td>P = 1</td><td>#NP(sel)</td></tr>
+<tr><td>Límite</td><td>EIP ≤ límite</td><td>#GP(0)</td></tr>
+</table></div>
+<p class="note">Corrección: el original listaba solo límite y tipo; también se controlan privilegio y presencia. "Área gobal" → "área global".</p></div><div style="flex:5 1 0"><img class="fx" src="img/intranivel.png" style="max-height:560px" alt="Cono de la tarea 1: en el nivel 2, C12A salta con JMP a C12B y llama con CALL a CGA del área global, que vuelve con RET."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 46</p></div>
+</section>
+<section id="s-inter">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · Transferencias de control</p>
+<h2>Internivel: distinto nivel</h2>
+<div class="fitbox">
+<p>Si la aplicación pudiera saltar a <b>cualquier</b> dirección del núcleo, entraría a la mitad de una rutina salteando sus controles. Hace falta fijar <b>por dónde</b> se entra.</p>
+<div class="scroll"><table class="t">
+<tr><th>Dirección</th><th>Cómo</th><th>Ejemplos</th></tr>
+<tr><td>Hacia adentro</td><td>Solo por una <b>puerta</b></td><td>CALL por puerta, INT n, excepciones, SYSENTER, SYSCALL</td></tr>
+<tr><td>Hacia afuera</td><td>Solo como <b>retorno</b></td><td>RET lejano, IRET, SYSEXIT, SYSRET</td></tr>
+</table></div>
+<p class="note">Aclaración: "el destino debe tener MAYOR PL" vale para la entrada, y significa más privilegio = número menor. La vuelta (RET) también es internivel y va al revés.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 46</p></div>
+</section>
+<section id="parte-puerta" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>La puerta de llamada</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un descriptor que no describe memoria, sino un punto de entrada autorizado.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 46</p></div>
+</section>
+<section id="s-def">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · La puerta de llamada</p>
+<h2>Una llave con dirección fija</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><ul class="list sm">
+<li>Descriptor de 8 bytes en la <b>GDT o la LDT</b> (nunca en la IDT).</li>
+<li>Guarda un <b>selector</b> de código y un <b>desplazamiento</b>: el punto de entrada.</li>
+<li><code>CALL SEL_PUERTA:0</code>: el desplazamiento de la instrucción <b>se ignora</b>.</li>
+<li>Quien llama elige <b>qué</b> puerta, no <b>dónde</b> entra.</li>
+<li>Al subir de nivel cambia de pila: vieja → nueva.</li>
+</ul>
+<p class="note">Corrección: no está "solo en la GDT": puede estar en la GDT o en la LDT.</p></div><div style="flex:5 1 0"><img class="fx" src="img/puerta-n3-n0.png" style="max-height:620px" alt="C13 del nivel 3 llama por la PLL a C10 del nivel 0, que vuelve con RET; la pila vieja pasa a la pila nueva."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 46</p></div>
+</section>
+<section id="s-llave">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · La puerta de llamada</p>
+<h2>Solo el SO crea puertas</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>La puerta es la <b>llave</b> que el programador de sistemas le da al de aplicaciones: abre un solo procedimiento, desde su entrada, que termina con <code>RET</code>.</p>
+<p>Las tablas de descriptores no son accesibles desde el nivel 3. En Linux, <code>modify_ldt</code> solo deja crear código o datos con DPL 3: no hay forma de pedir una puerta.</p></div><div style="flex:5 1 0"><img class="fx" src="img/punto-entrada.png" style="max-height:420px" alt="La puerta de llamada apunta a la entrada de un procedimiento; RET es la salida."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 46</p></div>
+</section>
+<section id="s-desc">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · La puerta de llamada</p>
+<h2>El descriptor de la puerta</h2>
+<div class="fitbox">
+<div class="bits gate"><span class="k">desplaz. 31–16</span><span class="p">P</span><span class="p">DPL</span><span class="z">0</span><span class="g">TIPO</span><span class="z">000</span><span class="p">WC</span></div>
+<div class="bits gate2" style="margin-bottom:24px"><span class="g">selector del código</span><span class="k">desplaz. 15–0</span></div>
+<div class="scroll"><table class="t">
+<tr><th>Campo</th><th>Qué indica</th></tr>
+<tr><td>P</td><td>Si la <b>puerta</b> es válida (P = 0 → #NP)</td></tr>
+<tr><td>DPL</td><td>El nivel menos privilegiado que puede usarla</td></tr>
+<tr><td>S · TIPO</td><td>S = 0 (sistema) · 1100b = Ch puerta de 32 bits (0100b = 286)</td></tr>
+<tr><td>WC</td><td>Parámetros a copiar si cambia el nivel: 0 a 31 dobles palabras</td></tr>
+</table></div>
+<p class="note">Corrección: P habla de la puerta, no del segmento destino, que tiene su propio P.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 46</p></div>
+</section>
+<section id="s-cod">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · La puerta de llamada</p>
+<h2>Probalo: armá una puerta</h2>
+<div class="fitbox">
+<div class="widget" id="w-gate">
+<div class="lv" id="gate-lv"></div>
+<div id="gate-bits"></div>
+<div class="verdict" id="gate-out" style="margin-top:16px"></div>
+<p class="note" id="gate-exp"></p>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 46</p></div>
+</section>
+<section id="parte-fases" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>Paso a paso: un CALL por puerta</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Qué lee el procesador, en qué orden, y qué comprueba.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 46</p></div>
+</section>
+<section id="s-mec">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Paso a paso</p>
+<h2>Las cuatro fases</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:3 1 0"><div class="steps one">
+<div class="step"><p class="n">1</p><p><code>CALL SEL:x</code>: el selector apunta a una puerta.</p></div>
+<div class="step"><p class="n">2</p><p>Se lee la puerta: <b>¿puedo usarla?</b></p></div>
+<div class="step"><p class="n">3</p><p>Selector → CS; <b>¿el destino sirve?</b> Descriptor → caché oculto.</p></div>
+<div class="step"><p class="n">4</p><p>EIP = desplazamiento de la puerta, contra el límite.</p></div>
+</div></div><div style="flex:6 1 0"><img class="fx" src="img/mecanismo-pll.png" style="max-height:700px" alt="Mecanismo de la transferencia por puerta, con las fases 1 a 4."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 46</p></div>
+</section>
+<section id="s-comp">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Paso a paso</p>
+<h2>Las comprobaciones</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th></th><th>CALL por puerta</th><th>JMP por puerta</th></tr>
+<tr><td>1 · Usar la puerta</td><td>máx(CPL, RPL) ≤ DPL<sub>puerta</sub></td><td>igual</td></tr>
+<tr><td>2 · Destino normal</td><td>DPL<sub>destino</sub> ≤ CPL</td><td>DPL<sub>destino</sub> = CPL</td></tr>
+<tr><td>2 · Destino ajustable</td><td>DPL<sub>destino</sub> ≤ CPL</td><td>DPL<sub>destino</sub> ≤ CPL</td></tr>
+<tr><td>¿Cambia el CPL?</td><td>Sí, si normal y DPL<sub>destino</sub> &lt; CPL</td><td>Nunca</td></tr>
+</table></div>
+<p>JMP no sube de nivel: no guarda dirección de retorno.</p>
+<p class="note">Corrección: el RPL es el del <b>selector de la puerta</b>, no "del segmento peticionario". Y "PL igual o mayor que el de la PLL" en números es máx(CPL, RPL) ≤ DPL<sub>puerta</sub>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 46</p></div>
+</section>
+<section id="s-varias">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Paso a paso</p>
+<h2>Varias puertas, varios niveles</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><ul class="list sm">
+<li><b>PLL2</b> (DPL 2): C<sub>2</sub> → C<sub>1</sub>. El nivel 3 no puede usarla.</li>
+<li><b>PLL3</b> (DPL 3): C<sub>2</sub> → C<sub>0</sub>. La puede usar cualquiera.</li>
+<li>El DPL de la puerta decide <b>quién</b> entra a cada servicio.</li>
+</ul>
+<p class="note">Corrección: por una puerta también se puede ir al <b>mismo</b> nivel, sin cambio de pila.</p></div><div style="flex:5 1 0"><img class="fx" src="img/varias-puertas.png" style="max-height:600px" alt="C2 llama por PLL2 a C1 y por PLL3 a C0; cada uno vuelve con RET."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 46</p></div>
+</section>
+<section id="s-sim">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Paso a paso</p>
+<h2>Probalo: CALL o JMP por puerta</h2>
+<div class="fitbox">
+<div class="widget" id="w-call">
+<div class="ctrl ops"><button type="button" class="sel" data-op="call">CALL por puerta</button><button type="button" data-op="jmp">JMP por puerta</button></div>
+<div class="lv" id="call-lv"></div>
+<div class="verdict" id="call-out"></div>
+<div class="pilas" id="call-stk"></div>
+<p class="note" id="call-exp"></p>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 46</p></div>
+</section>
+<section id="parte-pila" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>La pila al cambiar de nivel</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cada nivel con su pila, y el procesador que se encarga del cambio.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 46</p></div>
+</section>
+<section id="s-pnivel">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La pila al cambiar de nivel</p>
+<h2>Una pila por nivel</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>Regla de la pila: CPL = DPL de SS. Cada nivel con código necesita su pila. La nueva sale del <b>TSS</b>:</p>
+<div class="scroll"><table class="t tc"><tr><th>TSS</th><th>Campo</th></tr><tr><td>04h / 08h</td><td>ESP0 / SS0</td></tr><tr><td>0Ch / 10h</td><td>ESP1 / SS1</td></tr><tr><td>14h / 18h</td><td>ESP2 / SS2</td></tr></table></div>
+<p class="note">Aclaración: no hay SS3:ESP3 en el TSS: al nivel 3 nunca se entra por una puerta, solo se vuelve.</p></div><div style="flex:5 1 0"><img class="fx" src="img/pilas-por-nivel.png" style="max-height:600px" alt="Cono con una pila por nivel, con sus pares SS y ESP."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 46</p></div>
+</section>
+<section id="s-cambio">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La pila al cambiar de nivel</p>
+<h2>Qué hace el procesador</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><div class="steps one">
+<div class="step"><p class="n">1</p><p>Lee SS<sub>n</sub>:ESP<sub>n</sub> del TSS y la verifica (#TS / #SS).</p></div>
+<div class="step"><p class="n">2</p><p>Apila el <b>SS:ESP viejos</b> en la pila nueva.</p></div>
+<div class="step"><p class="n">3</p><p>Copia <b>WC</b> parámetros, en el mismo orden.</p></div>
+<div class="step"><p class="n">4</p><p>Apila <b>CS:EIP de retorno</b> y salta.</p></div>
+</div>
+<p class="note">Corrección: CS:EIP va a la pila <b>nueva</b>, no a la vieja: en la vieja, la aplicación podría cambiarla.</p></div><div style="flex:5 1 0"><img class="fx" src="img/pila-nueva.png" style="max-height:460px" alt="Pila nueva: EIP, CS, parámetros copiados, ESP y SS anteriores."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 46</p></div>
+</section>
+<section id="s-retn">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · La pila al cambiar de nivel</p>
+<h2>La vuelta: RET n</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tc">
+<tr><th>Dirección</th><th>Contenido (puerta de 32 bits, WC = 2)</th></tr>
+<tr><td>[EBP + 4]</td><td>EIP de retorno</td></tr><tr><td>[EBP + 8]</td><td>CS de retorno (RPL = CPL de quien llamó)</td></tr>
+<tr><td>[EBP + 12], [EBP + 16]</td><td>parámetros copiados</td></tr><tr><td>[EBP + 20], [EBP + 24]</td><td>ESP y SS viejos</td></tr>
+</table></div>
+<p><code>RET 8</code> (n = 4 × WC): desapila CS:EIP, descarta n bytes, recupera SS:ESP, descarta n bytes en la pila vieja y anula DS, ES, FS y GS si apuntan a segmentos más privilegiados.</p>
+<p class="note">WC ≤ 31. Para más datos se pasa un puntero… que el SO tiene que validar (Parte V).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 46</p></div>
+</section>
+<section id="parte-troya" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>El caballo de Troya y ARPL</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cuando la aplicación usa al SO para hacer lo que ella no puede.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 46</p></div>
+</section>
+<section id="s-troya">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · El caballo de Troya</p>
+<h2>El escenario</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><ul class="list sm">
+<li>La aplicación (nivel 3) no accede a DATOS SISTEMA (DPL 1).</li>
+<li>Entra por una puerta al código del sistema (CPL 0) y le pasa <b>el selector de esos datos</b>.</li>
+<li>Si el SO lo carga en DS con RPL 0: máx(0, 0) ≤ 1 y pasa.</li>
+<li>Es el <b>ayudante confundido</b>: usa su privilegio en nombre de otro.</li>
+</ul>
+<p class="note">Corrección: DPL es <i>Descriptor</i> PL, no "Data PL".</p></div><div style="flex:5 1 0"><img class="fx" src="img/troya.png" style="max-height:580px" alt="El código de aplicación no puede acceder a los datos del sistema, pero sí a través del código del sistema, por la PLL."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 46</p></div>
+</section>
+<section id="s-epl">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · El caballo de Troya</p>
+<h2>EPL: necesario, no suficiente</h2>
+<div class="fitbox">
+<div class="calc"><div class="eq">EPL = máx(CPL, RPL)</div></div>
+<p>Si el selector recibido tiene RPL 3: máx(0, 3) = 3 &gt; 1 → #GP. Bien.</p>
+<p>Pero el procesador <b>no sabe</b> de dónde vino el selector: el RPL lo escribió la aplicación. Si pone RPL 0, el EPL da 0 y pasa. La defensa le toca al <b>SO</b>.</p>
+<p class="note">Corrección: el ejemplo daba por automático que "RPL = 3 → EPL = 3". Solo pasa si el SO ajustó el RPL con ARPL.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 46</p></div>
+</section>
+<section id="s-arpl">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · El caballo de Troya</p>
+<h2>La instrucción ARPL</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><pre class="code" data-lang="asm" style="font-size:22px">arpl  destino, origen  <span class="c">; r/m16, reg16</span></pre>
+<ul class="list sm">
+<li>Si RPL(dest) &lt; RPL(orig): RPL(dest) ← RPL(orig), <b>ZF = 1</b>.</li>
+<li>Si no: nada cambia, ZF = 0.</li>
+<li>Origen: el <b>CS de retorno</b> apilado. Su RPL es el CPL de quien llamó, y no se puede falsificar.</li>
+</ul>
+<p class="note">Corrección en la figura: el selector a ajustar tiene <b>RPL</b> 1, no "CPL = 1".</p></div><div style="flex:5 1 0"><img class="fx" src="img/arpl.png" style="max-height:380px" alt="ARPL CX, DX: CX con RPL 1, DX con el CS de quien llamó, RPL 2; el resultado es RPL 2 y ZF = 1."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 46</p></div>
+</section>
+<section id="s-proced">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · El caballo de Troya</p>
+<h2>El procedimiento, corregido</h2>
+<div class="fitbox">
+<pre class="code" data-lang="asm" style="font-size:23px">proced_a:                  <span class="c">; puerta de 32 bits, WC = 1</span>
+    push  ebp
+    mov   ebp, esp
+    mov   ax, [ebp+12]     <span class="c">; el parámetro: un selector</span>
+    mov   dx, [ebp+8]      <span class="c">; CS de retorno (RPL = CPL de quien llamó)</span>
+    arpl  ax, dx
+    jz    intento_sospechoso
+    mov   ds, ax           <span class="c">; datos del SO: máx(0, 3) &gt; DPL → #GP</span>
+    ...
+    pop   ebp
+    retf  4                <span class="c">; descarta el parámetro en las dos pilas</span></pre>
+<p class="note">Correcciones: offsets de 16 bits (BP+4) en una puerta de 32 bits; <code>ARPL AX, [BP+4]</code> no existe (el origen es un registro); ZF se consulta antes de usar el selector.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 46</p></div>
+</section>
+<section id="s-recursos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · El caballo de Troya</p>
+<h2>Otros recursos, y hoy</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Recurso</th><th>Qué aporta</th></tr>
+<tr><td>ARPL</td><td>La defensa principal: rebaja el selector al nivel de quien llamó</td></tr>
+<tr><td>VERR, VERW, LAR, LSL</td><td>Validan un selector sin provocar excepciones</td></tr>
+<tr><td>Segmentos ajustables</td><td>No defienden: son una alternativa cuando el servicio no necesita privilegio</td></tr>
+<tr><td>Linux, x86-64</td><td>El problema son los punteros: copy_from_user, copy_to_user y SMAP. No hay ARPL (63h = MOVSXD)</td></tr>
+</table></div>
+<p class="note">Corrección: un segmento ajustable no "degrada el PL mientras la puerta está activa": se ejecuta siempre con el CPL de quien llama.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 46</p></div>
+</section>
+<section id="parte-alias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VI</p>
+<p class="eyebrow">Parte VI</p>
+<h1>Descriptores alias</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">La misma memoria, descripta dos veces con derechos distintos.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 46</p></div>
+</section>
+<section id="s-alias-prob">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Descriptores alias</p>
+<h2>El problema</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Necesidad del SO</th><th>Por qué no puede directamente</th></tr>
+<tr><td>Cargar o modificar código</td><td>Un segmento de código nunca es escribible</td></tr>
+<tr><td>Actualizar GDT, LDT, IDT</td><td>Son memoria común, pero hace falta un descriptor de <b>datos</b> que las cubra</td></tr>
+</table></div>
+<p>Para la memoria virtual segmentada: P = 1 al traer un segmento, base nueva al moverlo, A = 0 para medir el uso.</p>
+<p class="note">Correcciones: las tablas no se tratan "como código"; los registros caché ocultos los carga el procesador, no el SO; A no cuenta usos, se pone en 1 al cargar el selector; quien trae el segmento es el manejador de #NP.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 46</p></div>
+</section>
+<section id="s-alias">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Descriptores alias</p>
+<h2>Un segundo descriptor</h2>
+<div class="fitbox">
+<img class="fx" src="img/alias.png" style="max-height:300px;margin-bottom:24px" alt="Un segmento protegido con dos descriptores de igual base y límite: el original de código y el alias de datos escribible, solo en el nivel 0.">
+<div class="side"><div style="flex:1"><img class="fx" src="img/alias-app-so.png" style="max-height:300px" alt="La aplicación ve el código solo ejecutable; el SO, de lectura y escritura."></div><div style="flex:1"><img class="fx" src="img/alias-usuarios.png" style="max-height:300px" alt="El usuario 1 ve los datos de lectura y escritura; el usuario 2, solo lectura."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 46</p></div>
+</section>
+<section id="s-alias-gdt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Descriptores alias</p>
+<h2>Alias de las tablas</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p>En la GDT, alias de datos de la GDT, la IDT y cada LDT: se usan desde cualquier tarea.</p>
+<p class="note">Un alias escribible de la GDT permite crear cualquier descriptor, incluso una puerta: por eso tiene DPL 0. Hoy: dos páginas al mismo marco con permisos distintos (compiladores JIT).</p></div><div style="flex:5 1 0"><img class="fx" src="img/alias-gdt.png" style="max-height:360px" alt="La GDT con el descriptor de la LDT y alias de la IDT y de la propia GDT; la LDT con un alias de sí misma."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 46</p></div>
+</section>
+<section id="parte-segpila" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VII</p>
+<p class="eyebrow">Parte VII</p>
+<h1>Segmentos de pila</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">La pila crece hacia abajo, y eso pide un tipo de segmento especial.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 46</p></div>
+</section>
+<section id="s-crece">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Segmentos de pila</p>
+<h2>Hacia dónde crece</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><p><code>PUSH</code> resta a ESP y escribe; <code>POP</code> lee y suma. Siempre, sea cual sea el segmento.</p>
+<p>En un segmento común, los desplazamientos van de 0 al límite. La pila arranca arriba y crece hacia el 0: agrandar el límite agrega lugar <b>arriba</b>, donde no hace falta.</p></div><div style="flex:5 1 0"><img class="fx" src="img/pila-crece.png" style="max-height:500px" alt="Segmento de pila de 0000h a FFFFh; la pila usada está arriba y ESP baja."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 46</p></div>
+</section>
+<section id="s-ed">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Segmentos de pila</p>
+<h2>Expansión hacia abajo (ED = 1)</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Segmento</th><th>Desplazamientos válidos</th><th>Para crecer</th></tr>
+<tr><td>ED = 0</td><td>0 … límite</td><td>Imposible sin mover el contenido</td></tr>
+<tr><td>ED = 1, B = 0</td><td>límite + 1 … FFFFh</td><td><b>Bajar el límite</b></td></tr>
+<tr><td>ED = 1, B = 1</td><td>límite + 1 … FFFFFFFFh</td><td>Igual</td></tr>
+</table></div>
+<div class="side"><div style="flex:1"><svg class="edfig" style="max-height:330px" viewBox="0 0 620 300" role="img" aria-label="Dos segmentos de pila. En el convencional, la zona válida va de 0 al límite, y la pila usada está arriba, cerca del límite; ESP baja hacia el 0. En el de expansión hacia abajo, la zona válida va del límite más uno al máximo, la pila usada está arriba, y debajo del límite está la zona no válida; ESP también baja.">
+<style>.e1{font:13px 'JetBrains Mono',monospace;fill:#0F1A0F}.e2{font:11px 'Silkscreen',monospace;fill:#4C7A22}</style>
+<text class="e2" x="40" y="18">CONVENCIONAL (ED = 0)</text><text class="e2" x="350" y="18">EXPAND-DOWN (ED = 1)</text>
+<rect x="60" y="30" width="170" height="70" fill="#F2B8A8" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="90" y="70">no válido</text>
+<rect x="60" y="100" width="170" height="60" fill="#4C7A22" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="85" y="135" style="fill:#fff">pila usada</text>
+<rect x="60" y="160" width="170" height="110" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="80" y="220">libre (válido)</text>
+<text class="e1" x="236" y="104">← límite</text><text class="e1" x="236" y="164">← ESP ↓</text><text class="e1" x="236" y="274">← 0</text>
+<rect x="370" y="30" width="170" height="70" fill="#4C7A22" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="395" y="70" style="fill:#fff">pila usada</text>
+<rect x="370" y="100" width="170" height="60" fill="#93C572" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="390" y="135">libre (válido)</text>
+<rect x="370" y="160" width="170" height="110" fill="#F2B8A8" stroke="#0F1A0F" stroke-width="2"/><text class="e1" x="405" y="220">no válido</text>
+<text class="e1" x="546" y="34">← máx</text><text class="e1" x="546" y="104">← ESP ↓</text><text class="e1" x="546" y="164">← límite</text><text class="e1" x="546" y="274">← 0</text>
+</svg></div><div style="flex:1"><img class="fx" src="img/pila-amplia.png" style="max-height:300px" alt="Ampliación: el límite baja y aparece una zona nueva debajo de ESP."></div></div>
+<p class="note">Corrección: la figura original dibujaba la pila convencional creciendo hacia arriba. En ambos tipos PUSH resta a ESP; cambia dónde está el límite.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 46</p></div>
+</section>
+<section id="s-ss">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Segmentos de pila</p>
+<h2>Fallos y #SS</h2>
+<div class="fitbox">
+<ul class="list sm"><li><b>Desbordamiento</b>: se apila más de lo que cabe.</li><li><b>Desbordamiento negativo</b>: más POP que PUSH.</li></ul>
+<div class="scroll"><table class="t">
+<tr><th>Causa de la excepción 12 (#SS)</th><th>Código de error</th></tr>
+<tr><td>Límite excedido en PUSH, POP o acceso con SS</td><td>0</td></tr>
+<tr><td>SS no presente, o la pila nueva falla al cambiar de nivel</td><td>selector de la pila</td></tr>
+</table></div>
+<p class="note">Corrección: el selector no aparece siempre; un desbordamiento común da 0.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 46</p></div>
+</section>
+<section id="s-demanda">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Segmentos de pila</p>
+<h2>Una pila que crece a demanda</h2>
+<div class="fitbox">
+<div class="steps one">
+<div class="step"><p class="n">1</p><p>El SO da una pila chica, expand-down.</p></div>
+<div class="step"><p class="n">2</p><p>Un <code>PUSH</code> pasa el límite: #SS, y la instrucción no se completa.</p></div>
+<div class="step"><p class="n">3</p><p>El SO baja el límite (o copia a un bloque mayor y ajusta la base).</p></div>
+<div class="step"><p class="n">4</p><p><code>IRET</code>: el procesador <b>reintenta</b> el PUSH. El programa no se entera.</p></div>
+</div>
+<p class="note">Aclaración: el borde de abajo es el <b>límite</b>, no la base. Hoy Linux lo hace con páginas: la pila crece con fallos de página.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 46</p></div>
+</section>
+<section id="s-wed">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Segmentos de pila</p>
+<h2>Probalo: ¿convencional o expand-down?</h2>
+<div class="fitbox">
+<div class="widget" id="w-ed">
+<div class="lv" id="ed-lv"></div>
+<div class="segbar" id="ed-bar"></div>
+<div class="segaxis"><span>0000h</span><span>desplazamiento</span><span>FFFFh</span></div>
+<div class="verdict" id="ed-out"></div>
+<p class="note" id="ed-exp"></p>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 46</p></div>
+</section>
+<section id="s-hoy" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">¿Y hoy?</p>
+<h2>¿Y hoy?</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card"><p class="tag">Puertas de 64 bits</p><p>16 bytes, sin copia de parámetros (WC se ignora); SS queda nulo.</p></div>
+<div class="card"><p class="tag">Casi nadie las usa</p><p>Se entra con INT, SYSENTER y SYSCALL. Linux de 32 bits tuvo lcall7 y lcall27 para iBCS y Solaris.</p></div>
+<div class="card"><p class="tag">El CALL lejano sigue</p><p>64 → 32 bits en el mismo nivel: <i>Heaven's Gate</i> en Windows, nuestra práctica en Linux.</p></div>
+<div class="card"><p class="tag">Todo es paginación</p><p>Alias = páginas dobles; Troya = punteros validados; la pila crece con fallos de página.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 46</p></div>
+</section>
+<section id="parte-lab" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VIII</p>
+<p class="eyebrow">Parte VIII</p>
+<h1>Manos a la obra en Linux</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">CALL lejanos, una LDT propia, alias y una pila que crece con #SS.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 46</p></div>
+</section>
+<section id="s-lab">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>El programa de prueba</h2>
+<div class="fitbox">
+<p><b>puertas.c</b> hace un CALL lejano de 64 a 32 bits (CS 33h → 23h, ambos DPL 3), donde la segmentación vuelve a controlar todo, y usa <code>modify_ldt</code> para crear descriptores.</p>
+<pre class="code" data-lang="bash" style="font-size:19px">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/08-puertas-llamada/ejercicios/puertas.c
+gcc -O0 -no-pie -o puertas puertas.c
+./puertas lejano | directo | ldt | alias | arpl | troya | pila</pre>
+<a class="dl" href="ejercicios/puertas.c" download>⬇ Descargar puertas.c</a>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 46</p></div>
+</section>
+<section id="s-lab1">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Pasos 1 y 2 · CALL lejano</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./puertas lejano" style="font-size:20px">CALL 0023:004013cc → dentro de la rutina de 32 bits:
+  CS = 0x0023  índice  4  TI 0 (GDT)  RPL 3
+    [ESP]   EIP de retorno = 0x004013b4
+    [ESP+4] CS de retorno  = 0x0033   (RPL 3 = CPL de quien llamó)
+CALL 0020:004013cc (mismo segmento, RPL 0) → CS = 0x0023</pre>
+<pre class="code" data-lang="./puertas directo" style="font-size:20px">  0x0010 código del núcleo, DPL 0       #GP, código de error 0x10
+  0x002b datos de usuario (no es código) #GP, código de error 0x28
+  0x0040 descriptor del TSS             #GP, código de error 0x40</pre>
+<p>Intranivel: cambia el segmento, no el CPL. El RPL 0 no da privilegio. Sin puertas en la GDT de Linux, no hay CALL lejano al nivel 0.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 46</p></div>
+</section>
+<section id="s-lab3">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Pasos 3 y 4 · LDT y alias</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./puertas ldt" style="font-size:19px">  LDT[1] = 0040f30010000fff   P 1  DPL 3  S 1  TIPO 3 (datos, R/W)
+  modify_ldt(código ajustable) = -22, Invalid argument</pre>
+<pre class="code" data-lang="./puertas alias" style="font-size:19px">  MOV [GS:0], ... con GS = alias R/W           se ejecutó
+  CALL 001f:00000000                           se ejecutó, devolvió CS = 0x001f
+  leer con GS = alias solo lectura             se ejecutó, leyó 0x90cbc88c
+  escribir con GS = alias solo lectura         #GP, código de error 0x0
+  cargar GS con el código (no legible)         #GP, código de error 0x1c
+  escribir en GS:1000h (límite FFFh)           #GP, código de error 0x0</pre>
+<p>Linux no deja crear puertas. Tres descriptores, la misma memoria: el "SO" escribe código por el alias y la "aplicación" lo ejecuta.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 46</p></div>
+</section>
+<section id="s-lab5">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Pasos 5 y 6 · ARPL y punteros</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./puertas arpl" style="font-size:20px">  parámetro                    antes    después  ZF
+  datos del núcleo con RPL 0   0x0018   0x001b   1
+  datos de usuario con RPL 3   0x002b   0x002b   0
+  datos de usuario con RPL 1   0x0029   0x002b   1</pre>
+<pre class="code" data-lang="./puertas troya" style="font-size:20px">  write(1, 0xffffffff81000000, 16) = -1  Bad address
+  read(/dev/zero, página solo lectura, 16) = -1  Bad address</pre>
+<p>ARPL con el CS de retorno (33h) sube el RPL a 3. Hoy, el núcleo valida cada <b>puntero</b> con el privilegio de quien llamó: EFAULT.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 46</p></div>
+</section>
+<section id="s-lab7">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Manos a la obra en Linux</p>
+<h2>Paso 7 · Pila expand-down a demanda</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./puertas pila" style="font-size:20px">  LDT[1] = 0040f740d000fbff   TIPO 7 (datos, expand-down, R/W)
+Cargo SS con ese selector, ESP = 0x00010000, y apilo 4 KB:
+  #SS con ESP = 0x0000fc00 → el SO baja el límite de 0x0000fbff a 0x0000f7ff
+  #SS con ESP = 0x0000f800 → el SO baja el límite de 0x0000f7ff a 0x0000f3ff
+  #SS con ESP = 0x0000f400 → el SO baja el límite de 0x0000f3ff a 0x0000efff
+  Terminó: ESP = 0x0000f000, 3 ampliaciones.</pre>
+<p>Cada #SS (SIGBUS en Linux) baja el límite 1 KB y el procesador reintenta el PUSH. La base no se mueve.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 46</p></div>
+</section>
+<section id="s-llevar" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card sm"><p class="tag">Transferencias</p><p>Intranivel: cargar CS con controles. Internivel: adentro por puertas, afuera como retorno.</p></div>
+<div class="card sm"><p class="tag">Puerta</p><p>S = 0, TIPO Ch, en GDT o LDT: selector, desplazamiento, DPL, WC.</p></div>
+<div class="card sm"><p class="tag">Comprobaciones</p><p>máx(CPL, RPL) ≤ DPL<sub>puerta</sub>; DPL<sub>destino</sub> ≤ CPL (= con JMP).</p></div>
+<div class="card sm"><p class="tag">Pilas</p><p>Nueva desde el TSS: SS:ESP viejos, WC parámetros, CS:EIP. RET n.</p></div>
+<div class="card sm"><p class="tag">Troya</p><p>ARPL con el CS de retorno; hoy, validar punteros.</p></div>
+<div class="card sm"><p class="tag">Alias y pilas</p><p>Otra vista de la misma memoria; expand-down crece bajando el límite.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 46</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 12, sobre puertas de llamada.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, volumen 3A, capítulo 5: protección. En inglés.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Linux</p><p>Página de manual <b>modify_ldt(2)</b>. En inglés.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 46</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>46 / 46</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="clase08.js"></script>
+</body>
+</html>
