@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anexo · El Pentium para el programador de sistemas · Sistemas de Computación</title>
+<meta name="claude:search" content="Anexo de una materia de arquitectura de computadoras, en formato artículo: el modelo del Pentium (IA-32) para el programador de sistemas, con su versión actual en x86-64. Registros de segmento y selectores, la GDT y la LDT, los registros de tablas del sistema (GDTR, IDTR, LDTR, TR), el registro EFLAGS y sus bits de sistema (IOPL, NT, RF, VM, AC, VIF, VIP, ID), los registros de control CR0, CR2, CR3 y CR4, los registros de depuración DR0 a DR7, los registros de prueba de la TLB (TR6 y TR7) y los registros específicos del modelo (MSR, RDMSR, WRMSR, RDTSC). Práctica en Linux con EFLAGS, la excepción de alineación, instrucciones privilegiadas y UMIP, y puntos de ruptura de hardware con ptrace. Incluye cuatro simuladores: selector y tablas, POPF y EFLAGS, registros de control y registros de depuración, y un ejercicio guiado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/clase.css">
+<link rel="stylesheet" href="anexo.css">
+</head>
+<body>
+<div class="readbar"><div id="readbar"></div></div>
+
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="diapositivas.html" class="btn"><span class="long">Ver como </span>diapositivas</a>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="term">$ cat anexo_modelo_pentium.md</p>
+    <p class="eyebrow">Anexo</p>
+    <h1>El Pentium para el <span class="hl">programador de sistemas</span></h1>
+    <p class="lead">Un mapa de los registros que no usa una aplicación y sí usa el sistema operativo: dónde están las tablas, qué bits de EFLAGS son del sistema, qué controla cada registro de control, cómo se arma un punto de ruptura de hardware y qué son los registros específicos del modelo.</p>
+    <p class="byline">Mag. Ing. Miguel Solinas · UNC · <span id="rtime">lectura de 30 min</span></p>
+  </div>
+</header>
+
+<div class="layout wrap">
+<aside class="toc">
+  <p class="eyebrow">En este anexo</p>
+  <ol>
+    <li><a href="#obj">Para qué sirve este anexo</a></li>
+    <li><a href="#mapa">I. El mapa de los registros</a></li>
+    <li><a href="#seg">II. Registros de segmento</a></li>
+    <li><a href="#tablas">III. Registros de tablas del sistema</a></li>
+    <li><a href="#eflags">IV. EFLAGS</a></li>
+    <li><a href="#control">V. Registros de control</a></li>
+    <li><a href="#depuracion">VI. Registros de depuración</a></li>
+    <li><a href="#prueba">VII. Registros de prueba de la TLB</a></li>
+    <li><a href="#msr">VIII. Registros específicos del modelo</a></li>
+    <li><a href="#practica">IX. Manos a la obra en Linux</a></li>
+    <li><a href="#cierre">Para llevarse</a></li>
+    <li><a href="#biblio">Bibliografía</a></li>
+  </ol>
+</aside>
+<main class="content">
+
+<section class="chap" id="obj">
+<header class="chap-head"><h2>Para qué sirve este anexo</h2></header>
+<article class="sub">
+<p class="lead">Este anexo no es una clase nueva: junta en un solo lugar los registros que aparecen a lo largo de las Clases 05 a 10. Al terminarlo vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Ubicar cada <b>registro del sistema</b> del Pentium: qué guarda, con qué instrucción se lee y se escribe, y desde qué nivel de privilegio.</p></div>
+<div class="step"><p class="n">2</p><p>Encontrar el <b>descriptor</b> de un selector con el GDTR o la LDT, y saber qué guardan el IDTR, el LDTR y el TR.</p></div>
+<div class="step"><p class="n">3</p><p>Decir qué bits de <b>EFLAGS</b> puede cambiar un programa, y qué hace POPF con los que no puede.</p></div>
+<div class="step"><p class="n">4</p><p>Leer un valor de <b>CR0, CR3 y CR4</b> y decir en qué modo está el procesador y qué tiene habilitado.</p></div>
+<div class="step"><p class="n">5</p><p>Armar <b>DR7</b> para un punto de ruptura de hardware y leer <b>DR6</b> después de un #DB.</p></div>
+</div>
+<p class="note">Usa lo visto en la <a href="../05-memoria-segmentada/index.html">Clase 05</a> (selectores y descriptores), la <a href="../06-paginacion/index.html">Clase 06</a> (paginación y TLB), la <a href="../07-proteccion/index.html">Clase 07</a> (CPL, DPL, RPL e IOPL), la <a href="../09-conmutacion-tareas/index.html">Clase 09</a> (TSS y TR) y la <a href="../10-interrupciones/index.html">Clase 10</a> (IDT, #DB y #AC).</p>
+</article>
+</section>
+
+<!-- ===================================================== I -->
+<section class="chap" id="mapa">
+<header class="chap-head"><p class="roman">Parte I</p><h2>El mapa de los registros</h2><p class="chap-desc">Lo que el programador de aplicaciones no ve.</p></header>
+
+<article class="sub" id="rol">
+<h3>El programador de sistemas</h3>
+<p>Una aplicación usa los registros generales, EIP, la parte aritmética de EFLAGS y la FPU. El <b>programador de sistemas</b> (el que escribe el núcleo, un cargador de arranque, un hipervisor o un depurador) tiene que manejar además los recursos que sostienen al sistema operativo:</p>
+<div class="scroll"><table class="t">
+<tr><th>Para…</th><th>Usa</th><th>Clase</th></tr>
+<tr><td>Memoria virtual: segmentación y paginación</td><td>Registros de segmento, GDTR, LDTR, CR0.PG, CR2, CR3, CR4.PSE</td><td><a href="../05-memoria-segmentada/index.html">05</a>, <a href="../06-paginacion/index.html">06</a></td></tr>
+<tr><td>Protección</td><td>CPL (en CS), RPL, IOPL, CR0.WP, CR0.AM</td><td><a href="../07-proteccion/index.html">07</a>, <a href="../08-puertas-llamada/index.html">08</a></td></tr>
+<tr><td>Multitarea</td><td>TR y el TSS, EFLAGS.NT, CR0.TS</td><td><a href="../09-conmutacion-tareas/index.html">09</a></td></tr>
+<tr><td>Interrupciones y excepciones</td><td>IDTR, EFLAGS.IF, CR4.VME y PVI</td><td><a href="../10-interrupciones/index.html">10</a></td></tr>
+<tr><td>Caché</td><td>CR0.CD y NW, CR3.PCD y PWT</td><td><a href="../04-memoria/index.html">04</a></td></tr>
+<tr><td>Depuración</td><td>DR0 a DR7, EFLAGS.TF y RF</td><td>Este anexo</td></tr>
+<tr><td>Pruebas, rendimiento y chequeo de la máquina</td><td>Registros específicos del modelo (MSR), CR4.MCE</td><td>Este anexo</td></tr>
+</table></div>
+<p class="note">Aclaración: el original listaba "control de flujo de instrucciones" entre los recursos de sistema. El flujo normal (saltos, llamadas) es de la aplicación; lo que es del sistema es desviarlo con interrupciones, excepciones y puntos de ruptura.</p>
+</article>
+
+<article class="sub" id="tabla-regs">
+<h3>Todos juntos</h3>
+<div class="scroll"><table class="t">
+<tr><th>Registro</th><th>Tamaño</th><th>Qué guarda</th><th>Se lee con</th><th>Se escribe con</th></tr>
+<tr><td>CS, DS, SS, ES, FS, GS</td><td>16 bits visibles + parte oculta</td><td>Un selector y la copia de su descriptor</td><td><code>MOV r, Sreg</code></td><td><code>MOV Sreg, r</code>, <code>POP</code>, <code>LDS</code>… (CS: <code>JMP</code>/<code>CALL</code> lejanos)</td></tr>
+<tr><td>GDTR, IDTR</td><td>48 bits</td><td>Base (32) y límite (16) de la GDT o la IDT</td><td><code>SGDT</code>, <code>SIDT</code></td><td><code>LGDT</code>, <code>LIDT</code> (nivel 0)</td></tr>
+<tr><td>LDTR, TR</td><td>16 bits visibles + parte oculta</td><td>El selector de la LDT o del TSS, y la copia de su descriptor</td><td><code>SLDT</code>, <code>STR</code></td><td><code>LLDT</code>, <code>LTR</code> (nivel 0)</td></tr>
+<tr><td>EFLAGS</td><td>32 bits</td><td>Banderas aritméticas, de control y de sistema</td><td><code>PUSHFD</code></td><td><code>POPFD</code>, <code>IRET</code>; IF con <code>CLI</code>/<code>STI</code></td></tr>
+<tr><td>CR0, CR2, CR3, CR4</td><td>32 bits</td><td>Modo de operación, dirección del fallo de página, directorio de páginas, extensiones</td><td colspan="2"><code>MOV r32, CRn</code> y <code>MOV CRn, r32</code>, solo en el nivel 0. La parte baja de CR0 también con <code>SMSW</code>/<code>LMSW</code></td></tr>
+<tr><td>DR0 a DR7</td><td>32 bits</td><td>Cuatro puntos de ruptura, su estado y su control</td><td colspan="2"><code>MOV r32, DRn</code> y <code>MOV DRn, r32</code>, solo en el nivel 0</td></tr>
+<tr><td>MSR</td><td>64 bits</td><td>Lo que depende del modelo: contador de tiempo, rendimiento, chequeo de la máquina…</td><td><code>RDMSR</code> (nivel 0)</td><td><code>WRMSR</code> (nivel 0)</td></tr>
+</table></div>
+<p class="note">Aclaración: <code>SGDT</code>, <code>SIDT</code>, <code>SLDT</code>, <code>STR</code> y <code>SMSW</code> <b>no</b> son privilegiadas en el Pentium: cualquier programa puede ver dónde están las tablas del sistema. Eso ayuda a un atacante, y por eso los procesadores actuales tienen <b>UMIP</b> (CR4, bit 11), que las prohíbe en el nivel 3. En la <a href="#lab-priv">práctica</a> vas a ver qué hace Linux con ellas.</p>
+</article>
+</section>
+
+<!-- ===================================================== II -->
+<section class="chap" id="seg">
+<header class="chap-head"><p class="roman">Parte II</p><h2>Registros de segmento</h2><p class="chap-desc">16 bits que se ven y 64 que no.</p></header>
+
+<article class="sub" id="seg-oculta">
+<h3>Selector visible, descriptor oculto</h3>
+<div class="side">
+<div class="txt">
+<p>En modo protegido, un segmento queda definido por su <b>base</b> (32 bits), su <b>límite</b> (20 bits) y sus <b>atributos</b> (12 bits): 64 bits en total, el tamaño de un descriptor. No entran en un registro de 16 bits.</p>
+<p>La solución: el registro de segmento guarda solo el <b>selector</b>, que dice dónde está el descriptor. Cuando se carga un selector, el procesador lee el descriptor de la tabla y lo copia en una <b>parte oculta</b> del registro (la caché de descriptor). Desde ahí calcula cada dirección sin volver a leer la tabla.</p>
+</div>
+<div class="pic narrow"><img class="fx" src="img/registros-segmento.png" style="max-height:220px" alt="Los seis registros de segmento CS, SS, DS, ES, FS y GS, de 16 bits, son selectores. Cada uno tiene al lado un registro caché oculto de 64 bits con la base, el límite y los atributos."></div>
+</div>
+<p class="note">Aclaración: como la parte oculta es una copia, si el núcleo cambia un descriptor en la GDT, los registros que ya lo tenían cargado no se enteran hasta que se los vuelve a cargar. En modo de 64 bits, la base de CS, DS, ES y SS se toma como 0, y las bases de FS y GS se escriben con MSR (<a href="#msr-hoy">Parte VIII</a>).</p>
+</article>
+
+<article class="sub" id="selector">
+<h3>El selector</h3>
+<div class="side">
+<div class="pic"><img class="fx" src="img/selector.png" style="max-height:260px" alt="El selector tiene el índice en los bits 15 a 3, TI en el bit 2 y RPL en los bits 1 y 0. TI elige entre la GDT y la LDT; el índice se multiplica por 8 y se suma a la base de la tabla para encontrar el descriptor."></div>
+<div class="txt">
+<div class="scroll"><table class="t">
+<tr><th>Bits</th><th>Campo</th><th>Para qué</th></tr>
+<tr><td>15 a 3</td><td><b>Índice</b></td><td>El número de descriptor en la tabla: hasta 8192. Se multiplica por 8 y se suma a la base.</td></tr>
+<tr><td>2</td><td><b>TI</b></td><td>0: la GDT. 1: la LDT de la tarea actual.</td></tr>
+<tr><td>1 y 0</td><td><b>RPL</b></td><td>El nivel de privilegio que <b>declara</b> quien usa el selector. En CS, esos dos bits son el <b>CPL</b>.</td></tr>
+</table></div>
+</div>
+</div>
+<p class="note">Corrección al original: decía que el RPL "contiene el nivel de privilegio del segmento que ha solicitado la intervención del segmento que representa". El RPL no es un nivel de un segmento: es el nivel con el que se pide el acceso. El procesador exige max(CPL, RPL) ≤ DPL, y así un núcleo que recibe un selector de un programa no le presta su propio privilegio (<a href="../07-proteccion/index.html">Clase 07</a>).</p>
+</article>
+
+<article class="sub" id="gdt-ldt">
+<h3>La GDT y la LDT</h3>
+<div class="scroll"><table class="t cmp">
+<tr><th></th><th>GDT (global)</th><th>LDT (local)</th></tr>
+<tr><td>Qué tiene</td><td>Los descriptores que comparten todas las tareas, y los del sistema: TSS, LDT, puertas</td><td>Los descriptores propios de una tarea</td></tr>
+<tr><td>Cuántas hay</td><td>Una (en un multiprocesador, una por CPU)</td><td>Ninguna, una por tarea o una compartida: lo decide el SO</td></tr>
+<tr><td>Tamaño</td><td colspan="2"><b>Hasta</b> 64 KB: 8192 descriptores de 8 bytes. Lo fija el límite.</td></tr>
+<tr><td>Dónde está</td><td>GDTR: base y límite</td><td>Un descriptor en la GDT; el LDTR tiene su selector</td></tr>
+<tr><td>Entrada 0</td><td>No se usa: el selector nulo</td><td>Se usa normalmente</td></tr>
+</table></div>
+<p>La búsqueda del descriptor es automática, pero <b>armar las tablas</b> es trabajo del programador de sistemas: tienen que estar en memoria, con sus descriptores bien formados, antes de cargar el primer selector en modo protegido.</p>
+<p class="note">Correcciones al original: (1) la GDT y la LDT no "tienen un tamaño de 64 KB": ese es el máximo. (2) La LDT no es obligatoria, así que no tiene que estar en memoria "desde que se pasa a modo protegido", y no hay por fuerza "tantas LDT como tareas": Linux, por ejemplo, no usa ninguna salvo que un programa la pida con <code>modify_ldt</code>, como Wine.</p>
+</article>
+
+<article class="sub" id="sel-widget">
+<h3>Probalo: ¿dónde está el descriptor?</h3>
+<p>Escribí un selector y las bases y límites de las tablas. El widget separa los campos, calcula la dirección del descriptor y dice si el procesador daría #GP.</p>
+<div class="widget" id="w-sel">
+<div class="lv" id="sel-lv"></div>
+<div class="verdict" id="sel-out"></div>
+<p class="note" id="sel-exp"></p>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== III -->
+<section class="chap" id="tablas">
+<header class="chap-head"><p class="roman">Parte III</p><h2>Registros de tablas del sistema</h2><p class="chap-desc">Cuatro registros para encontrar cuatro estructuras en memoria.</p></header>
+
+<article class="sub" id="gdtr">
+<h3>GDTR e IDTR</h3>
+<img class="fx" src="img/gdtr.png" style="max-height:220px;margin:0 auto 10px" alt="El GDTR de 48 bits: base en los bits 47 a 16 y límite en los bits 15 a 0. La base apunta al descriptor 0 de la GDT y el límite al último, el descriptor N. La GDT ocupa como máximo 64 KB.">
+<img class="fx" src="img/idtr.png" style="max-height:220px;margin:0 auto 14px" alt="El IDTR de 48 bits: base en los bits 47 a 16 y límite en los bits 15 a 0. La base apunta al descriptor 0 de la IDT. La IDT ocupa como máximo 2 KB.">
+<p>Los dos tienen 48 bits: la <b>base</b> lineal de la tabla (32 bits) y su <b>límite</b> (16 bits), que es el tamaño menos uno. Se cargan con <code>LGDT</code> y <code>LIDT</code>, que leen 6 bytes de memoria y solo se ejecutan en el nivel 0, y se guardan con <code>SGDT</code> y <code>SIDT</code>.</p>
+<div class="scroll"><table class="t cmp">
+<tr><th></th><th>GDTR</th><th>IDTR</th></tr>
+<tr><td>Tabla</td><td>Descriptores de segmento y del sistema</td><td>Puertas de interrupción, de trampa y de tarea</td></tr>
+<tr><td>Máximo útil</td><td>64 KB (8192 entradas)</td><td>2 KB (256 vectores × 8 bytes)</td></tr>
+<tr><td>En modo de 64 bits</td><td colspan="2">80 bits: base de 64 y límite de 16. Cada entrada de la IDT pasa a 16 bytes.</td></tr>
+</table></div>
+<p class="note">Aclaración: el original no nombraba las instrucciones del IDTR. Son <code>LIDT</code> y <code>SIDT</code>. Y la IDT puede tener un límite mayor que 7FFh, pero las entradas más allá del vector 255 nunca se usan. Sobre los valores del RESET y el modo real, ver la <a href="../10-interrupciones/index.html#ivt-acceso">Clase 10</a>.</p>
+</article>
+
+<article class="sub" id="ldtr">
+<h3>LDTR</h3>
+<img class="fx" src="img/ldtr.png" style="max-height:290px;margin:0 auto 14px" alt="El LDTR: un selector (índice, TI = 0 y RPL) apunta, a través del GDTR, al descriptor de la LDT en la GDT. De ese descriptor se copian la base y el límite en la parte oculta del LDTR, que apuntan a la LDT, de máximo 64 KB.">
+<p>El LDTR funciona como un registro de segmento: su parte visible es un <b>selector</b> de 16 bits y su parte oculta guarda la base, el límite y los atributos de la LDT. El selector tiene que apuntar a la <b>GDT</b> (TI = 0), a un descriptor de tipo LDT. Se carga con <code>LLDT</code> (nivel 0), y también en cada conmutación de tarea, desde el TSS.</p>
+<p class="note">Corrección al original: decía que el LDTR "solo tiene 16 bits". Esos son los visibles; como muestra la figura, la base y el límite quedan en la parte oculta, y por eso el procesador no lee la GDT en cada acceso a la LDT. El original también decía "LTD" donde va LDT.</p>
+</article>
+
+<article class="sub" id="tr">
+<h3>TR, el registro de tarea</h3>
+<img class="fx" src="img/tr.png" style="max-height:290px;margin:0 auto 14px" alt="El TR: el selector apunta, a través del GDTR, al descriptor del TSS en la GDT, con su base, sus atributos y su límite. La base y el límite se copian en la parte oculta del TR, que apunta al TSS con el contexto de la CPU.">
+<p>El mismo esquema, para el <b>TSS</b>: el selector apunta a un descriptor de TSS en la GDT, y la parte oculta guarda su base y su límite. Se carga con <code>LTR</code> (nivel 0), que además marca el TSS como ocupado, y se lee con <code>STR</code>. En la <a href="../09-conmutacion-tareas/index.html">Clase 09</a> está todo el detalle.</p>
+<p class="note">Corrección a la figura: en el descriptor de la GDT, las casillas decían "BASE, IT, A", y la flecha que va al límite salía de "A". Ahora dicen <b>BASE, A (atributos) y LÍM</b>, para que cada flecha salga del campo que copia. Corrección al original: el TSS guarda el contexto para <b>reanudar</b> la tarea, no para "iniciarla". Y que exista "un TSS por cada tarea" es lo que pensó Intel; Linux usa uno por CPU (Clase 09).</p>
+</article>
+</section>
+
+<!-- ===================================================== IV -->
+<section class="chap" id="eflags">
+<header class="chap-head"><p class="roman">Parte IV</p><h2>EFLAGS</h2><p class="chap-desc">Un registro de banderas con dos dueños: la aplicación y el sistema.</p></header>
+
+<article class="sub" id="efl-mapa">
+<h3>El registro</h3>
+<img class="fx" src="img/eflags.png" style="max-height:150px;margin:0 auto 14px" alt="EFLAGS: bits 31 a 22 en 0; bit 21 ID, 20 VIP, 19 VIF, 18 AC, 17 VM, 16 RF, 15 en 0, 14 NT, 13 y 12 IOPL, 11 OF, 10 DF, 9 IF, 8 TF, 7 SF, 6 ZF, 5 en 0, 4 AF, 3 en 0, 2 PF, 1 en 1 y 0 CF.">
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Bandera</th><th>Tipo</th><th>Qué hace</th></tr>
+<tr><td>0, 2, 4, 6, 7, 11</td><td>CF, PF, AF, ZF, SF, OF</td><td>Estado</td><td>Resultado de la última operación aritmética</td></tr>
+<tr><td>10</td><td>DF</td><td>Control</td><td>Dirección de las instrucciones de cadena</td></tr>
+<tr><td>8</td><td><b>TF</b></td><td>Sistema</td><td><b>Trampa</b>: con TF = 1, un #DB después de cada instrucción (paso a paso)</td></tr>
+<tr><td>9</td><td><b>IF</b></td><td>Sistema</td><td>Habilita las interrupciones enmascarables (INTR)</td></tr>
+<tr><td>12 y 13</td><td><b>IOPL</b></td><td>Sistema</td><td>Nivel de privilegio de E/S</td></tr>
+<tr><td>14</td><td><b>NT</b></td><td>Sistema</td><td>Tarea anidada</td></tr>
+<tr><td>16</td><td><b>RF</b></td><td>Sistema</td><td>Reanudar sin repetir el punto de ruptura de instrucción</td></tr>
+<tr><td>17</td><td><b>VM</b></td><td>Sistema</td><td>Modo virtual 8086</td></tr>
+<tr><td>18</td><td><b>AC</b></td><td>Sistema</td><td>Chequeo de alineación</td></tr>
+<tr><td>19</td><td><b>VIF</b></td><td>Sistema</td><td>Imagen virtual de IF</td></tr>
+<tr><td>20</td><td><b>VIP</b></td><td>Sistema</td><td>Interrupción virtual pendiente</td></tr>
+<tr><td>21</td><td><b>ID</b></td><td>Sistema</td><td>Si se puede cambiar, existe CPUID</td></tr>
+</table></div>
+<p class="note">Correcciones a la figura: <b>VIP y VIF estaban invertidos</b> (VIP es el bit 20 y VIF el 19) y el bit 2 decía "FF": es <b>PF</b>, la paridad. Ya están corregidos; la misma figura de la <a href="../10-interrupciones/index.html">Clase 10</a> también. Correcciones al original: no tiene "21 bits significativos": las banderas llegan hasta el bit 21 y hay 18 bits definidos (contando los dos de IOPL); los bits 1, 3, 5, 15 y 22 a 31 son reservados. Y TF no es "interrupción o excepción": es la bandera de <b>trampa</b>, la del paso a paso.</p>
+</article>
+
+<article class="sub" id="efl-sistema">
+<h3>Los bits del sistema, uno por uno</h3>
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Qué hace</th><th>Corrección al original</th></tr>
+<tr><td><b>IOPL</b></td><td>Con CPL ≤ IOPL, el código puede ejecutar <code>IN</code>, <code>OUT</code>, <code>CLI</code> y <code>STI</code>. Si no, <code>CLI</code>/<code>STI</code> dan #GP, y para E/S se consulta el mapa de bits del TSS (<a href="../09-conmutacion-tareas/index.html">Clase 09</a>). Solo el nivel 0 lo cambia.</td><td>Faltaba que también controla <code>CLI</code> y <code>STI</code>, y que "a partir del cual" quiere decir CPL ≤ IOPL.</td></tr>
+<tr><td><b>NT</b></td><td>El procesador lo pone en 1 cuando entra a una tarea con <code>CALL</code>, una interrupción o una excepción. Con NT = 1, <code>IRET</code> vuelve a la tarea anterior (el enlace del TSS) en lugar de volver normalmente.</td><td>Faltaba qué hace <code>IRET</code> con él, que es para lo que existe.</td></tr>
+<tr><td><b>RF</b></td><td>Con RF = 1, el procesador no da el #DB de un punto de ruptura de <b>instrucción</b> en la próxima instrucción. Lo pone en 1 el manejador del #DB al volver (en la pila), para que la instrucción se ejecute; el procesador lo borra cuando termina esa instrucción.</td><td>No "se ignoran los puntos de parada": solo los de instrucción, y solo para una instrucción. Los de datos siguen funcionando.</td></tr>
+<tr><td><b>VM</b></td><td>Con VM = 1, el procesador corre código del 8086 dentro del modo protegido, con paginación y protección. Se entra con <code>IRET</code> desde el nivel 0 o con una conmutación de tarea; <code>POPF</code> no lo cambia nunca.</td><td>No "se pasa del modo protegido al virtual 86": el V86 es un submodo del protegido, no otro modo.</td></tr>
+<tr><td><b>AC</b></td><td>Con AC = 1, CR0.AM = 1 y CPL = 3, un acceso desalineado da <b>#AC</b> (vector 17). Un dato de 2 bytes tiene que estar en dirección par, uno de 4 en múltiplo de 4, uno de 8 en múltiplo de 8.</td><td>No "avisa el no alineamiento" con AC solo: hacen falta las tres condiciones.</td></tr>
+<tr><td><b>VIF</b></td><td>Una copia "virtual" de IF, para el código de V86 (con CR4.VME) o del nivel 3 (con CR4.PVI). <code>CLI</code> y <code>STI</code> cambian VIF en lugar de IF, y el monitor decide cuándo entregar la interrupción.</td><td>No es "la máscara" que decide si se aceptan las interrupciones: eso lo sigue haciendo IF.</td></tr>
+<tr><td><b>VIP</b></td><td>Lo pone en 1 el <b>software</b> (el monitor de V86) para decir que hay una interrupción virtual esperando. Si el programa ejecuta <code>STI</code> con VIP = 1, el procesador da #GP y el monitor la entrega.</td><td>Faltaba quién lo maneja.</td></tr>
+<tr><td><b>ID</b></td><td>Si un programa puede invertir este bit, el procesador tiene <code>CPUID</code>. Es la prueba que hace el software en los procesadores de los 90.</td><td>No es que "ID = 1 indica que admite CPUID": lo que importa es si se puede <b>cambiar</b>.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="efl-widget">
+<h3>Probalo: ¿qué cambia POPF?</h3>
+<p><code>POPF</code> no da excepciones por privilegio: cuando un bit no se puede cambiar, simplemente queda como estaba. Elegí el EFLAGS actual, el valor que está en la pila y el CPL. Los bits del valor de la pila que POPF va a ignorar quedan marcados en rojo.</p>
+<div class="widget" id="w-efl">
+<div class="lv" id="efl-lv"></div>
+<div id="efl-regs"></div>
+<div class="verdict" id="efl-out"></div>
+<p class="note" id="efl-exp"></p>
+</div>
+</article>
+</section>
+
+<!-- ===================================================== V -->
+<section class="chap" id="control">
+<header class="chap-head"><p class="roman">Parte V</p><h2>Registros de control</h2><p class="chap-desc">CR0, CR2, CR3 y CR4: en qué modo está el procesador y qué tiene encendido.</p></header>
+
+<article class="sub" id="cr-intro">
+<h3>Cinco registros, cuatro en uso</h3>
+<p>Son registros de 32 bits (de 64 en modo de 64 bits), y se leen y escriben con <code>MOV</code> desde un registro general, <b>solo en el nivel 0</b>. Determinan el modo de operación del procesador y características de la tarea en curso.</p>
+<div class="scroll"><table class="t">
+<tr><th>Registro</th><th>Para qué</th></tr>
+<tr><td><b>CR0</b></td><td>El modo (real, protegido, con paginación), la caché, la FPU y la protección de escritura</td></tr>
+<tr><td>CR1</td><td>Reservado: <code>MOV</code> con CR1 da #UD</td></tr>
+<tr><td><b>CR2</b></td><td>La dirección lineal del último fallo de página</td></tr>
+<tr><td><b>CR3</b></td><td>La dirección física del directorio de páginas</td></tr>
+<tr><td><b>CR4</b></td><td>Extensiones de la arquitectura (nuevo en el Pentium)</td></tr>
+<tr><td>CR8</td><td>Solo en 64 bits: la prioridad de tarea del APIC local</td></tr>
+</table></div>
+<p class="note">Aclaración: el original decía que CR1 "está previsto para nuevos procesadores". Treinta años después sigue reservado, y usarlo da #UD (lo vas a ver en la <a href="#lab-priv">práctica</a>).</p>
+</article>
+
+<article class="sub" id="cr0">
+<h3>CR0</h3>
+<img class="fx" src="img/cr0.png" style="max-height:120px;margin:0 auto 14px" alt="CR0: PG, CD y NW en los bits 31, 30 y 29; reservados; AM en el bit 18, un 0, WP en el 16; reservados; y NE, ET, TS, EM, MP y PE en los bits 5 a 0. Los bits 15 a 0 forman la MSW.">
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Nombre</th><th>Con el bit en 1…</th></tr>
+<tr><td>0</td><td><b>PE</b>, modo protegido</td><td>El procesador está en modo protegido. Con PE = 0, en modo real.</td></tr>
+<tr><td>1</td><td><b>MP</b>, monitor del coprocesador</td><td><code>WAIT</code> también da #NM si TS = 1.</td></tr>
+<tr><td>2</td><td><b>EM</b>, emulación</td><td>No hay FPU: toda instrucción x87 da #NM, y el SO la emula.</td></tr>
+<tr><td>3</td><td><b>TS</b>, tarea conmutada</td><td>Hubo una conmutación de tarea: la próxima instrucción x87 (o MMX, o SSE) da #NM.</td></tr>
+<tr><td>4</td><td><b>ET</b>, tipo de coprocesador</td><td>Coprocesador 387. En el Pentium está fijo en 1.</td></tr>
+<tr><td>5</td><td><b>NE</b>, error numérico</td><td>Los errores de la FPU se informan con la excepción #MF (vector 16).</td></tr>
+<tr><td>16</td><td><b>WP</b>, protección de escritura</td><td>El nivel 0 tampoco puede escribir en páginas de solo lectura.</td></tr>
+<tr><td>18</td><td><b>AM</b>, máscara de alineación</td><td>Habilita el chequeo de alineación (con EFLAGS.AC = 1 y CPL = 3).</td></tr>
+<tr><td>29</td><td><b>NW</b>, no escritura directa</td><td>Sin escritura directa (<i>write-through</i>) ni ciclos de invalidación de la caché.</td></tr>
+<tr><td>30</td><td><b>CD</b>, caché deshabilitada</td><td>La caché no se llena con datos nuevos.</td></tr>
+<tr><td>31</td><td><b>PG</b>, paginación</td><td>La unidad de paginación traduce las direcciones lineales a físicas. Con PG = 0, la lineal es la física.</td></tr>
+</table></div>
+<p>Los bits 15 a 0 son la <b>MSW</b>, la palabra de estado del 286, que también se lee con <code>SMSW</code> y se escribe con <code>LMSW</code>. Después del RESET, CR0 vale <b>60000010h</b>: CD = NW = 1, ET = 1, y todo lo demás en 0.</p>
+<p class="note">Corrección a la figura: la llave de la MSW empezaba en WP, que es el bit 16. La MSW son los bits 15 a 0; ahora la llave empieza después de WP. Correcciones al original, en la tabla de abajo.</p>
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>El original decía</th><th>Lo correcto</th></tr>
+<tr><td>TS</td><td>Que la CPU, al encontrar una instrucción del coprocesador, "salva el contexto del coprocesador de la anterior tarea… y carga el nuevo contexto poniendo TS = 0"</td><td>La CPU no guarda nada: da la excepción <b>#NM</b> (vector 7). El que guarda el estado de la FPU de la tarea anterior, carga el de la actual y borra TS con <code>CLTS</code> es el <b>manejador del SO</b>. Así la FPU se guarda solo si la tarea nueva la usa. Linux lo hacía así y lo abandonó en 2018: un ataque (LazyFP) leía por ejecución especulativa la FPU que todavía era de otro proceso.</td></tr>
+<tr><td>WP</td><td>"Las páginas de usuario quedan protegidas contra escritura, tanto desde el nivel de usuario como desde el de supervisor"</td><td>Solo las páginas de <b>solo lectura</b> (R/W = 0). Con WP = 0, el nivel 0 escribe en ellas igual; con WP = 1, no. Es lo que permite la copia en escritura de <code>fork</code> en el núcleo.</td></tr>
+<tr><td>NE</td><td>"IGNE#" y que con NE = 0 se ignoran los errores o se detiene el procesador</td><td>La patita se llama <b>IGNNE#</b>. Con NE = 0, el error sale por la patita FERR# hacia el 8259 y llega como la <b>IRQ 13</b>, la del "error del coprocesador" de la <a href="../10-interrupciones/index.html#pic">Clase 10</a>: es el estilo del PC. Si además IGNNE# está activa, el error se ignora; si no, el procesador se detiene antes de la próxima instrucción de punto flotante hasta que llegue la interrupción.</td></tr>
+<tr><td>AM</td><td>Que se comprueba si la dirección "es múltiplo de 8, 4 y 2"</td><td>Del tamaño del dato: 2 para una palabra, 4 para una doble, 8 para una cuádruple. Y solo en el nivel 3.</td></tr>
+<tr><td>PE</td><td>"Cuando PE = 1 el Pentium pasa a operar en modo protegido"</td><td>Poner PE = 1 no alcanza: CS todavía tiene un valor de modo real en su parte oculta. Hace falta un <code>JMP</code> lejano enseguida, que cargue un selector de código de la GDT.</td></tr>
+<tr><td>—</td><td>MP, EM y ET no estaban explicados</td><td>Están en la tabla de arriba.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="cache">
+<h3>CD y NW: la caché</h3>
+<div class="scroll"><table class="t cmp">
+<tr><th>CD</th><th>NW</th><th>La caché…</th><th>Cuándo</th></tr>
+<tr><td>0</td><td>0</td><td>Funciona normalmente: se llena, escribe según cada página (PCD, PWT) y se mantiene coherente</td><td>Siempre, en un SO</td></tr>
+<tr><td>1</td><td>0</td><td>No se llena, pero lo que ya tiene se sigue usando y se mantiene coherente</td><td>Para deshabilitarla, con un <code>WBINVD</code> después</td></tr>
+<tr><td>1</td><td>1</td><td>No se llena y no se mantiene coherente</td><td>Después del RESET</td></tr>
+<tr><td>0</td><td>1</td><td colspan="2">Combinación inválida: <code>MOV CR0</code> da #GP</td></tr>
+</table></div>
+<p class="note">Aclaración: el original llama "escritura obligada" a la escritura directa (<i>write-through</i>): cada escritura va a la caché <b>y</b> a la memoria. Lo dice bien cuando explica que la deshabilitación es parcial con CD = 1: para vaciar la caché del todo hay que ejecutar <code>WBINVD</code>.</p>
+</article>
+
+<article class="sub" id="cr2cr3">
+<h3>CR2 y CR3</h3>
+<img class="fx" src="img/cr2.png" style="max-height:70px;margin:0 auto 12px" alt="CR2: los 32 bits son la dirección lineal del fallo de página.">
+<p><b>CR2</b> guarda la <b>dirección lineal</b> que provocó el último #PF. El manejador la necesita para saber qué página traer o qué permiso falló, porque el EIP apilado solo dice qué instrucción falló, no a qué dirección quiso acceder (<a href="../10-interrupciones/index.html#error">Clase 10</a>).</p>
+<img class="fx" src="img/cr3.png" style="max-height:130px;margin:0 auto 12px" alt="CR3: la base del directorio de páginas en los bits 31 a 12, PCD en el bit 4, PWT en el bit 3, y el resto en 0.">
+<p><b>CR3</b> (también llamado PDBR) tiene en sus 20 bits altos la dirección <b>física</b> del directorio de páginas de la tarea en curso. Cada proceso tiene su directorio, así que cambiar de proceso es cambiar CR3, y eso vacía la TLB.</p>
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>El original decía</th><th>Lo correcto</th></tr>
+<tr><td>Base</td><td>"Este directorio está dentro de la unidad de paginación"</td><td>El directorio está en la <b>memoria principal</b>; la unidad de paginación lo lee de ahí, y guarda las traducciones en la TLB.</td></tr>
+<tr><td>PCD (4)</td><td>"Página cacheable: si PCD = 1, la página … puede meterse en la caché"</td><td>Al revés: <b>PCD = 1 deshabilita</b> la caché (<i>Page-level Cache Disable</i>). Y no se refiere a "la página que está siendo utilizada", sino al propio <b>directorio de páginas</b>.</td></tr>
+<tr><td>PWT (3)</td><td>"Página de escritura obligada"</td><td>Escritura directa (<i>write-through</i>) para las escrituras al directorio de páginas.</td></tr>
+<tr><td>TLB</td><td>"Se requieren tres accesos a memoria… la TLB guarda las últimas 32 traducciones"</td><td>Traducir una dirección con dos niveles cuesta <b>dos</b> lecturas (directorio y tabla), más el acceso al dato. El Pentium tiene <b>dos</b> TLB: una de código de 32 entradas y una de datos de 64 (más 8 para páginas de 4 MB).</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="cr4">
+<h3>CR4: las extensiones</h3>
+<img class="fx" src="img/cr4.png" style="max-height:130px;margin:0 auto 14px" alt="CR4 del Pentium: PCE en el bit 8, PGE en el 7, MCE en el 6, un 0 en el 5, PSE en el 4, DE en el 3, TSD en el 2, PVI en el 1 y VME en el 0.">
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Nombre</th><th>Con el bit en 1…</th><th>Desde</th></tr>
+<tr><td>0</td><td><b>VME</b></td><td>El modo V86 usa VIF y VIP: <code>CLI</code>/<code>STI</code> no salen al monitor en cada uso.</td><td class="cl-pent">Pentium</td></tr>
+<tr><td>1</td><td><b>PVI</b></td><td>Lo mismo para el código del nivel 3 en modo protegido.</td><td class="cl-pent">Pentium</td></tr>
+<tr><td>2</td><td><b>TSD</b></td><td><code>RDTSC</code> solo se puede ejecutar en el nivel 0; en otro nivel da #GP.</td><td class="cl-pent">Pentium</td></tr>
+<tr><td>3</td><td><b>DE</b></td><td>R/W = 10 en DR7 vigila puertos de E/S; DR4 y DR5 dan #UD.</td><td class="cl-pent">Pentium</td></tr>
+<tr><td>4</td><td><b>PSE</b></td><td>Páginas de 4 MB (si el bit PS de la entrada del directorio lo pide).</td><td class="cl-pent">Pentium</td></tr>
+<tr><td>5</td><td>PAE</td><td>Entradas de 64 bits y hasta 64 GB de memoria física.</td><td class="cl-p6">Pentium Pro</td></tr>
+<tr><td>6</td><td><b>MCE</b></td><td>Habilita la excepción de chequeo de la máquina, #MC (vector 18).</td><td class="cl-pent">Pentium</td></tr>
+<tr><td>7</td><td><b>PGE</b></td><td>Páginas globales: las entradas con G = 1 no se borran de la TLB al cambiar CR3.</td><td class="cl-p6">Pentium Pro</td></tr>
+<tr><td>8</td><td><b>PCE</b></td><td><code>RDPMC</code> se puede ejecutar en cualquier nivel.</td><td class="cl-p6">Pentium Pro y MMX</td></tr>
+</table></div>
+<div class="scroll"><table class="t">
+<tr><th>El original decía</th><th>Lo correcto</th></tr>
+<tr><td>TSD: "RDTSC es privilegiada", y después habla de "RDTSCP"</td><td><code>RDTSC</code> es privilegiada <b>solo si TSD = 1</b>. <code>RDTSCP</code> no existía en el Pentium: llegó en 2006.</td></tr>
+<tr><td>PGE: "si PGE = 0 se deshabilitan todas las páginas del área global"</td><td>Las páginas no se deshabilitan: con PGE = 0, sus entradas de la TLB se borran como las demás al cambiar CR3. PGE = 1 es una <b>optimización</b>, para que las páginas del núcleo, que están en todos los procesos, sobrevivan en la TLB.</td></tr>
+<tr><td>PCE: "RDPCM" y el "PCM"</td><td>La instrucción es <code>RDPMC</code> (<i>Read Performance-Monitoring Counter</i>), y lee los contadores de rendimiento.</td></tr>
+<tr><td>VME y PVI: "activan el flag VIF para las interrupciones mascarables"</td><td>Activan el mecanismo de interrupciones virtuales: <code>CLI</code> y <code>STI</code> cambian VIF en lugar de IF.</td></tr>
+<tr><td>"uevo", "lás"</td><td>Nuevo, las.</td></tr>
+</table></div>
+<p class="note">Aclaración: la figura es la del Pentium, con los bits 7 y 8 que agregó el Pentium Pro. Hoy CR4 tiene más de veinte bits: el widget de abajo los muestra todos, y marca en rojo los que un Pentium original no aceptaría.</p>
+</article>
+
+<article class="sub" id="cr-widget">
+<h3>Probalo: leé un registro de control</h3>
+<p>Elegí el registro, escribí un valor o tocá los bits. El widget explica cada bit en 1 y avisa si <code>MOV CRn</code> daría #GP.</p>
+<div class="widget" id="w-cr">
+<div class="lv" id="cr-lv"></div>
+<div id="cr-regs"></div>
+<div class="verdict" id="cr-out"></div>
+<div class="note" id="cr-exp"></div>
+</div>
+<p>Para probar: el CR0 del RESET y el de Linux; PG sin PE; el CR4 de Linux con "Pentium (1993)" elegido.</p>
+</article>
+</section>
+
+<!-- ===================================================== VI -->
+<section class="chap" id="depuracion">
+<header class="chap-head"><p class="roman">Parte VI</p><h2>Registros de depuración</h2><p class="chap-desc">Cuatro puntos de ruptura que no cambian ni un byte del programa.</p></header>
+
+<article class="sub" id="dr-regs">
+<h3>DR0 a DR7</h3>
+<img class="fx" src="img/depuracion.png" style="max-height:200px;margin:0 auto 14px" alt="Los registros de depuración: DR0 a DR3, cada uno con la dirección lineal de un punto de ruptura. DR6, con BT, BS y BD en los bits 15 a 13 y B3 a B0 en los bits 3 a 0. DR7, con LEN y R/W de cada punto en los bits 31 a 16, GD en el bit 13, GE y LE en los bits 9 y 8, y G3, L3, G2, L2, G1, L1, G0 y L0 en los bits 7 a 0.">
+<p>Un depurador puede poner un punto de ruptura escribiendo <code>INT3</code> (CCh) en el código. Los <b>puntos de ruptura de hardware</b> no tocan el programa, sirven también para datos ("pará cuando alguien escriba esta variable") y funcionan en memoria de solo lectura. Hay cuatro, y se programan así:</p>
+<div class="scroll"><table class="t">
+<tr><th>Registro</th><th>Contenido</th></tr>
+<tr><td><b>DR0 a DR3</b></td><td>La <b>dirección lineal</b> de cada punto de ruptura.</td></tr>
+<tr><td>DR4, DR5</td><td>Reservados. Con CR4.DE = 0 son otros nombres de DR6 y DR7; con DE = 1, usarlos da #UD.</td></tr>
+<tr><td><b>DR6</b></td><td>El <b>estado</b>: qué causó el último #DB.</td></tr>
+<tr><td><b>DR7</b></td><td>El <b>control</b>: qué puntos están habilitados y qué vigila cada uno.</td></tr>
+</table></div>
+<p>Todos se leen y escriben con <code>MOV</code>, <b>solo en el nivel 0</b>. Cuando se cumple una condición, el procesador da la excepción <b>#DB</b> (vector 1).</p>
+<p class="note">Corrección a la figura: en DR7 faltaba <b>G2</b>. Después de L3 venía L2 y luego G1, así que desde el bit 5 todos los campos estaban corridos. Ahora están los diez: GE, LE, G3, L3, G2, L2, G1, L1, G0 y L0. Corrección al original: decía que "DR6 y DR7 son accesibles al programador" como si los otros no; los ocho son accesibles, y los ocho solo desde el nivel 0.</p>
+</article>
+
+<article class="sub" id="dr7">
+<h3>DR7, el control</h3>
+<div class="scroll"><table class="t">
+<tr><th>Campo</th><th>Bits</th><th>Valores</th></tr>
+<tr><td><b>L<i>n</i></b>, habilitación local</td><td>0, 2, 4, 6</td><td>1 habilita el punto <i>n</i> para la tarea actual. El procesador los borra en cada <b>conmutación de tarea</b> por hardware.</td></tr>
+<tr><td><b>G<i>n</i></b>, habilitación global</td><td>1, 3, 5, 7</td><td>1 habilita el punto <i>n</i> para todas las tareas: la conmutación no los borra.</td></tr>
+<tr><td>LE, GE</td><td>8, 9</td><td>Puntos "exactos" del 386. Desde el Pentium Pro se ignoran; Intel recomienda ponerlos en 1.</td></tr>
+<tr><td><b>GD</b></td><td>13</td><td>Protege los registros de depuración: la próxima instrucción <code>MOV</code> con un DR<i>n</i> da #DB (con BD = 1 en DR6). El procesador pone GD = 0 al entrar al manejador, para que este pueda usarlos.</td></tr>
+<tr><td><b>R/W<i>n</i></b></td><td>16-17, 20-21, 24-25, 28-29</td><td><b>00</b>: ejecución de una instrucción. <b>01</b>: escritura de datos. <b>10</b>: lectura o escritura de un puerto de E/S (con CR4.DE = 1). <b>11</b>: lectura o escritura de datos, pero no búsqueda de instrucciones.</td></tr>
+<tr><td><b>LEN<i>n</i></b></td><td>18-19, 22-23, 26-27, 30-31</td><td><b>00</b>: 1 byte. <b>01</b>: 2 bytes. <b>10</b>: sin definir (en 64 bits, 8 bytes). <b>11</b>: 4 bytes. Para un punto de ejecución, tiene que ser 00. La dirección tiene que estar alineada al tamaño.</td></tr>
+</table></div>
+<p>Un punto de <b>ejecución</b> es una <b>falta</b>: el #DB llega antes de ejecutar la instrucción, con el EIP apuntándola. Para seguir sin volver a parar en el mismo lugar, el manejador vuelve con <b>RF = 1</b>. Un punto de <b>datos</b> es una <b>trampa</b>: el #DB llega después del acceso, con el EIP en la instrucción siguiente.</p>
+<p class="note">Correcciones al original: (1) R/W = 10 no es "operaciones L/E" en general: son las de <b>E/S</b>, a puertos, y solo con CR4.DE = 1. (2) LE y GE no "se ignoran en procesadores superiores al 486": en el Pentium todavía se respetan; se ignoran desde el Pentium Pro. (3) Faltaba la diferencia entre L<i>n</i> y G<i>n</i>, que es la conmutación de tarea. (4) "Si GD vale 0, se deshabilita la protección…": lo que hace GD = 1 es dar un #DB <b>antes</b> de que alguien toque un registro de depuración, para que un depurador sepa que otro programa quiere usarlos.</p>
+</article>
+
+<article class="sub" id="dr6">
+<h3>DR6, el estado</h3>
+<div class="scroll"><table class="t">
+<tr><th>Bit</th><th>Nombre</th><th>En 1 quiere decir…</th></tr>
+<tr><td>0 a 3</td><td><b>B0 a B3</b></td><td>Se cumplió la condición del punto 0 a 3.</td></tr>
+<tr><td>13</td><td><b>BD</b></td><td>El #DB lo causó GD: la instrucción siguiente iba a usar un registro de depuración.</td></tr>
+<tr><td>14</td><td><b>BS</b></td><td>El #DB lo causó el paso a paso (EFLAGS.TF = 1).</td></tr>
+<tr><td>15</td><td><b>BT</b></td><td>El #DB lo causó una conmutación a una tarea con el bit T de su TSS en 1.</td></tr>
+</table></div>
+<p class="note">Correcciones al original: (1) el bit T no está en "la primera posición del TSS", sino en el byte 64h (el bit 0 de la palabra donde también está la base del mapa de E/S, <a href="../09-conmutacion-tareas/index.html">Clase 09</a>). (2) Decía que "el microprocesador nunca pone a cero los señalizadores de DR6. Los ceros se desplazan a DR6…". Lo que pasa es que el procesador pone en 1 los bits de cada #DB pero <b>no borra</b> los anteriores: el manejador tiene que escribir 0 en DR6 antes de volver, o en el próximo #DB no sabría qué bit es nuevo. Los bits reservados se leen en 1, por eso un DR6 típico es FFFF0FF1h.</p>
+</article>
+
+<article class="sub" id="dr-widget">
+<h3>Probalo: armá un punto de ruptura</h3>
+<p>Configurá los cuatro puntos y probá un acceso. El widget arma DR7, avisa de las configuraciones inválidas y dice si el acceso daría #DB, qué bit de DR6 queda en 1 y si es falta o trampa. Arranca con la configuración del ejercicio de abajo.</p>
+<div class="widget" id="w-dr">
+<div id="dr-lv"></div>
+<div class="lv" id="dr-acc" style="margin-top:12px"></div>
+<div class="verdict" id="dr-out"></div>
+<div class="note" id="dr-exp"></div>
+</div>
+</article>
+
+<article class="sub" id="ejercicio">
+<h3>Ejercicio guiado: leer DR7</h3>
+<p>Un depurador dejó estos valores: DR0 = 00401000h, DR1 = 00402000h, DR2 = 00403000h y <b>DR7 = 07D00309h</b>.</p>
+<div class="steps one"><div class="step"><p class="n">a</p><p>¿Qué puntos están habilitados, y qué vigila cada uno?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Los bits bajos son 309h = 11 0000 1001: L0 = 1, G1 = 1, y LE = GE = 1. Los bits altos, de a cuatro desde el bit 16 (R/W y LEN de cada punto): punto 0 = 0 (R/W 00, LEN 00), punto 1 = Dh = 1101 (R/W 01, LEN 11), punto 2 = 7 = 0111 (R/W 11, LEN 01).</p>
+<div class="scroll"><table class="t">
+<tr><th>Punto</th><th>Dirección</th><th>Vigila</th><th>Habilitado</th></tr>
+<tr><td>0</td><td>00401000h</td><td>La ejecución de la instrucción que empieza ahí</td><td>Local (L0)</td></tr>
+<tr><td>1</td><td>00402000h</td><td>Escrituras en 00402000h a 00402003h</td><td>Global (G1)</td></tr>
+<tr><td>2</td><td>00403000h</td><td>Lecturas y escrituras en 00403000h y 00403001h</td><td><b>No</b>: L2 = G2 = 0</td></tr>
+</table></div></details>
+<div class="steps one"><div class="step"><p class="n">b</p><p>Una instrucción escribe 2 bytes en 00402002h. Otra lee 4 bytes de 00402000h. ¿Qué pasa con cada una?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>La escritura de 00402002h y 00402003h cae dentro de los 4 bytes que vigila DR1: hay <b>#DB</b>, como <b>trampa</b>, después de la escritura. DR6 queda con B1 = 1: <b>FFFF0FF2h</b>. La lectura no dispara nada: R/W1 = 01 vigila solo escrituras.</p></details>
+<div class="steps one"><div class="step"><p class="n">c</p><p>El programa salta a 00401000h. ¿Dónde queda el EIP en la pila del #DB, y con qué tiene que volver el manejador?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>Es un punto de ejecución: una <b>falta</b>. El #DB llega antes de ejecutar la instrucción, con el EIP apilado en <b>00401000h</b>. Si el manejador vuelve sin más, la instrucción vuelve a disparar el #DB, para siempre. Tiene que volver con <b>RF = 1</b> en el EFLAGS de la pila: la instrucción se ejecuta y el procesador borra RF.</p></details>
+<div class="steps one"><div class="step"><p class="n">d</p><p>El SO conmuta a otra tarea con un <code>JMP</code> a su TSS y después vuelve. ¿Qué puntos siguen funcionando?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p>La conmutación borra L0: el punto 0 deja de funcionar, en la otra tarea y también al volver, hasta que alguien lo habilite de nuevo. El punto 1, global, sigue: DR7 queda en <b>07D00308h</b>. Por eso un depurador que sigue a un solo programa usa los bits L, y uno que vigila todo el sistema, los G.</p></details>
+<p class="note">Podés repetir b y c en el widget de arriba: ya tiene esta configuración. Probá también qué pasa si DR1 vale 00402001h.</p>
+</article>
+</section>
+
+<!-- ===================================================== VII -->
+<section class="chap" id="prueba">
+<header class="chap-head"><p class="roman">Parte VII</p><h2>Registros de prueba de la TLB</h2><p class="chap-desc">Para probar la TLB en la fábrica. Desaparecieron como registros en el mismo Pentium.</p></header>
+
+<article class="sub" id="tr6tr7">
+<h3>TR6 y TR7</h3>
+<p>El 386 y el 486 tenían <b>registros de prueba</b> que se usaban con <code>MOV</code> (como los de control), para leer y escribir directamente entradas de la TLB y probar el chip: TR6 era el registro de <b>comando</b> y TR7 el de <b>datos</b>. El 486 agregó TR3 a TR5, para probar la caché.</p>
+<img class="fx" src="img/tr6.png" style="max-height:130px;margin:0 auto 10px" alt="TR6: dirección lineal en los bits 31 a 12, luego V, D, U y W, una zona reservada, y PS, CD y OP en los bits más bajos.">
+<img class="fx" src="img/tr7.png" style="max-height:130px;margin:0 auto 14px" alt="TR7: dirección física en los bits 31 a 12, PCD en el 11, PWT en el 10, L2, L1 y L0, un bit reservado, HT, REP y un bit reservado.">
+<div class="scroll"><table class="t">
+<tr><th>Registro</th><th>Campo</th><th>Qué es</th></tr>
+<tr><td rowspan="6">TR6, comando</td><td>Dirección lineal (31 a 12)</td><td>La página que se busca o se escribe en la TLB</td></tr>
+<tr><td>V</td><td>Entrada válida</td></tr>
+<tr><td>D</td><td>Bit <i>dirty</i> de la entrada: la página fue escrita</td></tr>
+<tr><td>U, W</td><td>Los bits U/S y R/W de la página: usuario y escritura permitida</td></tr>
+<tr><td>PS</td><td>Página de 4 KB (0) o de 4 MB (1)</td></tr>
+<tr><td>CD, OP</td><td>Sobre qué TLB se opera (la de código o la de datos), y la operación: 1 lee (busca), 0 escribe</td></tr>
+<tr><td rowspan="4">TR7, datos</td><td>Dirección física (31 a 12)</td><td>La traducción de la entrada</td></tr>
+<tr><td>PCD, PWT</td><td>Los atributos de caché de la página</td></tr>
+<tr><td>L0 a L2</td><td>Los bits del algoritmo de reemplazo (pseudo-LRU)</td></tr>
+<tr><td>HT, REP</td><td>HT: en una búsqueda, si hubo acierto (1) o no (0); en una escritura, va en 1. REP: cuál de las 4 vías de la TLB se lee o se escribe.</td></tr>
+</table></div>
+<p class="note">Lo más importante: en el Pentium, <code>MOV</code> a TR6 o TR7 da <b>#UD</b>. Intel pasó los registros de prueba a <b>registros específicos del modelo</b> (TR1 a TR12, <a href="#msr">Parte VIII</a>), que se leen con <code>RDMSR</code> y se escriben con <code>WRMSR</code>. Las figuras muestran el formato del Pentium. Correcciones a la figura de TR7: decía "dirección lineal", y TR7 tiene la <b>física</b> (el propio original lo dice en el texto); decía "FWT" donde va <b>PWT</b>, y "LC" donde va <b>L0</b>. Correcciones al texto: (1) U estaba al revés: U = 1 es una página de <b>usuario</b>, accesible desde todos los niveles. (2) D no "indica si el acceso de escritura está permitido": eso es W; D dice si la página fue escrita. (3) REP no elige un bloque "en cada caché L1": elige la vía de la <b>TLB</b>. (4) "Nivel de preferencia" es nivel de privilegio.</p>
+</article>
+</section>
+
+<!-- ===================================================== VIII -->
+<section class="chap" id="msr">
+<header class="chap-head"><p class="roman">Parte VIII</p><h2>Registros específicos del modelo (MSR)</h2><p class="chap-desc">Lo que cambia de un modelo a otro, detrás de dos instrucciones.</p></header>
+
+<article class="sub" id="msr-p5">
+<h3>Los MSR del Pentium</h3>
+<p>Los <b>registros específicos del modelo</b> son registros de 64 bits para lo que depende de cada procesador: probar la caché y la TLB, medir el rendimiento, informar errores de hardware. El Pentium fue el primero en tenerlos. No tienen nombre en el ensamblador: tienen un <b>número</b>.</p>
+<div class="scroll"><table class="t">
+<tr><th>Número</th><th>Nombre de Intel</th><th>El original lo llamaba</th><th>Qué guarda</th></tr>
+<tr><td>00h</td><td>P5_MC_ADDR</td><td>Chequeo de dirección de la máquina</td><td>La dirección del ciclo de bus que falló, para #MC</td></tr>
+<tr><td>01h</td><td>P5_MC_TYPE</td><td>Chequeo de tipo de la máquina</td><td>El tipo de ese ciclo (lectura, escritura, código…)</td></tr>
+<tr><td>02h a 0Eh</td><td>TR1 a TR12</td><td>Chequeo programables</td><td>Los registros de prueba (caché, TLB, BTB…)</td></tr>
+<tr><td>10h</td><td><b>TSC</b></td><td>Contador time-stamp</td><td>Los ciclos de reloj desde el RESET. También con <code>RDTSC</code>.</td></tr>
+<tr><td>11h</td><td>CESR</td><td>Registro de selección de control</td><td>Qué evento cuenta cada contador de rendimiento</td></tr>
+<tr><td>12h, 13h</td><td>CTR0, CTR1</td><td>Contadores 0 y 1</td><td>Los dos contadores de rendimiento</td></tr>
+</table></div>
+<p class="note">Aclaración: el número del TSC sigue siendo 10h en un procesador actual. Los demás MSR del Pentium desaparecieron o cambiaron de número: por eso se llaman "específicos del modelo". Intel después declaró <b>arquitectónicos</b> algunos, con el prefijo IA32_, que se mantienen en todos los modelos.</p>
+</article>
+
+<article class="sub" id="rdmsr">
+<h3>RDMSR y WRMSR</h3>
+<div class="scroll"><table class="t">
+<tr><th>Instrucción</th><th>Hace</th></tr>
+<tr><td><code>RDMSR</code></td><td>Lee el MSR cuyo número está en <b>ECX</b> y lo deja en <b>EDX:EAX</b> (EDX la parte alta, EAX la baja).</td></tr>
+<tr><td><code>WRMSR</code></td><td>Escribe EDX:EAX en el MSR cuyo número está en ECX.</td></tr>
+<tr><td><code>RDTSC</code></td><td>Lee el TSC en EDX:EAX. En cualquier nivel, salvo que CR4.TSD = 1.</td></tr>
+</table></div>
+<p>Las dos primeras se ejecutan solo con <b>CPL = 0</b>, y un número de MSR que no existe da #GP.</p>
+<p class="note">Correcciones al original: (1) decía que <code>RDMSR</code> "sólo es ejecutable en modo protegido con nivel de privilegio 0". También funciona en modo real, donde no hay niveles; lo que exige es CPL = 0. (2) No decía que <code>WRMSR</code> también es privilegiada, y es lo más importante: un programa que pudiera escribir MSR controlaría el procesador. (3) "32 bita".</p>
+</article>
+
+<article class="sub" id="msr-hoy">
+<h3>Los MSR hoy</h3>
+<p>En un x86-64 hay cientos, y algunos son parte del modelo del programador de sistemas tanto como CR0:</p>
+<div class="scroll"><table class="t">
+<tr><th>Número</th><th>Nombre</th><th>Para qué</th></tr>
+<tr><td>10h</td><td>IA32_TIME_STAMP_COUNTER</td><td>El mismo TSC del Pentium</td></tr>
+<tr><td>1Bh</td><td>IA32_APIC_BASE</td><td>Dónde está el APIC local (<a href="../10-interrupciones/index.html#apic">Clase 10</a>)</td></tr>
+<tr><td>C0000080h</td><td>IA32_EFER</td><td>Habilita el modo de 64 bits (LME), <code>SYSCALL</code> (SCE) y el bit NX de las páginas</td></tr>
+<tr><td>C0000081h a C0000084h</td><td>STAR, LSTAR, CSTAR, FMASK</td><td>Adónde salta <code>SYSCALL</code> y qué banderas apaga: la entrada al núcleo de Linux</td></tr>
+<tr><td>C0000100h, C0000101h</td><td>FS_BASE, GS_BASE</td><td>Las bases de FS y GS en 64 bits (FS apunta a las variables de cada hilo)</td></tr>
+</table></div>
+<p>En Linux, el núcleo deja leerlos desde el nivel 3 con el módulo <code>msr</code>, que crea <code>/dev/cpu/N/msr</code>, y la herramienta <code>rdmsr</code>. Las dos necesitan ser root: el que lee es el núcleo, en el nivel 0, a pedido del programa.</p>
+</article>
+</section>
+
+<!-- ===================================================== IX -->
+<section class="chap" id="practica">
+<header class="chap-head"><p class="roman">Parte IX</p><h2>Manos a la obra en Linux</h2><p class="chap-desc">Lo que un programa del nivel 3 puede ver y tocar de todo esto.</p></header>
+
+<article class="sub" id="lab-programa">
+<h3>El programa de prueba</h3>
+<p><a href="ejercicios/registros.c">registros.c</a> mira cuatro cosas: qué bits de EFLAGS se pueden cambiar, la excepción de alineación, qué pasa con cada instrucción de sistema en el nivel 3, y los registros de depuración, programados a través del núcleo con <code>ptrace</code>.</p>
+<p><a class="dl" href="ejercicios/registros.c" download>⬇ Descargar registros.c</a></p>
+<pre class="code" data-lang="bash">wget https://raw.githubusercontent.com/MkSolinas/sistemas-de-computacion/main/clases/anexo-pentium/ejercicios/registros.c
+gcc -O2 -o registros registros.c
+./registros eflags          <span class="c"># qué bits de EFLAGS puede cambiar un programa</span>
+./registros alineacion      <span class="c"># AC = 1 y CR0.AM = 1: la excepción #AC</span>
+./registros privilegiadas   <span class="c"># MOV a CRn y DRn, RDMSR, RDTSC, SGDT, SMSW…</span>
+./registros depuracion      <span class="c"># DR0 a DR7 con ptrace</span></pre>
+<p>El programa no necesita permisos de administrador. Las excepciones llegan como señales, con el número de vector en el contexto, como en la <a href="../10-interrupciones/index.html#practica">Clase 10</a>.</p>
+<p class="note">Las salidas de esta parte son de una corrida real en Linux 6.18 sobre x86-64, en una máquina virtual con un Xeon. Las direcciones van a ser otras en tu máquina.</p>
+</article>
+
+<article class="sub" id="lab-eflags">
+<h3>Paso 1 · EFLAGS desde el nivel 3</h3>
+<pre class="code" data-lang="./registros eflags">1) El EFLAGS de este programa (CPL 3):
+  EFLAGS = 00000206  PF IF IOPL=0
+   El bit 1 vale siempre 1. IF = 1: las interrupciones están habilitadas.
+
+2) Invertimos cada bit de sistema con POPF y lo leemos de nuevo:
+  ID    cambió     si se puede cambiar, el procesador tiene CPUID
+  AC    cambió     lo puede cambiar cualquiera; actúa si CR0.AM = 1 y CPL = 3
+  IOPL  NO cambió  solo con CPL 0: POPF lo ignora sin avisar
+  IF    NO cambió  solo si CPL &lt;= IOPL: POPF lo ignora sin avisar
+  NT    cambió     POPF lo cambia, a cualquier nivel
+  VM    NO cambió  POPF nunca lo cambia: se entra a V86 con IRET o con una tarea
+
+3) ¿Y CLI, que pone IF = 0?
+  CLI dio la señal 11: vector 13 #GP, porque CPL 3 &gt; IOPL 0
+
+4) Como ID se puede cambiar, CPUID existe: "GenuineIntel", familia 6, modelo 173.
+   CPUID.1:EDX dice qué extensiones de CR4 hay: VME=1 DE=1 PSE=1 TSC=1 MSR=1 PAE=1 MCE=1 PGE=1</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>IOPL = 0, IF = 1</td><td>Linux corre los programas con IOPL 0: ninguno puede hacer E/S directa ni apagar las interrupciones.</td></tr>
+<tr><td>IOPL e IF: "NO cambió"</td><td>POPF no da error: ignora en silencio los bits que el nivel 3 no puede tocar. Es exactamente lo que hace el <a href="#efl-widget">widget de POPF</a>.</td></tr>
+<tr><td>CLI: #GP</td><td>La misma operación con <code>CLI</code> sí da excepción. Por eso un programa que quiere saber si puede apagar las interrupciones no lo prueba con POPF.</td></tr>
+<tr><td>NT cambió</td><td>POPF deja cambiar NT en cualquier nivel. No hace daño: en 64 bits, un <code>IRET</code> con NT = 1 da #GP, y en 32 bits el núcleo lo revisa.</td></tr>
+<tr><td>ID cambió</td><td>La prueba de CPUID de los 90 sigue funcionando. CPUID dice además qué bits de CR4 existen: el SO lo consulta antes de poner cada uno en 1.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="lab-ac">
+<h3>Paso 2 · La excepción de alineación</h3>
+<pre class="code" data-lang="./registros alineacion">1) Leer 4 bytes en una dirección que no es múltiplo de 4 (0x55e9c438e011), con AC = 0:
+  leído 0x34333231: el procesador lo resuelve, solo tarda un poco más
+
+2) Lo mismo, con AC = 1:
+  señal 7 (SIGBUS), vector 17 #AC: chequeo de alineación
+  Hace falta AC = 1 en EFLAGS, AM = 1 en CR0 y CPL = 3: Linux deja AM = 1.
+
+3) Con AC = 1, una lectura de 4 bytes alineada (0x55e9c438e014):
+  leído 0x37363534: sin excepción</pre>
+<ul class="list">
+<li>Un x86 acepta datos desalineados: los lee con dos accesos. Con AC = 1, el mismo acceso es una <b>#AC</b>, el vector 17, y Linux la entrega como <code>SIGBUS</code>.</li>
+<li>Funcionó porque Linux tiene <b>CR0.AM = 1</b> (lo vas a ver en el paso 3). Un programa no puede leer CR0, pero sí probar sus efectos.</li>
+<li>Un detalle que costó encontrar: Linux no apaga AC al entrar al manejador de la señal. Si el manejador llama a <code>printf</code>, que hace accesos desalineados, recibe otra #AC, y el programa queda en un lazo. Por eso el manejador de <code>registros.c</code> apaga AC antes de hacer nada.</li>
+</ul>
+</article>
+
+<article class="sub" id="lab-priv">
+<h3>Paso 3 · Instrucciones de sistema en el nivel 3</h3>
+<pre class="code" data-lang="./registros privilegiadas">1) Instrucciones de sistema desde CPL 3:
+  MOV RAX, CR0               vector 13 #GP
+  MOV RAX, CR3               vector 13 #GP
+  MOV RAX, DR7               vector 13 #GP
+  RDMSR (ECX = 10h, el TSC)  vector 13 #GP
+  RDPMC (ECX = 0)            vector 13 #GP
+  RDTSC                      se ejecutó: EDX:EAX = 1137553231800 ciclos (CR4.TSD = 0)
+  MOV CR1 (no existe)        vector  6 #UD
+
+2) Las que leen registros de sistema (SGDT, SIDT, SLDT, STR, SMSW):
+  SGDT  GDTR = base FFFFFFFFFFFE0000 límite 0000
+  SIDT  IDTR = base FFFFFFFFFFFF0000 límite 0000
+  SLDT  LDTR = 0000
+  STR   TR   = 0040 (índice 8 de la GDT, TI = 0, RPL = 0)
+  SMSW  CR0  = 80050033: PE MP ET NE WP AM PG
+  Con CR4.UMIP = 1 estas cinco dan #GP en CPL 3. Linux atrapa la #GP y devuelve
+  valores de mentira (mirá dmesg | grep umip). Sin UMIP, mostrarían los reales.</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>CR0, CR3, DR7, RDMSR: #GP</td><td>Son privilegiadas: con CPL 3, #GP. El mismo MSR 10h que <code>RDMSR</code> no puede leer, <code>RDTSC</code> sí, porque Linux deja <b>TSD = 0</b>.</td></tr>
+<tr><td>RDPMC: #GP</td><td>Linux deja <b>PCE = 0</b>, salvo que un programa pida los contadores con <code>perf</code>.</td></tr>
+<tr><td>MOV CR1: #UD</td><td>CR1 no existe: no es un problema de privilegio, es un código de operación inválido.</td></tr>
+<tr><td>SGDT, SIDT con bases raras y límite 0</td><td>Este procesador tiene <b>UMIP</b>, y Linux lo enciende. La instrucción da #GP, y el núcleo, en lugar de matar el programa, la <b>emula</b>: devuelve una dirección fija y falsa, para no revelar dónde está la GDT. En <code>dmesg</code> queda: <i>"SMSW instruction cannot be used by applications"</i>.</td></tr>
+<tr><td>STR = 0040h, SMSW = 80050033h</td><td>Estos sí son los valores que usa Linux: el TSS está en la entrada 8 de la GDT de cada CPU, y CR0 tiene PE, MP, ET, NE, WP, AM y PG. Ponelo en el <a href="#cr-widget">widget de CR0</a>.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="lab-dr">
+<h3>Paso 4 · Puntos de ruptura de hardware</h3>
+<p>Un programa no puede escribir los registros de depuración, pero un <b>depurador</b> puede pedirle al núcleo que lo haga por él, con <code>ptrace(PTRACE_POKEUSER)</code>: así funcionan los <i>watchpoints</i> de gdb. El núcleo revisa la configuración, la carga en DR0 a DR7 cada vez que el proceso vigilado vuelve a correr, y convierte cada #DB en una parada.</p>
+<pre class="code" data-lang="./registros depuracion">1) Programamos los registros de depuración del proceso hijo:
+  DR0 = 0x560a2dba4068  &amp;dato      R/W0 = 01 (escritura)    LEN0 = 11 (4 bytes)
+  DR1 = 0x560a2dba05b0  objetivo() R/W1 = 00 (ejecución)    LEN1 = 00 (1 byte)
+  DR2 = 0x560a2dba4062  &amp;corto[1]  R/W2 = 11 (lect./escr.) LEN2 = 01 (2 bytes)
+  DR7 = 070D0015: L0 = L1 = L2 = 1
+
+2) Corremos el hijo. Cada parada es una excepción #DB (vector 1):
+  parada: DR6 = FFFF0FF1  B0..B3 = 0001  RIP = 560a2dba13fc  después del acceso: trampa
+  parada: DR6 = FFFF0FF2  B0..B3 = 0010  RIP = 560a2dba05b0  = objetivo(): falta, antes de ejecutar
+  parada: DR6 = FFFF0FF4  B0..B3 = 0100  RIP = 560a2dba140a  después del acceso: trampa
+  el hijo terminó (sin parar en corto[2] = 7)
+
+3) Configuraciones que Linux rechaza al escribir DR7 (ptrace da EINVAL):
+  ejecución con LEN = 11 (4 bytes)  DR7 = 000C0001  → rechazado
+  4 bytes en una dirección impar    DR7 = 000D0001  → rechazado
+  R/W = 10, E/S (necesita CR4.DE)   DR7 = 00020001  → rechazado</pre>
+<div class="scroll"><table class="t">
+<tr><th>Resultado</th><th>Qué muestra</th></tr>
+<tr><td>DR7 = 070D0015h</td><td>Armalo a mano: L0, L1, L2 = bits 0, 2, 4 (15h); punto 0 = 1101 (Dh), punto 1 = 0000, punto 2 = 0111 (7). Es lo que vas a obtener en el <a href="#dr-widget">widget</a> con esta configuración.</td></tr>
+<tr><td>B0, B1, B2</td><td>Cada parada deja en 1 el bit del punto que la causó. Los bits reservados se leen en 1: por eso FFFF0FF<i>x</i>.</td></tr>
+<tr><td>Las de datos: RIP después</td><td>Los puntos de escritura (DR0) y de lectura (DR2) son <b>trampas</b>: el RIP ya está en la instrucción siguiente.</td></tr>
+<tr><td>La de ejecución: RIP = objetivo()</td><td>El punto de ejecución (DR1) es una <b>falta</b>: el RIP apunta a la primera instrucción de la función, que todavía no se ejecutó. El núcleo vuelve con RF = 1, y por eso no para dos veces en el mismo lugar.</td></tr>
+<tr><td>corto[2] = 7 no paró</td><td>DR2 vigila 2 bytes, los de corto[1]. La escritura en la palabra de al lado no los toca.</td></tr>
+<tr><td>Tres rechazos</td><td>Linux revisa lo que el procesador exige: LEN = 00 para ejecución, dirección alineada al tamaño, y no usa los puntos de E/S. Son los mismos avisos del widget.</td></tr>
+</table></div>
+</article>
+
+<article class="sub" id="lab-ejercicios">
+<h3>Paso 5 · Ahora vos: modificá y predecí</h3>
+<p>Cada ejercicio cambia una línea de <code>registros.c</code>. Antes de compilar, escribí qué esperás ver. Después corré y compará. Las respuestas son de corridas reales.</p>
+<div class="steps one"><div class="step"><p class="n">1</p><p>En <code>modo_depuracion</code>, cambiá <code>dr7(2, 3, 1)</code> por <code>dr7(2, 1, 1)</code>. ¿Cuántas paradas va a haber?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>Dos</b>: la de <code>dato</code> y la de <code>objetivo()</code>. Con R/W2 = 01, DR2 vigila solo escrituras, y el hijo solo <b>lee</b> corto[1].</p></details>
+<div class="steps one"><div class="step"><p class="n">2</p><p>En el mismo modo, cambiá <code>dr7(0, 1, 3)</code> por <code>dr7(0, 1, 0)</code>: DR0 vigila solo el primer byte de <code>dato</code>. ¿Sigue parando en <code>dato = 5</code>?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>Sí</b>, igual que antes, con B0 = 1. La escritura es de 4 bytes y el primero es el vigilado: alcanza con que el acceso toque uno de los bytes del punto.</p></details>
+<div class="steps one"><div class="step"><p class="n">3</p><p>En <code>modo_alineacion</code>, cambiá <code>buf + 1</code> por <code>buf + 2</code>. ¿Da #AC?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>Sí</b>: la dirección es par, pero el dato es de 4 bytes, y tiene que estar en un múltiplo de 4. Si además cambiás el tipo a <code>uint16_t</code>, ya no hay excepción.</p></details>
+<div class="steps one"><div class="step"><p class="n">4</p><p>En el lazo de <code>modo_depuracion</code>, comentá la línea <code>pokedr(h, 6, 0)</code>, que borra DR6 después de cada parada. ¿Se van a ir acumulando los bits B<i>n</i>?</p></div></div>
+<details class="sol"><summary>Ver la respuesta</summary><p><b>No</b>: la salida es la misma. En un procesador, los bits se acumularían, porque DR6 no se borra solo. Pero lo que lee <code>ptrace</code> no es el DR6 real: es una copia que arma Linux, y la arma de nuevo en cada #DB. El que borra el DR6 real es el manejador del núcleo, como manda Intel.</p></details>
+</article>
+</section>
+
+<section class="chap" id="cierre">
+<header class="chap-head"><h2>Para llevarse</h2></header>
+<article class="sub dark">
+<div class="grid2">
+<div class="card"><p class="tag">Segmentos y tablas</p><p>Selector visible (índice, TI, RPL) y descriptor en la parte oculta. GDTR e IDTR: base + límite, 48 bits. LDTR y TR: selectores con parte oculta. GDT y LDT de hasta 64 KB; IDT de 2 KB.</p></div>
+<div class="card"><p class="tag">EFLAGS</p><p>TF, IF, IOPL, NT, RF, VM, AC, VIF, VIP, ID. POPF ignora sin avisar IOPL (CPL &gt; 0), IF (CPL &gt; IOPL) y VM, VIF, VIP. ID que cambia: hay CPUID.</p></div>
+<div class="card"><p class="tag">CR0</p><p>PE, MP, EM, TS, ET, NE, WP, AM, NW, CD, PG. RESET: 60000010h. Linux: 80050033h. TS da #NM; la FPU la guarda el SO. PG sin PE y NW sin CD: #GP.</p></div>
+<div class="card"><p class="tag">CR2, CR3, CR4</p><p>CR2: dirección del #PF. CR3: directorio de páginas en memoria física; PCD = 1 no cachea. CR4: VME, PVI, TSD, DE, PSE, MCE (Pentium); PAE, PGE, PCE después; hoy UMIP, SMEP, SMAP…</p></div>
+<div class="card"><p class="tag">Depuración</p><p>DR0–DR3: direcciones. DR7: Ln/Gn, R/W (00 ejec., 01 escr., 10 E/S, 11 lect./escr.), LEN (1, 2, 4 bytes). DR6: Bn, BD, BS, BT. Ejecución: falta (RF). Datos: trampa.</p></div>
+<div class="card"><p class="tag">MSR</p><p>64 bits, por número en ECX; RDMSR y WRMSR en CPL 0. TSC = 10h, también con RDTSC. TR6/TR7 pasaron a MSR en el Pentium. Hoy: EFER, LSTAR, FS_BASE.</p></div>
+</div>
+</article>
+</section>
+
+<section class="chap" id="biblio">
+<header class="chap-head"><h2>Bibliografía</h2></header>
+<article class="sub">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 11, el modelo del Pentium para el programador de sistemas, de donde salen las figuras.</p></div>
+<div class="card sm"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, volumen 3A, capítulo 2 (registros de sistema, EFLAGS, CR0 a CR4) y volumen 3B, capítulo 19 (depuración). El volumen 4 tiene la lista de MSR de cada modelo, con los del Pentium. En inglés, en el sitio de Intel.</p></div>
+<div class="card sm"><p class="tag">Linux</p><p>Código fuente del núcleo: <code>arch/x86/kernel/umip.c</code> (la emulación de SGDT, SMSW y compañía), <code>arch/x86/kernel/hw_breakpoint.c</code> (los registros de depuración) y <code>arch/x86/include/uapi/asm/processor-flags.h</code> (los bits de EFLAGS y de los CR). En inglés.</p></div>
+</div>
+</article>
+</section>
+<nav class="pager">
+  <a class="card" href="../10-interrupciones/index.html"><p class="tag">← Clase 10</p><h4>Interrupciones y excepciones</h4></a>
+  <a class="card" href="autoevaluacion.html"><p class="tag">Autoevaluación</p><h4>10 preguntas para repasar el anexo</h4></a>
+  <a class="card" href="../../index.html"><p class="tag">Portada</p><h4>Todas las clases</h4></a>
+</nav>
+</main>
+</div>
+
+<footer class="foot">
+  <div class="wrap row">
+    <p>Mag. Ing. Miguel Solinas · UNC</p>
+    <p>Sistemas de Computación · FCEFyN</p>
+  </div>
+</footer>
+<script src="../../assets/clase.js"></script>
+<script src="anexo.js"></script>
+</body>
+</html>

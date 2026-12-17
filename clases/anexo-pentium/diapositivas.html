@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anexo · El Pentium para el programador de sistemas · Sistemas de Computación</title>
+<meta name="claude:search" content="Diapositivas del anexo sobre el modelo del Pentium para el programador de sistemas: registros de segmento y selectores, GDT y LDT, GDTR, IDTR, LDTR y TR, EFLAGS y POPF, registros de control CR0 a CR4, registros de depuración DR0 a DR7, registros de prueba de la TLB, registros específicos del modelo (MSR) y práctica en Linux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="../../assets/deck-extra.css">
+<link rel="stylesheet" href="../../assets/viewer.css">
+<style>
+.fx{display:block;width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;background:transparent}
+.steps.one{grid-template-columns:1fr}
+table.tb td:first-child{white-space:nowrap}
+table.tc td,table.tc th{text-align:center}
+table.tc td:first-child{font-family:'JetBrains Mono',monospace}
+.calc .eq{display:inline-block}
+.side{display:flex;gap:56px;align-items:center}
+.desc{display:grid;grid-template-columns:8fr 1fr 1.4fr 1fr 1.4fr 4fr 1fr 2fr 1fr 4fr 8fr;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 28px}
+.desc>span{text-align:center;padding:14px 2px;font-weight:700;font-size:24px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.desc>span:last-child{border-right:0}
+.desc small{display:block;font-size:16px;font-weight:400;color:#5A665A}
+.desc .b{background:#E4ECD9;color:#5A665A}.desc .z{background:#EEE}.desc .k{background:#B9D7F0}.desc .k.p{background:#F2F23A}
+.widget .ctrl{flex-wrap:wrap;align-items:center}
+.widget button.sel{background:#F2F23A}
+.lv{display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 20px}
+.lv .g{display:flex;align-items:center;gap:10px}
+.lv .g .k{font:18px 'Silkscreen',monospace;color:#4C7A22}
+.lv .g button{font-size:24px;padding:6px 14px;box-shadow:3px 3px 0 #0F1A0F}
+.lv .g button.on{background:#F2F23A}
+.verdict{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 16px}
+.verdict .f{border:3px solid #0F1A0F;background:#FCFCF7;padding:12px 16px;flex:1 1 200px}
+.verdict .f .k{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 6px}
+.verdict .f .v{font:700 26px 'JetBrains Mono',monospace;color:#0F1A0F;margin:0}
+.verdict .f.ok{background:#93C572}.verdict .f.no{background:#F2B8A8}
+table.ins td{font-size:20px;padding:6px 14px}
+table.ins td:first-child,table.ins td:nth-child(2){white-space:nowrap;font-family:'JetBrains Mono',monospace;font-weight:700}
+table.ins tr.ok td:nth-child(2){background:#CFE6BC}
+table.ins tr.no td:nth-child(2){background:#F2B8A8}
+table.ins tr.ig td:nth-child(2){background:#F2F2A8}
+.deck a.dl{display:inline-block;font:700 28px 'JetBrains Mono',monospace;background:#93C572;color:#0F1A0F;border:3px solid #0F1A0F;box-shadow:6px 6px 0 #0F1A0F;padding:14px 24px;text-decoration:none;margin-top:8px;align-self:flex-start}
+.bits{display:grid;border:3px solid #0F1A0F;font-family:'JetBrains Mono',monospace;margin:0 0 10px}
+.bits>span{text-align:center;padding:12px 2px;font-weight:700;font-size:22px;border-right:2px solid #0F1A0F;min-width:0;overflow:hidden}
+.bits>span:last-child{border-right:0}
+.bits small{display:block;font-size:15px;font-weight:400;color:#5A665A}
+.bits .k{background:#B9D7F0}.bits .p{background:#F2F23A}.bits .g{background:#93C572}.bits .z{background:#EEE;color:#5A665A}
+.bits.ins{grid-template-columns:1fr 4fr 2fr;max-width:900px}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 3fr 5fr}
+.bits.gate2{grid-template-columns:16fr 16fr}
+.bitlbl{display:flex;justify-content:space-between;font:16px 'JetBrains Mono',monospace;color:#5A665A;margin:10px 0 0}
+.lv .g input{font-size:24px;width:7em}
+.pilas{display:flex;gap:28px;margin:4px 0 12px}.pilas>div{flex:1;min-width:0}
+.pilas .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.stack .cell.nw{background:#FFF7C2}
+.segbar{position:relative;height:80px;border:3px solid #0F1A0F;background:#F2B8A8;margin:36px 0 44px}
+.segbar .ok{position:absolute;top:0;bottom:0;background:#93C572}
+.segbar .used{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#4C7A22 0 8px,#93C572 8px 16px)}
+.segbar .mk{position:absolute;top:-32px;bottom:-32px;width:3px;background:#0F1A0F}
+.segbar .mk span{position:absolute;white-space:nowrap;font:18px 'JetBrains Mono',monospace;transform:translateX(-50%);left:1px}
+.segbar .mk.t span{top:0}.segbar .mk.b span{bottom:0}
+.segaxis{display:flex;justify-content:space-between;font:18px 'JetBrains Mono',monospace;color:#5A665A;margin:-36px 0 18px}
+svg.edfig{width:100%;height:auto;display:block}
+.bib .card{flex:none}
+.wcols{display:flex;gap:28px;align-items:flex-start}.wcols .wc1{flex:1.15 1 0;min-width:0}.wcols .wc2{flex:1 1 0;min-width:0}
+.wcols .pilas{flex-direction:column;gap:14px}
+.wcols .verdict .f{flex:1 1 160px}
+ol.pasos{margin:12px 0 0;padding-left:30px;font:20px/1.45 'JetBrains Mono',monospace;color:#0F1A0F}
+ol.pasos li:last-child{background:#FFF7C2}
+.stack .cell.free .val{color:#AAB5AA}
+.bits.dtss{grid-template-columns:8fr 1fr 2fr 1fr 4fr 1fr 2fr 1fr 4fr 8fr}
+.bits.gate{grid-template-columns:16fr 1.6fr 2fr 1.4fr 4fr 8fr}
+.cfg{border:3px dashed #0F1A0F;padding:10px 16px;margin:0 0 14px;background:#FCFCF7}
+.cfg summary{cursor:pointer;font:700 20px 'JetBrains Mono',monospace;color:#4C7A22}
+.cfg .lv{gap:8px 28px}.cfg .lv .g button{font-size:20px;padding:2px 10px}.cfg .lv .g .k{font-size:15px}
+table.sw td,table.sw th{font-size:20px;padding:6px 10px;text-align:center}
+table.sw tr.run td{background:#93C572}
+table.sw td.b1{color:#B5651D}
+ol.pasos li.mal,ol.pasos li.mal:last-child{background:#F2B8A8}
+.wsw .lv .g button{font-size:19px;padding:4px 10px}
+.wsw .verdict .f .v{font-size:21px}
+.wsw ol.pasos{font-size:17px;max-height:400px;overflow:auto}
+.iomap{display:flex;flex-wrap:wrap;gap:28px;margin:4px 0 16px}
+.iobyte .tt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:0 0 8px}
+.iobyte.fl .tt{color:#B5651D}
+.iobits{display:flex;gap:6px}
+.widget .iobits button.iob{min-width:2.4em;padding:6px 6px 4px;font:700 24px 'JetBrains Mono',monospace;background:#FCFCF7;box-shadow:3px 3px 0 #0F1A0F;border:3px solid #0F1A0F}
+.widget .iobits button.iob.uno{background:#F2B8A8}
+.widget .iobits button.iob.sel{outline:4px solid #0F1A0F;outline-offset:2px;background:#F2F23A}
+.widget .iobits button.iob.sel.uno{background:#E86F4F;color:#fff}
+.iobits button small{display:block;font-size:13px;font-weight:400}
+table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:left}
+.lv .g input{font-size:22px;width:6em}
+.picregs{display:grid;grid-template-columns:auto repeat(8,minmax(0,1fr));gap:6px;font-family:'JetBrains Mono',monospace;margin:0 0 14px}
+.picregs .rn{font:18px 'Silkscreen',monospace;color:#4C7A22;display:flex;align-items:center;padding-right:10px}
+.picregs .hd{text-align:center;font-size:17px;color:#5A665A}
+.widget .picregs button.pb{padding:6px 0 4px;font:700 26px 'JetBrains Mono',monospace;background:#FCFCF7;box-shadow:3px 3px 0 #0F1A0F}
+.widget .picregs button.pb.uno{background:#F2F23A}.widget .picregs button.pb.msk{background:#F2B8A8}
+.picregs span.pb{display:block;text-align:center;border:3px solid #0F1A0F;padding:6px 0 4px;font:700 26px 'JetBrains Mono',monospace;background:#FCFCF7}
+.picregs span.pb.uno{background:#93C572}
+.picregs .st{font-size:15px;text-align:center;line-height:1.2;color:#5A665A}.picregs .st.ok{color:#4C7A22;font-weight:700}.picregs .st.blk{color:#B5651D}
+.prio{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:20px 'JetBrains Mono',monospace;margin:0 0 14px}
+.prio span{border:3px solid #0F1A0F;padding:2px 10px;background:#FCFCF7}.prio span.hi{background:#93C572;font-weight:700}.prio span.lo{background:#EEE;color:#5A665A}
+.wlog{font:18px/1.45 'JetBrains Mono',monospace;background:#0F1A0F;color:#CFE6BC;padding:12px 16px;max-height:250px;overflow:auto;margin:0;white-space:pre-wrap}
+.wlog b{color:#F2F23A}
+.picbtns{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+.picbtns select{font:24px 'JetBrains Mono',monospace;border:3px solid #0F1A0F;background:#FCFCF7;padding:8px}
+.wpic .lv .g button{font-size:20px;padding:4px 10px}.wpic .picbtns button{font-size:20px;padding:8px 12px}
+.wpic .verdict .f .v{font-size:21px}
+.stack .cell.err{background:#F2B8A8}.stack .cell.new{background:#FFF7C2}
+.widi .lv .g button{font-size:19px;padding:4px 10px}.widi .verdict .f .v{font-size:20px}.widi ol.pasos{font-size:18px}
+.widi .stack{font-size:20px}.widi .stack .cell{min-height:44px;grid-template-columns:90px minmax(0,1fr) 170px}
+.bits.tg{grid-template-columns:16fr 1.6fr 2fr 5fr 3fr 5fr}
+.bits.ec{grid-template-columns:16fr 13fr 1.4fr 1.4fr 1.4fr}
+.bits.pf{grid-template-columns:16fr 9fr 1.3fr 1.3fr 1.3fr 1.3fr 1.3fr 1.3fr 1.3fr}
+.cl-f{background:#B9D7F0}.cl-t{background:#CFE6BC}.cl-a{background:#F2B8A8}.cl-i{background:#F2F2A8}
+table.vec td{font-size:19px;padding:4px 10px}table.vec th{font-size:19px}
+.regbits{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:4px 0 14px}
+.widget .regbits button.rb{padding:6px 0 4px;font:700 24px 'JetBrains Mono',monospace;background:#FCFCF7;box-shadow:3px 3px 0 #0F1A0F;display:flex;flex-direction:column;align-items:center;line-height:1.1;min-width:0}
+.widget .regbits button.rb small{font:400 13px 'JetBrains Mono',monospace;color:#5A665A}
+.widget .regbits button.rb .nm{font:700 14px 'JetBrains Mono',monospace;color:#4C7A22;min-height:16px}
+.widget .regbits button.rb.uno{background:#F2F23A}
+.widget .regbits button.rb.res{background:#EEE;color:#5A665A}
+.widget .regbits button.rb.ign{outline:4px solid #E86F4F;outline-offset:-4px}
+.regtt{font:18px 'Silkscreen',monospace;color:#4C7A22;margin:6px 0 4px}
+ul.wl{margin:0 0 10px;padding-left:28px;font:20px/1.4 'Inter',sans-serif}ul.wl li.mal{color:#B5651D}
+.drrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-top:2px dashed #5A665A;padding:6px 0}
+.drrow .k{font:16px 'Silkscreen',monospace;color:#4C7A22}
+.drrow button{font-size:18px!important;padding:2px 8px!important}
+.drrow button.on{background:#F2F23A!important}
+.drrow input{font-size:18px!important;width:6.5em!important}
+.drrow .g{display:flex;align-items:center;gap:6px;margin-right:8px}
+.wsm .lv .g button{font-size:19px;padding:4px 10px}.wsm .verdict .f .v{font-size:21px}.wsm .note{font-size:20px}
+.cl-pent{background:#CFE6BC}.cl-p6{background:#F2F2A8}
+</style>
+
+</head>
+<body>
+<header class="vbar">
+  <a class="vbtn" href="../../index.html" title="Volver a la portada">← Inicio</a>
+  <a class="vbtn" href="index.html" title="Leer el anexo como artículo">Artículo</a>
+  <span class="vtitle">Anexo · El Pentium para el programador de sistemas</span>
+  <span class="vspacer"></span>
+  <button class="vbtn" id="toc-btn" title="Índice de diapositivas (I)">Índice</button>
+  <button class="vbtn" id="prev" title="Anterior (←)">‹</button>
+  <span class="vcount" id="count">1 / 48</span>
+  <button class="vbtn" id="next" title="Siguiente (→)">›</button>
+  <button class="vbtn" id="fs" title="Pantalla completa (F)">⛶</button>
+  <button class="vbtn" id="print" title="Imprimir o guardar como PDF">PDF</button>
+</header>
+<nav class="toc" id="toc" hidden><ol id="toc-list"></ol></nav>
+<main class="stage" id="stage">
+<div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div class="topbar"></div>
+<div>
+<p class="term">$ cat anexo_modelo_pentium.md</p>
+<p class="eyebrow">Sistemas de Computación · Anexo</p>
+<h1 style="margin-top:24px">El Pentium para el <span class="hl">programador de sistemas</span></h1>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<div><p class="lead" style="margin:0">Mag. Ing. Miguel Solinas</p><p class="mono" style="font-size:24px;margin:8px 0 0">UNC</p></div>
+<div style="display:flex;gap:32px;align-items:center;background:#F6F7F2;border:3px solid #93C572;padding:16px 28px">
+<img src="../../assets/logo-fcefyn.png" alt="Logo FCEFyN" style="width:238px;height:74px;object-fit:contain">
+<img src="../../assets/logo-unc.png" alt="Logo UNC" style="width:208px;height:66px;object-fit:contain">
+</div></div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>01 / 48</p></div>
+</section>
+<section id="s-obj">
+<div class="topbar"></div>
+<p class="eyebrow">Para qué sirve este anexo</p>
+<h2>Para qué sirve este anexo</h2>
+<div class="fitbox">
+<p class="lead">Junta los registros de sistema de las Clases 05 a 10. Al terminarlo vas a poder:</p>
+<div class="steps">
+<div class="step"><p class="n">1</p><p>Ubicar cada <b>registro del sistema</b>: qué guarda, cómo se usa, desde qué nivel.</p></div>
+<div class="step"><p class="n">2</p><p>Encontrar un <b>descriptor</b> con el GDTR o la LDT.</p></div>
+<div class="step"><p class="n">3</p><p>Decir qué bits de <b>EFLAGS</b> cambia POPF en cada nivel.</p></div>
+<div class="step"><p class="n">4</p><p>Leer <b>CR0, CR3 y CR4</b>.</p></div>
+<div class="step"><p class="n">5</p><p>Armar <b>DR7</b> y leer <b>DR6</b>.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>02 / 48</p></div>
+</section>
+<section id="parte-mapa" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">I</p>
+<p class="eyebrow">Parte I</p>
+<h1>El mapa de los registros</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Lo que el programador de aplicaciones no ve.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>03 / 48</p></div>
+</section>
+<section id="s-rol">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · El mapa de los registros</p>
+<h2>El programador de sistemas</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Para…</th><th>Usa</th><th>Clase</th></tr>
+<tr><td>Memoria virtual</td><td>Segmentos, GDTR, LDTR, CR0.PG, CR2, CR3, CR4.PSE</td><td>05, 06</td></tr>
+<tr><td>Protección</td><td>CPL, RPL, IOPL, CR0.WP, CR0.AM</td><td>07, 08</td></tr>
+<tr><td>Multitarea</td><td>TR y el TSS, NT, CR0.TS</td><td>09</td></tr>
+<tr><td>Interrupciones</td><td>IDTR, IF, CR4.VME y PVI</td><td>10</td></tr>
+<tr><td>Caché</td><td>CR0.CD y NW, CR3.PCD y PWT</td><td>04</td></tr>
+<tr><td>Depuración y pruebas</td><td>DR0–DR7, TF, RF, MSR</td><td>Anexo</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>04 / 48</p></div>
+</section>
+<section id="s-todos">
+<div class="topbar"></div>
+<p class="eyebrow">Parte I · El mapa de los registros</p>
+<h2>Todos juntos</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Registro</th><th>Tamaño</th><th>Lectura / escritura</th></tr>
+<tr><td>CS…GS</td><td>16 + oculta</td><td><code>MOV Sreg</code>, <code>POP</code>, <code>JMP</code>/<code>CALL</code> lejanos</td></tr>
+<tr><td>GDTR, IDTR</td><td>48</td><td><code>SGDT</code>/<code>SIDT</code> · <code>LGDT</code>/<code>LIDT</code> (nivel 0)</td></tr>
+<tr><td>LDTR, TR</td><td>16 + oculta</td><td><code>SLDT</code>/<code>STR</code> · <code>LLDT</code>/<code>LTR</code> (nivel 0)</td></tr>
+<tr><td>EFLAGS</td><td>32</td><td><code>PUSHFD</code> · <code>POPFD</code>, <code>IRET</code>, <code>CLI</code>/<code>STI</code></td></tr>
+<tr><td>CR0–CR4</td><td>32</td><td><code>MOV</code>, nivel 0 (y <code>SMSW</code>/<code>LMSW</code>)</td></tr>
+<tr><td>DR0–DR7</td><td>32</td><td><code>MOV</code>, nivel 0</td></tr>
+<tr><td>MSR</td><td>64</td><td><code>RDMSR</code>/<code>WRMSR</code>, nivel 0</td></tr>
+</table></div>
+<p class="note">SGDT, SIDT, SLDT, STR y SMSW no son privilegiadas en el Pentium. Hoy, UMIP (CR4.11) las prohíbe en el nivel 3.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>05 / 48</p></div>
+</section>
+<section id="parte-seg" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">II</p>
+<p class="eyebrow">Parte II</p>
+<h1>Registros de segmento</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">16 bits que se ven y 64 que no.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>06 / 48</p></div>
+</section>
+<section id="s-oculta">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Registros de segmento</p>
+<h2>Selector visible, descriptor oculto</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><p>Un segmento: <b>base</b> (32) + <b>límite</b> (20) + <b>atributos</b> (12) = 64 bits.</p><p>El registro guarda el <b>selector</b>; al cargarlo, el procesador copia el descriptor en la <b>parte oculta</b>.</p><p class="note">Si el núcleo cambia el descriptor, el registro no se entera hasta que se recarga.</p></div><div style="flex:4 1 0"><img class="fx" src="img/registros-segmento.png" style="max-height:380px" alt="Los seis registros de segmento, con su registro caché oculto de 64 bits: base, límite y atributos."></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>07 / 48</p></div>
+</section>
+<section id="s-selector">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Registros de segmento</p>
+<h2>El selector</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:4 1 0"><img class="fx" src="img/selector.png" style="max-height:420px" alt="Selector: índice en los bits 15 a 3, TI en el bit 2, RPL en los bits 1 y 0; TI elige GDT o LDT y el índice por 8 más la base da el descriptor."></div><div style="flex:5 1 0"><div class="scroll"><table class="t">
+<tr><th>Bits</th><th>Campo</th></tr>
+<tr><td>15–3</td><td><b>Índice</b>: × 8 + base de la tabla</td></tr>
+<tr><td>2</td><td><b>TI</b>: 0 GDT, 1 LDT</td></tr>
+<tr><td>1–0</td><td><b>RPL</b>: el nivel que declara quien pide. En CS, el <b>CPL</b>.</td></tr>
+</table></div>
+<p class="note">Corrección: el RPL no es "del segmento que solicitó": es el nivel del pedido. max(CPL, RPL) ≤ DPL.</p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>08 / 48</p></div>
+</section>
+<section id="s-gdtldt">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Registros de segmento</p>
+<h2>La GDT y la LDT</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t cmp">
+<tr><th></th><th>GDT</th><th>LDT</th></tr>
+<tr><td>Contenido</td><td>Compartidos y del sistema</td><td>Propios de una tarea</td></tr>
+<tr><td>Cuántas</td><td>Una (por CPU)</td><td>Ninguna, una por tarea o compartida</td></tr>
+<tr><td>Tamaño</td><td colspan="2"><b>Hasta</b> 64 KB: 8192 descriptores</td></tr>
+<tr><td>Entrada 0</td><td>Selector nulo</td><td>Normal</td></tr>
+</table></div>
+<p class="note">Corrección: 64 KB es el máximo. La LDT es optativa: Linux no usa ninguna salvo que un programa la pida (Wine).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>09 / 48</p></div>
+</section>
+<section id="s-sel-w" class="wsm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte II · Registros de segmento</p>
+<h2>Probalo: ¿dónde está el descriptor?</h2>
+<div class="fitbox">
+<div class="widget" id="w-sel"><div class="lv" id="sel-lv"></div><div class="verdict" id="sel-out"></div><p class="note" id="sel-exp"></p></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>10 / 48</p></div>
+</section>
+<section id="parte-tablas" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">III</p>
+<p class="eyebrow">Parte III</p>
+<h1>Registros de tablas del sistema</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cuatro registros para encontrar cuatro estructuras en memoria.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>11 / 48</p></div>
+</section>
+<section id="s-gdtr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Registros de tablas del sistema</p>
+<h2>GDTR e IDTR</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:5 1 0"><img class="fx" src="img/gdtr.png" style="max-height:260px" alt="GDTR: base de 32 bits y límite de 16, apuntando a la GDT de hasta 64 KB."><img class="fx" src="img/idtr.png" style="max-height:260px" alt="IDTR: base y límite, apuntando a la IDT de hasta 2 KB."></div><div style="flex:4 1 0"><p>48 bits: <b>base</b> (32) + <b>límite</b> (16) = tamaño − 1.</p><p><code>LGDT</code>/<code>LIDT</code> (nivel 0) leen 6 bytes; <code>SGDT</code>/<code>SIDT</code> los guardan.</p><p>GDT hasta 64 KB; IDT, 256 × 8 = <b>2 KB</b>.</p><p class="note">En 64 bits: 80 bits, y entradas de la IDT de 16 bytes.</p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>12 / 48</p></div>
+</section>
+<section id="s-ldtr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Registros de tablas del sistema</p>
+<h2>LDTR</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:6 1 0"><img class="fx" src="img/ldtr.png" style="max-height:460px" alt="LDTR: el selector apunta al descriptor de la LDT en la GDT, y su base y límite quedan en la parte oculta."></div><div style="flex:4 1 0"><p>Selector (TI = 0) a un descriptor de LDT en la <b>GDT</b>; base y límite en la <b>parte oculta</b>.</p><p><code>LLDT</code>, nivel 0, o en cada conmutación.</p><p class="note">Corrección: no "solo tiene 16 bits"; esos son los visibles. Y es LDT, no "LTD".</p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>13 / 48</p></div>
+</section>
+<section id="s-tr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte III · Registros de tablas del sistema</p>
+<h2>TR, el registro de tarea</h2>
+<div class="fitbox">
+<div class="side"><div style="flex:6 1 0"><img class="fx" src="img/tr.png" style="max-height:460px" alt="TR: el selector apunta al descriptor del TSS en la GDT, con base, atributos y límite, que se copian en la parte oculta."></div><div style="flex:4 1 0"><p>Mismo esquema, para el <b>TSS</b>. <code>LTR</code> (nivel 0) lo marca ocupado; <code>STR</code> lo lee.</p><p class="note">Figura corregida: "BASE, IT, A" → BASE, A, LÍM, para que cada flecha salga de su campo. El TSS es para <b>reanudar</b> la tarea; Linux usa uno por CPU.</p></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>14 / 48</p></div>
+</section>
+<section id="parte-eflags" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IV</p>
+<p class="eyebrow">Parte IV</p>
+<h1>EFLAGS</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Un registro de banderas con dos dueños.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>15 / 48</p></div>
+</section>
+<section id="s-efl">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · EFLAGS</p>
+<h2>El registro</h2>
+<div class="fitbox">
+<img class="fx" src="img/eflags.png" style="max-height:210px;margin-bottom:20px" alt="EFLAGS con ID en el bit 21, VIP en el 20, VIF en el 19, AC, VM, RF, NT, IOPL, OF, DF, IF, TF, SF, ZF, AF, PF y CF.">
+<div class="scroll"><table class="t">
+<tr><th>De la aplicación</th><th>Del sistema</th></tr>
+<tr><td>CF, PF, AF, ZF, SF, OF, DF</td><td><b>TF</b> (trampa, paso a paso), <b>IF</b>, <b>IOPL</b>, <b>NT</b>, <b>RF</b>, <b>VM</b>, <b>AC</b>, <b>VIF</b>, <b>VIP</b>, <b>ID</b></td></tr>
+</table></div>
+<p class="note">Figura corregida: VIP (20) y VIF (19) estaban invertidos, y "FF" es PF. No hay "21 bits significativos": 18 definidos, hasta el bit 21.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>16 / 48</p></div>
+</section>
+<section id="s-efl2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · EFLAGS</p>
+<h2>Los bits del sistema (1)</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Qué hace</th></tr>
+<tr><td>IOPL</td><td>CPL ≤ IOPL: <code>IN</code>, <code>OUT</code>, <code>CLI</code>, <code>STI</code>. Si no, #GP (o el mapa de E/S del TSS)</td></tr>
+<tr><td>NT</td><td>Lo pone la CPU al entrar a una tarea con CALL o INT. Con NT = 1, <code>IRET</code> vuelve a la tarea anterior</td></tr>
+<tr><td>RF</td><td>Saltea el #DB de un punto de <b>instrucción</b>, por una instrucción. Los de datos siguen</td></tr>
+<tr><td>VM</td><td>V86, un <b>submodo</b> del protegido. Se entra con <code>IRET</code> o una tarea, nunca con <code>POPF</code></td></tr>
+</table></div>
+<p class="note">Corrección: RF no ignora "los puntos de parada"; VM no "pasa a otro modo".</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>17 / 48</p></div>
+</section>
+<section id="s-efl3">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · EFLAGS</p>
+<h2>Los bits del sistema (2)</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Qué hace</th></tr>
+<tr><td>AC</td><td>#AC (vector 17) en un acceso desalineado, si además CR0.AM = 1 y CPL = 3</td></tr>
+<tr><td>VIF</td><td>IF virtual (con VME o PVI): <code>CLI</code>/<code>STI</code> cambian VIF. Las interrupciones las sigue decidiendo IF</td></tr>
+<tr><td>VIP</td><td>Lo pone el <b>software</b> (el monitor): hay una interrupción virtual esperando</td></tr>
+<tr><td>ID</td><td>Si se puede <b>cambiar</b>, existe <code>CPUID</code></td></tr>
+</table></div>
+<p class="note">Corrección: no es "ID = 1 indica CPUID"; es que el bit se pueda invertir.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>18 / 48</p></div>
+</section>
+<section id="s-efl-w" class="wsm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IV · EFLAGS</p>
+<h2>Probalo: ¿qué cambia POPF?</h2>
+<div class="fitbox">
+<div class="widget" id="w-efl"><div class="lv" id="efl-lv"></div><div id="efl-regs"></div><div class="verdict" id="efl-out"></div><p class="note" id="efl-exp"></p></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>19 / 48</p></div>
+</section>
+<section id="parte-control" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">V</p>
+<p class="eyebrow">Parte V</p>
+<h1>Registros de control</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">En qué modo está el procesador y qué tiene encendido.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>20 / 48</p></div>
+</section>
+<section id="s-crs">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Registros de control</p>
+<h2>Cinco registros, cuatro en uso</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t">
+<tr><th>Registro</th><th>Para qué</th></tr>
+<tr><td>CR0</td><td>Modo, caché, FPU, protección de escritura</td></tr>
+<tr><td>CR1</td><td>Reservado: <code>MOV</code> da #UD</td></tr>
+<tr><td>CR2</td><td>Dirección lineal del último #PF</td></tr>
+<tr><td>CR3</td><td>Dirección <b>física</b> del directorio de páginas</td></tr>
+<tr><td>CR4</td><td>Extensiones (nuevo en el Pentium)</td></tr>
+</table></div>
+<p>Con <code>MOV</code> desde un registro general, <b>solo en el nivel 0</b>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>21 / 48</p></div>
+</section>
+<section id="s-cr0">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Registros de control</p>
+<h2>CR0</h2>
+<div class="fitbox">
+<img class="fx" src="img/cr0.png" style="max-height:170px;margin-bottom:16px" alt="CR0: PG, CD, NW, AM, WP, NE, ET, TS, EM, MP y PE; la MSW son los bits 15 a 0.">
+<div class="scroll"><table class="t tb">
+<tr><th>Bits</th><th>Con el bit en 1</th></tr>
+<tr><td>PE · PG</td><td>Modo protegido · paginación</td></tr>
+<tr><td>MP · EM · TS</td><td>WAIT respeta TS · sin FPU (#NM) · hubo conmutación (#NM)</td></tr>
+<tr><td>ET · NE</td><td>387 (fijo en 1) · errores por #MF (vector 16)</td></tr>
+<tr><td>WP · AM</td><td>Nivel 0 respeta solo lectura · chequeo de alineación</td></tr>
+<tr><td>CD · NW</td><td>Caché sin llenar · sin escritura directa ni invalidación</td></tr>
+</table></div>
+<p class="note">Figura corregida: la llave de la MSW empezaba en WP (bit 16). RESET: 60000010h.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>22 / 48</p></div>
+</section>
+<section id="s-cr0c">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Registros de control</p>
+<h2>CR0: correcciones</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Lo correcto</th></tr>
+<tr><td>TS</td><td>La CPU <b>no</b> guarda la FPU: da <b>#NM</b>; el SO la guarda y hace <code>CLTS</code></td></tr>
+<tr><td>WP</td><td>Protege las páginas de <b>solo lectura</b> del nivel 0, no "las de usuario"</td></tr>
+<tr><td>NE</td><td>Patita <b>IGNNE#</b>. Con NE = 0, el error va por FERR# a la <b>IRQ 13</b></td></tr>
+<tr><td>PE</td><td>No alcanza: falta un <code>JMP</code> lejano que cargue CS</td></tr>
+</table></div>
+<div class="scroll"><table class="t cmp" style="margin-top:20px">
+<tr><th>CD NW</th><th>0 0</th><th>1 0</th><th>1 1</th><th>0 1</th></tr>
+<tr><td>Caché</td><td>normal</td><td>no se llena</td><td>RESET</td><td>#GP</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>23 / 48</p></div>
+</section>
+<section id="s-cr23">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Registros de control</p>
+<h2>CR2 y CR3</h2>
+<div class="fitbox">
+<img class="fx" src="img/cr2.png" style="max-height:90px;margin-bottom:14px" alt="CR2: dirección lineal del fallo de página.">
+<img class="fx" src="img/cr3.png" style="max-height:150px;margin-bottom:16px" alt="CR3: base del directorio en los bits 31 a 12, PCD en el 4 y PWT en el 3.">
+<div class="scroll"><table class="t tb">
+<tr><th>Original</th><th>Lo correcto</th></tr>
+<tr><td>Directorio "dentro de la unidad"</td><td>En la <b>memoria</b>; la TLB guarda las traducciones</td></tr>
+<tr><td>PCD = 1: "cacheable"</td><td>Al revés: PCD = 1 <b>no</b> cachea, y es para el <b>directorio</b></td></tr>
+<tr><td>"3 accesos", TLB de 32</td><td>2 lecturas + el dato. TLB de código 32, de datos 64</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>24 / 48</p></div>
+</section>
+<section id="s-cr4">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Registros de control</p>
+<h2>CR4: las extensiones</h2>
+<div class="fitbox">
+<img class="fx" src="img/cr4.png" style="max-height:170px;margin-bottom:16px" alt="CR4: PCE, PGE, MCE, PSE, DE, TSD, PVI y VME.">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Con el bit en 1</th></tr>
+<tr><td>VME · PVI</td><td>Interrupciones virtuales en V86 · en el nivel 3</td></tr>
+<tr><td>TSD · DE</td><td><code>RDTSC</code> solo nivel 0 · puntos de E/S, DR4/DR5 dan #UD</td></tr>
+<tr><td>PSE · MCE</td><td>Páginas de 4 MB · habilita #MC</td></tr>
+<tr><td class="cl-p6">PGE · PCE</td><td>(Pentium Pro) páginas globales en la TLB · <code>RDPMC</code> en cualquier nivel</td></tr>
+</table></div>
+<p class="note">Correcciones: "RDTSCP" no existía; PGE no deshabilita páginas, es una optimización; es RDPMC, no "RDPCM".</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>25 / 48</p></div>
+</section>
+<section id="s-cr-w" class="wsm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte V · Registros de control</p>
+<h2>Probalo: leé un registro de control</h2>
+<div class="fitbox">
+<div class="widget" id="w-cr"><div class="lv" id="cr-lv"></div><div id="cr-regs"></div><div class="verdict" id="cr-out"></div><div class="note" id="cr-exp"></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>26 / 48</p></div>
+</section>
+<section id="parte-dep" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VI</p>
+<p class="eyebrow">Parte VI</p>
+<h1>Registros de depuración</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Cuatro puntos de ruptura que no cambian ni un byte del programa.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>27 / 48</p></div>
+</section>
+<section id="s-dr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Registros de depuración</p>
+<h2>DR0 a DR7</h2>
+<div class="fitbox">
+<img class="fx" src="img/depuracion.png" style="max-height:290px;margin-bottom:18px" alt="DR0 a DR3 con las direcciones; DR6 con BT, BS, BD y B3 a B0; DR7 con LEN, R/W, GD, GE, LE y G3 a L0.">
+<div class="scroll"><table class="t tb">
+<tr><th>Registro</th><th>Contenido</th></tr>
+<tr><td>DR0–DR3</td><td>Dirección <b>lineal</b> de cada punto</td></tr>
+<tr><td>DR4, DR5</td><td>Alias de DR6 y DR7 (con CR4.DE = 1, #UD)</td></tr>
+<tr><td>DR6 · DR7</td><td><b>Estado</b> · <b>control</b>. Todos, nivel 0. Disparan #DB (vector 1)</td></tr>
+</table></div>
+<p class="note">Figura corregida: faltaba <b>G2</b> en DR7, y desde el bit 5 todo estaba corrido.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>28 / 48</p></div>
+</section>
+<section id="s-dr7">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Registros de depuración</p>
+<h2>DR7, el control</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Campo</th><th>Valores</th></tr>
+<tr><td>L<i>n</i> · G<i>n</i></td><td>Local (se borra al conmutar de tarea) · global</td></tr>
+<tr><td>R/W<i>n</i></td><td>00 ejecución · 01 escritura · 10 <b>E/S</b> (CR4.DE) · 11 lect./escr.</td></tr>
+<tr><td>LEN<i>n</i></td><td>00 = 1 · 01 = 2 · 11 = 4 bytes (alineado). Ejecución: 00</td></tr>
+<tr><td>GD</td><td>#DB antes de tocar un DR<i>n</i> (BD = 1)</td></tr>
+<tr><td>LE, GE</td><td>Puntos exactos; se ignoran desde el Pentium Pro</td></tr>
+</table></div>
+<p>Ejecución: <b>falta</b>, vuelve con RF = 1. Datos: <b>trampa</b>.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>29 / 48</p></div>
+</section>
+<section id="s-dr6">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Registros de depuración</p>
+<h2>DR6, el estado</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Bit</th><th>Causa del #DB</th></tr>
+<tr><td>B0–B3</td><td>El punto 0 a 3</td></tr>
+<tr><td>BD (13)</td><td>GD: alguien iba a usar un DR<i>n</i></td></tr>
+<tr><td>BS (14)</td><td>Paso a paso (TF = 1)</td></tr>
+<tr><td>BT (15)</td><td>Tarea con el bit T del TSS en 1 (byte 64h)</td></tr>
+</table></div>
+<p class="note">Corrección: la CPU no borra DR6; lo borra el manejador. Los reservados se leen en 1: FFFF0FF1h.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>30 / 48</p></div>
+</section>
+<section id="s-dr-w" class="wsm">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Registros de depuración</p>
+<h2>Probalo: armá un punto de ruptura</h2>
+<div class="fitbox">
+<div class="widget" id="w-dr"><div id="dr-lv"></div><div class="lv" id="dr-acc" style="margin-top:12px"></div><div class="verdict" id="dr-out"></div><div class="note" id="dr-exp"></div></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>31 / 48</p></div>
+</section>
+<section id="s-ej">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Registros de depuración</p>
+<h2>Ejercicio guiado: DR7 = 07D00309h</h2>
+<div class="fitbox">
+<p>DR0 = 00401000h, DR1 = 00402000h, DR2 = 00403000h.</p>
+<div class="steps one">
+<div class="step"><p class="n">a</p><p>¿Qué puntos están habilitados y qué vigila cada uno?</p></div>
+<div class="step"><p class="n">b</p><p>Se escriben 2 bytes en 00402002h y se leen 4 de 00402000h. ¿Qué pasa?</p></div>
+<div class="step"><p class="n">c</p><p>Se salta a 00401000h. ¿Qué EIP queda en la pila? ¿Con qué vuelve el manejador?</p></div>
+<div class="step"><p class="n">d</p><p>El SO conmuta de tarea y vuelve. ¿Qué sigue funcionando?</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>32 / 48</p></div>
+</section>
+<section id="s-ej-r">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VI · Registros de depuración</p>
+<h2>Ejercicio guiado: respuestas</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th></th><th>Respuesta</th></tr>
+<tr><td>a</td><td>L0: ejecución en 00401000h. G1: escritura de 4 bytes en 00402000h. DR2: L2 = G2 = 0, apagado</td></tr>
+<tr><td>b</td><td>La escritura: #DB, trampa, DR6 = FFFF0FF2h. La lectura: nada (R/W1 = 01)</td></tr>
+<tr><td>c</td><td>Falta: EIP = 00401000h. Vuelve con <b>RF = 1</b></td></tr>
+<tr><td>d</td><td>Se borra L0: queda DR7 = 07D00308h, solo el punto 1</td></tr>
+</table></div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>33 / 48</p></div>
+</section>
+<section id="parte-prueba" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VII</p>
+<p class="eyebrow">Parte VII</p>
+<h1>Registros de prueba de la TLB</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Desaparecieron como registros en el mismo Pentium.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>34 / 48</p></div>
+</section>
+<section id="s-tr67">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VII · Registros de prueba de la TLB</p>
+<h2>TR6 y TR7</h2>
+<div class="fitbox">
+<img class="fx" src="img/tr6.png" style="max-height:150px;margin-bottom:10px" alt="TR6: dirección lineal, V, D, U, W, reservado, PS, CD y OP.">
+<img class="fx" src="img/tr7.png" style="max-height:150px;margin-bottom:16px" alt="TR7: dirección física, PCD, PWT, L2, L1, L0, HT y REP.">
+<p>386 y 486: comando (TR6) y datos (TR7) de la TLB, con <code>MOV</code>. En el Pentium, <code>MOV TR<i>n</i></code> da <b>#UD</b>: pasaron a ser <b>MSR</b>.</p>
+<p class="note">TR7 corregido: dirección <b>física</b>, PWT (no FWT), L0 (no LC). U = 1 es usuario; D es <i>dirty</i>; REP elige la vía de la TLB.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>35 / 48</p></div>
+</section>
+<section id="parte-msr" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">VIII</p>
+<p class="eyebrow">Parte VIII</p>
+<h1>Registros específicos del modelo</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Lo que cambia de un modelo a otro, detrás de dos instrucciones.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>36 / 48</p></div>
+</section>
+<section id="s-msr">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Registros específicos del modelo</p>
+<h2>Los MSR del Pentium</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Número</th><th>Nombre</th><th>Qué guarda</th></tr>
+<tr><td>00h, 01h</td><td>P5_MC_ADDR, P5_MC_TYPE</td><td>Dirección y tipo del ciclo que falló (#MC)</td></tr>
+<tr><td>02h–0Eh</td><td>TR1–TR12</td><td>Registros de prueba</td></tr>
+<tr><td>10h</td><td><b>TSC</b></td><td>Ciclos desde el RESET (también <code>RDTSC</code>)</td></tr>
+<tr><td>11h</td><td>CESR</td><td>Qué evento cuenta cada contador</td></tr>
+<tr><td>12h, 13h</td><td>CTR0, CTR1</td><td>Contadores de rendimiento</td></tr>
+</table></div>
+<p><code>RDMSR</code>/<code>WRMSR</code>: número en ECX, valor en EDX:EAX, <b>CPL 0</b>.</p>
+<p class="note">Corrección: RDMSR también anda en modo real; WRMSR también es privilegiada.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>37 / 48</p></div>
+</section>
+<section id="s-msr2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte VIII · Registros específicos del modelo</p>
+<h2>Los MSR hoy</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t tb">
+<tr><th>Número</th><th>Nombre</th><th>Para qué</th></tr>
+<tr><td>10h</td><td>TSC</td><td>El mismo del Pentium</td></tr>
+<tr><td>1Bh</td><td>IA32_APIC_BASE</td><td>Dónde está el APIC local</td></tr>
+<tr><td>C0000080h</td><td>IA32_EFER</td><td>64 bits (LME), SYSCALL, NX</td></tr>
+<tr><td>C0000082h</td><td>LSTAR</td><td>Adónde salta <code>SYSCALL</code></td></tr>
+<tr><td>C0000100h/1h</td><td>FS_BASE, GS_BASE</td><td>Bases de FS y GS</td></tr>
+</table></div>
+<p>En Linux: <code>/dev/cpu/N/msr</code> y <code>rdmsr</code>, como root.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>38 / 48</p></div>
+</section>
+<section id="parte-practica" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="roman">IX</p>
+<p class="eyebrow">Parte IX</p>
+<h1>Manos a la obra en Linux</h1>
+<p class="lead" style="margin-top:32px;color:#B8CCB8;font-weight:400">Lo que un programa del nivel 3 puede ver y tocar.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>39 / 48</p></div>
+</section>
+<section id="s-lab">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Manos a la obra en Linux</p>
+<h2>El programa de prueba</h2>
+<div class="fitbox">
+<pre class="code" data-lang="bash">gcc -O2 -o registros registros.c
+./registros eflags          <span class="c"># qué bits cambia POPF</span>
+./registros alineacion      <span class="c"># la excepción #AC</span>
+./registros privilegiadas   <span class="c"># CRn, DRn, RDMSR, SGDT, SMSW…</span>
+./registros depuracion      <span class="c"># DR0 a DR7 con ptrace</span></pre>
+<a class="dl" href="ejercicios/registros.c" download>⬇ registros.c</a>
+<p class="note" style="margin-top:28px">Sin sudo. Salidas de Linux 6.18, x86-64, máquina virtual.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>40 / 48</p></div>
+</section>
+<section id="s-lab1">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Manos a la obra en Linux</p>
+<h2>Paso 1 · EFLAGS desde el nivel 3</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./registros eflags">  EFLAGS = 00000206  PF IF IOPL=0
+  ID    cambió     si se puede cambiar, el procesador tiene CPUID
+  AC    cambió     actúa si CR0.AM = 1 y CPL = 3
+  IOPL  NO cambió  solo con CPL 0: POPF lo ignora sin avisar
+  IF    NO cambió  solo si CPL &lt;= IOPL: POPF lo ignora sin avisar
+  NT    cambió     POPF lo cambia, a cualquier nivel
+  VM    NO cambió  POPF nunca lo cambia
+  CLI dio la señal 11: vector 13 #GP, porque CPL 3 &gt; IOPL 0</pre>
+<p>POPF ignora en silencio; <code>CLI</code> da #GP.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>41 / 48</p></div>
+</section>
+<section id="s-lab2">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Manos a la obra en Linux</p>
+<h2>Paso 2 · La excepción de alineación</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./registros alineacion">1) 4 bytes en una dirección impar, con AC = 0:
+  leído 0x34333231: el procesador lo resuelve
+2) Lo mismo, con AC = 1:
+  señal 7 (SIGBUS), vector 17 #AC: chequeo de alineación
+3) Con AC = 1, una lectura alineada:
+  leído 0x37363534: sin excepción</pre>
+<ul class="list sm"><li>Funciona porque Linux deja <b>CR0.AM = 1</b>.</li><li>Linux no apaga AC en el manejador: hay que hacerlo a mano.</li></ul>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>42 / 48</p></div>
+</section>
+<section id="s-lab3">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Manos a la obra en Linux</p>
+<h2>Paso 3 · Instrucciones de sistema</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./registros privilegiadas">  MOV RAX, CR0 / CR3 / DR7, RDMSR, RDPMC   vector 13 #GP
+  RDTSC                      se ejecutó (CR4.TSD = 0)
+  MOV CR1 (no existe)        vector  6 #UD
+  SGDT  GDTR = base FFFFFFFFFFFE0000 límite 0000
+  SIDT  IDTR = base FFFFFFFFFFFF0000 límite 0000
+  STR   TR   = 0040 (índice 8 de la GDT)
+  SMSW  CR0  = 80050033: PE MP ET NE WP AM PG</pre>
+<p><b>UMIP</b>: SGDT y compañía dan #GP y Linux las <b>emula</b> con valores falsos (<code>dmesg | grep umip</code>).</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>43 / 48</p></div>
+</section>
+<section id="s-lab4">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Manos a la obra en Linux</p>
+<h2>Paso 4 · Puntos de ruptura de hardware</h2>
+<div class="fitbox">
+<pre class="code" data-lang="./registros depuracion">  DR0 = &amp;dato       R/W0 = 01  LEN0 = 11
+  DR1 = objetivo()  R/W1 = 00  LEN1 = 00
+  DR2 = &amp;corto[1]   R/W2 = 11  LEN2 = 01      DR7 = 070D0015
+  parada: DR6 = FFFF0FF1  B0  después del acceso: trampa
+  parada: DR6 = FFFF0FF2  B1  RIP = objetivo(): falta
+  parada: DR6 = FFFF0FF4  B2  después del acceso: trampa
+  ejecución con LEN = 11 / 4 bytes en dir. impar / R/W = 10  → rechazado</pre>
+<p><code>ptrace(PTRACE_POKEUSER)</code>: el núcleo carga los DR<i>n</i> por el depurador.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>44 / 48</p></div>
+</section>
+<section id="s-lab5">
+<div class="topbar"></div>
+<p class="eyebrow">Parte IX · Manos a la obra en Linux</p>
+<h2>Paso 5 · Ahora vos: modificá y predecí</h2>
+<div class="fitbox">
+<div class="scroll"><table class="t"><tr><th>Cambio en registros.c</th><th>Predicción a verificar</th></tr>
+<tr><td><code>dr7(2, 1, 1)</code>: DR2 solo escritura</td><td>Dos paradas: el hijo solo lee corto[1]</td></tr>
+<tr><td>DR0 con LEN = 00 (1 byte)</td><td>Sigue parando: la escritura toca ese byte</td></tr>
+<tr><td><code>buf + 2</code> en alineación</td><td>#AC: 4 bytes piden múltiplo de 4</td></tr>
+<tr><td>Sin borrar DR6</td><td>Igual: Linux arma DR6 de nuevo en cada #DB</td></tr></table></div>
+<p class="note">Escribí la predicción antes de compilar. Las respuestas están en el artículo.</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>45 / 48</p></div>
+</section>
+<section id="s-llevar" class="dark">
+<div class="topbar"></div>
+<p class="eyebrow">Para llevarse</p>
+<h2>Para llevarse</h2>
+<div class="fitbox">
+<div class="grid2">
+<div class="card sm"><p class="tag">Tablas</p><p>Selector + parte oculta. GDTR/IDTR: base + límite. LDTR/TR: selectores. GDT ≤ 64 KB, IDT 2 KB.</p></div>
+<div class="card sm"><p class="tag">EFLAGS</p><p>POPF ignora IOPL (CPL &gt; 0), IF (CPL &gt; IOPL), VM, VIF, VIP. ID: CPUID.</p></div>
+<div class="card sm"><p class="tag">CR0</p><p>PE…PG. RESET 60000010h, Linux 80050033h. TS → #NM. PG sin PE, NW sin CD: #GP.</p></div>
+<div class="card sm"><p class="tag">CR2–CR4</p><p>CR2 = dirección del #PF. CR3 = directorio (físico). CR4: VME, PVI, TSD, DE, PSE, MCE.</p></div>
+<div class="card sm"><p class="tag">Depuración</p><p>DR0–3 direcciones; DR7 Ln/Gn, R/W, LEN; DR6 Bn. Ejecución: falta. Datos: trampa.</p></div>
+<div class="card sm"><p class="tag">MSR</p><p>RDMSR/WRMSR en CPL 0. TSC = 10h. TR6/TR7 → MSR en el Pentium.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>46 / 48</p></div>
+</section>
+<section id="s-biblio">
+<div class="topbar"></div>
+<p class="eyebrow">Bibliografía</p>
+<h2>Bibliografía</h2>
+<div class="fitbox">
+<div class="bib">
+<div class="card sm"><p class="tag">Angulo (2003)</p><p>J. M. Angulo Usategui, J. L. Gutiérrez Temiño, I. Angulo Martínez. <b>Arquitectura de microprocesadores. Los Pentium a fondo.</b> Paraninfo, 2003. Capítulo 11.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Intel</p><p><b>Manual del desarrollador de software de las arquitecturas Intel 64 e IA-32</b>, vol. 3A cap. 2, vol. 3B cap. 19 y vol. 4 (MSR). En inglés.</p></div>
+<div class="card sm" style="margin-top:24px"><p class="tag">Linux</p><p><code>umip.c</code>, <code>hw_breakpoint.c</code> y <code>processor-flags.h</code> (arch/x86). En inglés.</p></div>
+</div>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>47 / 48</p></div>
+</section>
+<section id="gracias" class="dark">
+<div class="topbar"></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+<p class="term">$ exit 0</p>
+<h1>Gracias..!!</h1>
+<p class="lead">¿Preguntas?</p>
+</div>
+<div class="foot"><p>Mag. Ing. Miguel Solinas · UNC</p><p>48 / 48</p></div>
+</section>
+</div>
+</main>
+<div class="vprogress"><div id="bar"></div></div>
+<script src="../../assets/viewer.js"></script>
+<script src="anexo.js"></script>
+</body>
+</html>

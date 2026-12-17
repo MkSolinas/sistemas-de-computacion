@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación · Anexo · El Pentium para el programador de sistemas</title>
+<meta name="claude:search" content="Autoevaluación de una clase de arquitectura de computadoras: 10 preguntas multiple choice, una por pantalla, con corrección inmediata, explicación y puntaje final.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Silkscreen:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/quiz.css">
+</head>
+<body>
+<nav class="topnav">
+  <a href="../../index.html" class="brand">Sistemas de Computación</a>
+  <span class="spacer"></span>
+  <a href="index.html" class="btn">Ir al anexo</a>
+</nav>
+<main>
+<div class="qz-wrap">
+  <header class="qz-head">
+    <p class="eyebrow">Anexo · Autoevaluación</p>
+    <h1>El Pentium para el programador de sistemas</h1>
+  </header>
+  <div id="quiz" data-clase="index.html"></div>
+  <noscript><p>La autoevaluación necesita JavaScript habilitado.</p></noscript>
+</div>
+</main>
+<footer><p>Mag. Ing. Miguel Solinas · UNC</p></footer>
+
+<!-- Preguntas: "a" es el índice de la opción correcta (0 = A, 1 = B, ...) -->
+<script type="application/json" id="quiz-data">
+[
+ {"q": "Un programa cargó DS con el selector 0023h. ¿Dónde busca el procesador el descriptor?", "o": ["En la LDT, entrada 4", "En la GDT, entrada 4, en GDTR.base + 20h", "En la GDT, entrada 23h", "En la GDT, entrada 2, con RPL 3"], "a": 1, "e": "0023h = 0000 0000 0010 0011: índice 4 (bits 15–3), TI = 0 (GDT), RPL = 3. El descriptor está en la base de la GDT + 8 × 4 = + 20h."},
+ {"q": "¿Qué guarda la parte oculta de un registro de segmento?", "o": ["El selector anterior, para volver", "La base, el límite y los atributos del descriptor, copiados al cargar el selector", "El CPL de la tarea", "Nada en modo protegido: solo se usa en modo real"], "a": 1, "e": "Al cargar un selector, el procesador lee el descriptor y lo copia en la parte oculta. Desde ahí calcula las direcciones sin volver a leer la tabla."},
+ {"q": "Un programa en el nivel 3, con IOPL = 0, ejecuta POPF con IF = 0 en el valor de la pila. ¿Qué pasa?", "o": ["#GP", "IF queda en 0", "IF no cambia y no hay excepción", "El programa termina con SIGILL"], "a": 2, "e": "Con CPL > IOPL, POPF ignora IF en silencio. CLI, en cambio, daría #GP."},
+ {"q": "¿Cómo sabe un programa de los 90 que el procesador tiene CPUID?", "o": ["Si EFLAGS.ID vale 1 al arrancar", "Si puede invertir el bit ID de EFLAGS con POPF", "Si CR4.PCE vale 1", "Ejecutando CPUID y viendo si da #GP"], "a": 1, "e": "Lo que importa es si el bit 21 se puede cambiar. En un 386 o un 486 viejo queda fijo."},
+ {"q": "Con CR0.TS = 1, una tarea ejecuta una instrucción de punto flotante. ¿Qué pasa?", "o": ["La CPU guarda la FPU de la tarea anterior y carga la nueva", "La CPU da #NM, y el manejador del SO guarda y carga la FPU y ejecuta CLTS", "La instrucción se ignora", "La CPU da #MF"], "a": 1, "e": "El procesador solo avisa con #NM (vector 7). Guardar y cargar el estado de la FPU es trabajo del SO."},
+ {"q": "CR3 vale 00100010h. ¿Qué quiere decir?", "o": ["Directorio de páginas en 00100000h, que se puede cachear", "Directorio de páginas en 00100000h, con PCD = 1: sus lecturas no pasan por la caché", "Directorio en 00100010h", "Paginación deshabilitada"], "a": 1, "e": "Los 20 bits altos dan la dirección física del directorio (00100000h). El bit 4 es PCD, y PCD = 1 deshabilita la caché para el directorio."},
+ {"q": "Un SO escribe 80000011h en CR0. ¿Qué pasa?", "o": ["Pasa a modo protegido con paginación", "Nada: falta ET", "#GP: PG = 1 con PE = 0", "#GP: PG = 1 y PE = 1 a la vez no se puede"], "a": 0, "e": "80000011h tiene PG (bit 31), ET (bit 4) y PE (bit 0): es válido. Las combinaciones inválidas son PG = 1 con PE = 0 y NW = 1 con CD = 0."},
+ {"q": "DR7 tiene, para el punto 1, R/W1 = 01 y LEN1 = 11, y DR1 = 00402000h. ¿Qué dispara un #DB?", "o": ["Ejecutar la instrucción en 00402000h", "Leer o escribir cualquier byte de 00402000h a 00402003h", "Escribir cualquier byte de 00402000h a 00402003h", "Solo escribir 4 bytes exactos en 00402000h"], "a": 2, "e": "R/W = 01 vigila escrituras, LEN = 11 son 4 bytes. Alcanza con que la escritura toque uno de ellos. Es una trampa: el #DB llega después."},
+ {"q": "¿Por qué el manejador de un #DB por un punto de ejecución vuelve con RF = 1?", "o": ["Para borrar DR6", "Para que la instrucción se ejecute sin volver a disparar el mismo #DB", "Para deshabilitar los puntos globales", "Porque el IRET lo exige"], "a": 1, "e": "Un punto de ejecución es una falta: el EIP apila la misma instrucción. Con RF = 1 se ejecuta una vez sin el #DB, y el procesador borra RF."},
+ {"q": "En Linux, un programa ejecuta SGDT y obtiene la base FFFFFFFFFFFE0000h y el límite 0. ¿Por qué?", "o": ["Porque la GDT está al final de la memoria", "Porque SGDT es privilegiada y da #GP", "Porque CR4.UMIP = 1: SGDT da #GP en el nivel 3 y Linux la emula con valores falsos", "Porque el programa corre en modo V86"], "a": 2, "e": "En el Pentium SGDT no era privilegiada. Con UMIP da #GP en el nivel 3, y Linux devuelve una base fija para no revelar dónde está la GDT."}
+]
+</script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
